@@ -1,0 +1,1365 @@
+import { useState, useEffect, useCallback } from 'react';
+import { DashboardLayout } from '../../../components/layout/DashboardLayout';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../../components/ui/card';
+import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/input';
+import { Label } from '../../../components/ui/label';
+import { Checkbox } from '../../../components/ui/checkbox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '../../../components/ui/dialog';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table';
+import { Badge } from '../../../components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../components/ui/tabs';
+import {
+  Settings,
+  Bell,
+  Lock,
+  Building,
+  Mail,
+  Save,
+  Plus,
+  Users,
+  Copy,
+  Eye,
+  EyeOff,
+  UserPlus,
+  Shield,
+  AlertTriangle,
+  Phone,
+  RefreshCw,
+  Loader2,
+  CheckCircle2,
+  XCircle,
+  Calendar,
+  MapPin,
+  CreditCard,
+  Globe
+} from 'lucide-react';
+import { toast } from 'sonner';
+import useAuthStore from '../../../store/auth.store';
+import { ownerService } from '../../../services/owner.service';
+
+export const SettingsPage = () => {
+  const { user } = useAuthStore();
+  const [activeTab, setActiveTab] = useState('pharmacy');
+  const [settingsOverview, setSettingsOverview] = useState(null);
+  const [selectedTenant, setSelectedTenant] = useState(null);
+  const [tenantUsers, setTenantUsers] = useState([]);
+  const [showCreateTenant, setShowCreateTenant] = useState(false);
+  const [showCreateUser, setShowCreateUser] = useState(false);
+  const [showPassword, setShowPassword] = useState({});
+  const [newUserCredentials, setNewUserCredentials] = useState(null);
+  
+  const [loading, setLoading] = useState({
+    overview: false,
+    users: false,
+    createTenant: false,
+    createUser: false,
+    pharmacySettings: false,
+    notificationSettings: false
+  });
+
+  const [newTenant, setNewTenant] = useState({
+    name: '',
+    address: '',
+    phone: '',
+    email: '',
+    currency: 'RWF',
+    country: 'Rwanda'
+  });
+
+  const [newUser, setNewUser] = useState({
+    name: '',
+    email: '',
+    role: 'CASHIER'
+  });
+
+  const [pharmacySettings, setPharmacySettings] = useState({
+    name: '',
+    address: '',
+    phone: '',
+    email: '',
+    taxRate: '',
+    currency: 'RWF',
+    licenseNumber: '',
+    country: ''
+  });
+
+  const [notificationSettings, setNotificationSettings] = useState({
+    lowStockAlerts: false,
+    expiryAlerts: false,
+    salesReports: false,
+    emailNotifications: false,
+    pushNotifications: true,
+    smsAlerts: false
+  });
+
+  const [securitySettings, setSecuritySettings] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
+  });
+
+  const [saveStatus, setSaveStatus] = useState({
+    pharmacy: false,
+    notifications: false,
+    password: false
+  });
+
+  // Load settings overview on component mount
+  useEffect(() => {
+    loadSettingsOverview();
+  }, []);
+
+  // Set selected tenant from overview data
+  useEffect(() => {
+    if (settingsOverview?.pharmacy?.selectedPharmacy && !selectedTenant) {
+      const selected = settingsOverview.pharmacy.selectedPharmacy;
+      setSelectedTenant({
+        id: selected.id,
+        name: selected.name,
+        email: selected.email,
+        phone: selected.phone,
+        address: selected.address,
+        currency: selected.currency,
+        country: selected.country,
+        licenseNumber: selected.licenseNumber,
+        taxRate: selected.taxRate,
+        isActive: selected.isActive
+      });
+
+      // Set pharmacy settings from selected pharmacy
+      setPharmacySettings({
+        name: selected.name || '',
+        address: selected.address || '',
+        phone: selected.phone || '',
+        email: selected.email || '',
+        taxRate: selected.taxRate || '',
+        currency: selected.currency || 'RWF',
+        licenseNumber: selected.licenseNumber || '',
+        country: selected.country || ''
+      });
+    }
+  }, [settingsOverview]);
+
+  // Load users when tenant is selected
+  useEffect(() => {
+    if (selectedTenant?.id && settingsOverview?.users?.results) {
+      const users = settingsOverview.users.results.map(user => ({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        isActive: user.isActive,
+        mustChangePassword: user.mustChangePassword,
+        createdAt: user.createdAt
+      }));
+      setTenantUsers(users);
+    }
+  }, [selectedTenant, settingsOverview]);
+
+  const loadSettingsOverview = async () => {
+    setLoading(prev => ({ ...prev, overview: true }));
+    try {
+      console.log('Fetching settings overview...');
+      const response = await ownerService.getSettingsConsolidated();
+      setSettingsOverview(response);
+    } catch (error) {
+      console.error('Failed to load settings overview:', error);
+      toast.error('Failed to load settings');
+    } finally {
+      setLoading(prev => ({ ...prev, overview: false }));
+    }
+  };
+
+  const handleTenantSelect = (tenant) => {
+    setSelectedTenant({
+      id: tenant.tenantId || tenant.id,
+      name: tenant.tenantName || tenant.name,
+      email: tenant.email,
+      phone: tenant.phone,
+      address: tenant.address,
+      currency: tenant.currency,
+      country: tenant.country,
+      licenseNumber: tenant.licenseNumber,
+      taxRate: tenant.taxRate,
+      isActive: tenant.isActive !== false
+    });
+
+    setPharmacySettings({
+      name: tenant.tenantName || tenant.name || '',
+      address: tenant.address || '',
+      phone: tenant.phone || '',
+      email: tenant.email || '',
+      taxRate: tenant.taxRate || '',
+      currency: tenant.currency || 'RWF',
+      licenseNumber: tenant.licenseNumber || '',
+      country: tenant.country || ''
+    });
+  };
+
+  const handleCreateTenant = async (e) => {
+    e.preventDefault();
+    setLoading(prev => ({ ...prev, createTenant: true }));
+    try {
+      if (!user?.id) {
+        toast.error('User not authenticated');
+        return;
+      }
+
+      console.log('Creating tenant:', newTenant);
+      const response = await ownerService.createTenant({
+        name: newTenant.name,
+        address: newTenant.address,
+        phone: newTenant.phone,
+        email: newTenant.email,
+        currency: newTenant.currency,
+        country: newTenant.country,
+        owner_id: user.id
+      });
+
+      if (response.data || response) {
+        toast.success('Pharmacy created successfully');
+        setNewTenant({ name: '', address: '', phone: '', email: '', currency: 'RWF', country: 'Rwanda' });
+        setShowCreateTenant(false);
+        await loadSettingsOverview(); // Refresh overview
+      }
+    } catch (error) {
+      console.error('Failed to create pharmacy:', error);
+      toast.error(error.response?.data?.error || 'Failed to create pharmacy');
+    } finally {
+      setLoading(prev => ({ ...prev, createTenant: false }));
+    }
+  };
+
+  const handleCreateUser = async (e) => {
+    e.preventDefault();
+    if (!selectedTenant) {
+      toast.error('Please select a pharmacy first');
+      return;
+    }
+    
+    setLoading(prev => ({ ...prev, createUser: true }));
+    try {
+      console.log('Creating user:', newUser, 'for tenant:', selectedTenant.id);
+      const response = await ownerService.createUser({
+        name: newUser.name,
+        email: newUser.email,
+        role: newUser.role,
+        tenantId: selectedTenant.id
+      });
+
+      console.log('Create user response:', response);
+      
+      // Handle response structure: { data: {...}, temporaryPassword: "..." }
+      if (response) {
+        const credentials = {
+          email: response.data?.email || response.email,
+          temporaryPassword: response.temporaryPassword || response.data?.temporaryPassword
+        };
+        
+        setNewUserCredentials(credentials);
+        toast.success('User created successfully');
+        setNewUser({ name: '', email: '', role: 'CASHIER' });
+        setShowCreateUser(false);
+        await loadSettingsOverview(); // Refresh overview
+      }
+    } catch (error) {
+      console.error('Error creating user:', error);
+      toast.error(error.response?.data?.error || 'Failed to create user');
+    } finally {
+      setLoading(prev => ({ ...prev, createUser: false }));
+    }
+  };
+
+  const handlePharmacyUpdate = async (e) => {
+    e.preventDefault();
+    if (!selectedTenant?.id) return;
+    
+    setSaveStatus(prev => ({ ...prev, pharmacy: 'saving' }));
+    try {
+      console.log('Updating pharmacy settings:', pharmacySettings);
+      
+      await ownerService.updatePharmacySettings({
+        name: pharmacySettings.name,
+        address: pharmacySettings.address,
+        phone: pharmacySettings.phone,
+        email: pharmacySettings.email,
+        tax_rate: pharmacySettings.taxRate,
+        currency: pharmacySettings.currency,
+        license_number: pharmacySettings.licenseNumber,
+        country: pharmacySettings.country,
+        tenant_id: selectedTenant.id
+      });
+      
+      setSaveStatus(prev => ({ ...prev, pharmacy: 'success' }));
+      toast.success('Pharmacy settings updated successfully');
+      
+      // Update selected tenant with new info
+      setSelectedTenant(prev => ({
+        ...prev,
+        name: pharmacySettings.name,
+        address: pharmacySettings.address,
+        phone: pharmacySettings.phone,
+        email: pharmacySettings.email,
+        currency: pharmacySettings.currency,
+        country: pharmacySettings.country,
+        licenseNumber: pharmacySettings.licenseNumber,
+        taxRate: pharmacySettings.taxRate
+      }));
+      
+      // Refresh overview to get updated data
+      setTimeout(() => {
+        loadSettingsOverview();
+      }, 1000);
+      
+      setTimeout(() => {
+        setSaveStatus(prev => ({ ...prev, pharmacy: false }));
+      }, 3000);
+      
+    } catch (error) {
+      console.error('Failed to update pharmacy settings:', error);
+      setSaveStatus(prev => ({ ...prev, pharmacy: 'error' }));
+      toast.error('Failed to update pharmacy settings');
+      
+      setTimeout(() => {
+        setSaveStatus(prev => ({ ...prev, pharmacy: false }));
+      }, 3000);
+    }
+  };
+
+  const handleNotificationUpdate = async () => {
+    setSaveStatus(prev => ({ ...prev, notifications: 'saving' }));
+    try {
+      console.log('Saving notification settings:', notificationSettings);
+      
+      await ownerService.updateNotificationSettings(notificationSettings);
+      
+      setSaveStatus(prev => ({ ...prev, notifications: 'success' }));
+      toast.success('Notification preferences updated');
+      
+      setTimeout(() => {
+        setSaveStatus(prev => ({ ...prev, notifications: false }));
+      }, 3000);
+      
+    } catch (error) {
+      console.error('Failed to update notification preferences:', error);
+      setSaveStatus(prev => ({ ...prev, notifications: 'error' }));
+      toast.error('Failed to update notification preferences');
+      
+      setTimeout(() => {
+        setSaveStatus(prev => ({ ...prev, notifications: false }));
+      }, 3000);
+    }
+  };
+
+  const handlePasswordChange = async (e) => {
+    e.preventDefault();
+    try {
+      if (securitySettings.newPassword !== securitySettings.confirmPassword) {
+        toast.error('Passwords do not match');
+        return;
+      }
+
+      if (securitySettings.newPassword.length < (settingsOverview?.security?.passwordPolicy?.minLength || 6)) {
+        toast.error(`Password must be at least ${settingsOverview?.security?.passwordPolicy?.minLength || 6} characters`);
+        return;
+      }
+
+      setSaveStatus(prev => ({ ...prev, password: 'saving' }));
+      console.log('Changing password...');
+      
+      await ownerService.changePassword({
+        current_password: securitySettings.currentPassword,
+        new_password: securitySettings.newPassword
+      });
+      
+      setSaveStatus(prev => ({ ...prev, password: 'success' }));
+      toast.success('Password changed successfully');
+      setSecuritySettings({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      
+      setTimeout(() => {
+        setSaveStatus(prev => ({ ...prev, password: false }));
+      }, 3000);
+      
+    } catch (error) {
+      console.error('Failed to change password:', error);
+      setSaveStatus(prev => ({ ...prev, password: 'error' }));
+      toast.error(error.response?.data?.error || 'Failed to change password');
+      
+      setTimeout(() => {
+        setSaveStatus(prev => ({ ...prev, password: false }));
+      }, 3000);
+    }
+  };
+
+  const copyToClipboard = (text) => {
+    navigator.clipboard.writeText(text);
+    toast.success('Copied to clipboard');
+  };
+
+  const togglePasswordVisibility = (userId) => {
+    setShowPassword(prev => ({ ...prev, [userId]: !prev[userId] }));
+  };
+
+  const refreshData = () => {
+    loadSettingsOverview();
+  };
+
+  const getSaveButtonIcon = (status) => {
+    if (status === 'saving') return <Loader2 className="mr-2 h-4 w-4 animate-spin" />;
+    if (status === 'success') return <CheckCircle2 className="mr-2 h-4 w-4 text-green-500" />;
+    if (status === 'error') return <XCircle className="mr-2 h-4 w-4 text-red-500" />;
+    return <Save className="mr-2 h-4 w-4" />;
+  };
+
+  if (loading.overview) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center min-h-screen">
+          <div className="text-center">
+            <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
+            <p className="text-muted-foreground">Loading settings...</p>
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  return (
+    <DashboardLayout>
+      <div className="space-y-6 p-6">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Settings className="h-8 w-8 text-primary" />
+            <div>
+              <h1 className="text-3xl font-bold">Settings</h1>
+              <p className="text-muted-foreground">Manage your account and pharmacy settings</p>
+            </div>
+          </div>
+          <Button variant="outline" onClick={refreshData} disabled={loading.overview}>
+            <RefreshCw className={`h-4 w-4 mr-2 ${loading.overview ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+        </div>
+
+        {/* Settings Overview Cards */}
+        {settingsOverview && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex items-center gap-4">
+                  <div className="p-2 bg-primary/10 rounded-lg">
+                    <Building className="h-6 w-6 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Pharmacies</p>
+                    <p className="text-2xl font-bold">{settingsOverview.pharmacy?.pharmacies?.length || 0}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex items-center gap-4">
+                  <div className="p-2 bg-blue-100 rounded-lg">
+                    <Users className="h-6 w-6 text-blue-600" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Total Users</p>
+                    <p className="text-2xl font-bold">{settingsOverview.users?.summary?.totalUsers || 0}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {settingsOverview.users?.summary?.activeUsers || 0} active
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex items-center gap-4">
+                  <div className="p-2 bg-green-100 rounded-lg">
+                    <Bell className="h-6 w-6 text-green-600" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Notifications</p>
+                    <p className="text-2xl font-bold">{settingsOverview.notifications?.summary?.total || 0}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {settingsOverview.notifications?.summary?.unread || 0} unread
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex items-center gap-4">
+                  <div className="p-2 bg-purple-100 rounded-lg">
+                    <Shield className="h-6 w-6 text-purple-600" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Security</p>
+                    <p className="text-2xl font-bold">Active</p>
+                    <p className="text-xs text-muted-foreground">
+                      Min {settingsOverview.security?.passwordPolicy?.minLength || 8} chars
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+          <TabsList className="grid w-full grid-cols-4">
+            <TabsTrigger value="pharmacy" className="flex items-center gap-2">
+              <Building className="h-4 w-4" />
+              Pharmacy
+            </TabsTrigger>
+            <TabsTrigger value="users" className="flex items-center gap-2">
+              <Users className="h-4 w-4" />
+              Users
+            </TabsTrigger>
+            <TabsTrigger value="notifications" className="flex items-center gap-2">
+              <Bell className="h-4 w-4" />
+              Notifications
+            </TabsTrigger>
+            <TabsTrigger value="security" className="flex items-center gap-2">
+              <Lock className="h-4 w-4" />
+              Security
+            </TabsTrigger>
+          </TabsList>
+
+          {/* Pharmacy Management Tab */}
+          <TabsContent value="pharmacy" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <Building className="h-5 w-5" />
+                      Your Pharmacies
+                    </CardTitle>
+                    <CardDescription>Manage your pharmacy locations</CardDescription>
+                  </div>
+                  <Dialog open={showCreateTenant} onOpenChange={setShowCreateTenant}>
+                    <DialogTrigger asChild>
+                      <Button>
+                        <Plus className="h-4 w-4 mr-2" />
+                        New Pharmacy
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Create New Pharmacy</DialogTitle>
+                      </DialogHeader>
+                      <form onSubmit={handleCreateTenant}>
+                        <div className="space-y-4 py-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="name">Pharmacy Name *</Label>
+                            <Input
+                              id="name"
+                              value={newTenant.name}
+                              onChange={(e) => setNewTenant({ ...newTenant, name: e.target.value })}
+                              placeholder="Enter pharmacy name"
+                              required
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="address">Address</Label>
+                            <Input
+                              id="address"
+                              value={newTenant.address}
+                              onChange={(e) => setNewTenant({ ...newTenant, address: e.target.value })}
+                              placeholder="Enter pharmacy address"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="phone">Phone Number *</Label>
+                            <Input
+                              id="phone"
+                              value={newTenant.phone}
+                              onChange={(e) => setNewTenant({ ...newTenant, phone: e.target.value })}
+                              placeholder="Enter phone number"
+                              required
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="email">Email *</Label>
+                            <Input
+                              id="email"
+                              type="email"
+                              value={newTenant.email}
+                              onChange={(e) => setNewTenant({ ...newTenant, email: e.target.value })}
+                              placeholder="Enter email address"
+                              required
+                            />
+                          </div>
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <Label htmlFor="currency">Currency *</Label>
+                              <Select
+                                value={newTenant.currency}
+                                onValueChange={(value) => setNewTenant({ ...newTenant, currency: value })}
+                              >
+                                <SelectTrigger id="currency">
+                                  <SelectValue placeholder="Select currency" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="RWF">RWF - Rwandan Franc</SelectItem>
+                                  <SelectItem value="KES">KES - Kenyan Shilling</SelectItem>
+                                  <SelectItem value="UGX">UGX - Ugandan Shilling</SelectItem>
+                                  <SelectItem value="TZS">TZS - Tanzanian Shilling</SelectItem>
+                                  <SelectItem value="BIF">BIF - Burundian Franc</SelectItem>
+                                  <SelectItem value="ETB">ETB - Ethiopian Birr</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="space-y-2">
+                              <Label htmlFor="country">Country</Label>
+                              <Select
+                                value={newTenant.country}
+                                onValueChange={(value) => setNewTenant({ ...newTenant, country: value })}
+                              >
+                                <SelectTrigger id="country">
+                                  <SelectValue placeholder="Select country" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="Rwanda">Rwanda</SelectItem>
+                                  <SelectItem value="Kenya">Kenya</SelectItem>
+                                  <SelectItem value="Uganda">Uganda</SelectItem>
+                                  <SelectItem value="Tanzania">Tanzania</SelectItem>
+                                  <SelectItem value="Burundi">Burundi</SelectItem>
+                                  <SelectItem value="Ethiopia">Ethiopia</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          </div>
+                        </div>
+                        <DialogFooter>
+                          <Button type="submit" disabled={loading.createTenant}>
+                            {loading.createTenant ? (
+                              <>
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                Creating...
+                              </>
+                            ) : 'Create Pharmacy'}
+                          </Button>
+                        </DialogFooter>
+                      </form>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+              </CardHeader>
+
+              <CardContent>
+                {!settingsOverview?.pharmacy?.pharmacies?.length ? (
+                  <div className="text-center py-8">
+                    <Building className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                    <h3 className="text-lg font-semibold">No pharmacies yet</h3>
+                    <p className="text-muted-foreground mb-4">Create your first pharmacy to get started</p>
+                    <Button onClick={() => setShowCreateTenant(true)}>
+                      <Plus className="h-4 w-4 mr-2" />
+                      Create First Pharmacy
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {settingsOverview.pharmacy.pharmacies.map((tenant) => (
+                      <Card
+                        key={tenant.tenantId}
+                        className={`cursor-pointer transition-all hover:shadow-md ${
+                          selectedTenant?.id === tenant.tenantId ? 'border-primary border-2' : ''
+                        }`}
+                        onClick={() => handleTenantSelect(tenant)}
+                      >
+                        <CardHeader className="pb-3">
+                          <div className="flex justify-between items-start">
+                            <CardTitle className="text-lg">{tenant.tenantName}</CardTitle>
+                            <Badge variant={tenant.isSelected ? 'default' : 'outline'}>
+                              {tenant.isSelected ? 'Selected' : tenant.role || 'Active'}
+                            </Badge>
+                          </div>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="space-y-2 text-sm">
+                            <div className="flex items-start gap-2">
+                              <MapPin className="h-4 w-4 text-muted-foreground mt-0.5" />
+                              <span className="text-muted-foreground">{tenant.address || 'No address'}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Mail className="h-4 w-4 text-muted-foreground" />
+                              <span className="text-muted-foreground">{tenant.email}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Phone className="h-4 w-4 text-muted-foreground" />
+                              <span className="text-muted-foreground">{tenant.phone}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <CreditCard className="h-4 w-4 text-muted-foreground" />
+                              <span className="text-muted-foreground">{tenant.currency}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Globe className="h-4 w-4 text-muted-foreground" />
+                              <span className="text-muted-foreground">{tenant.country || 'N/A'}</span>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Pharmacy Settings */}
+            {selectedTenant && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Pharmacy Settings - {selectedTenant.name}</CardTitle>
+                  <CardDescription>Update pharmacy details and preferences</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handlePharmacyUpdate} className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="pharmacy-name">Pharmacy Name</Label>
+                        <Input
+                          id="pharmacy-name"
+                          value={pharmacySettings.name}
+                          onChange={(e) => setPharmacySettings({ ...pharmacySettings, name: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="pharmacy-address">Address</Label>
+                        <Input
+                          id="pharmacy-address"
+                          value={pharmacySettings.address}
+                          onChange={(e) => setPharmacySettings({ ...pharmacySettings, address: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="pharmacy-phone">Phone</Label>
+                        <Input
+                          id="pharmacy-phone"
+                          value={pharmacySettings.phone}
+                          onChange={(e) => setPharmacySettings({ ...pharmacySettings, phone: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="pharmacy-email">Email</Label>
+                        <Input
+                          id="pharmacy-email"
+                          type="email"
+                          value={pharmacySettings.email}
+                          onChange={(e) => setPharmacySettings({ ...pharmacySettings, email: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="license-number">License Number</Label>
+                        <Input
+                          id="license-number"
+                          value={pharmacySettings.licenseNumber}
+                          onChange={(e) => setPharmacySettings({ ...pharmacySettings, licenseNumber: e.target.value })}
+                          placeholder="Enter license number"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="tax-rate">Tax Rate (%)</Label>
+                        <Input
+                          id="tax-rate"
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.01"
+                          value={pharmacySettings.taxRate}
+                          onChange={(e) => setPharmacySettings({ ...pharmacySettings, taxRate: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="currency">Currency</Label>
+                        <Select
+                          value={pharmacySettings.currency}
+                          onValueChange={(value) => setPharmacySettings({ ...pharmacySettings, currency: value })}
+                        >
+                          <SelectTrigger id="currency">
+                            <SelectValue placeholder="Select currency" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="RWF">RWF - Rwandan Franc</SelectItem>
+                            <SelectItem value="KES">KES - Kenyan Shilling</SelectItem>
+                            <SelectItem value="UGX">UGX - Ugandan Shilling</SelectItem>
+                            <SelectItem value="TZS">TZS - Tanzanian Shilling</SelectItem>
+                            <SelectItem value="BIF">BIF - Burundian Franc</SelectItem>
+                            <SelectItem value="ETB">ETB - Ethiopian Birr</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="country">Country</Label>
+                        <Select
+                          value={pharmacySettings.country}
+                          onValueChange={(value) => setPharmacySettings({ ...pharmacySettings, country: value })}
+                        >
+                          <SelectTrigger id="country">
+                            <SelectValue placeholder="Select country" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Rwanda">Rwanda</SelectItem>
+                            <SelectItem value="Kenya">Kenya</SelectItem>
+                            <SelectItem value="Uganda">Uganda</SelectItem>
+                            <SelectItem value="Tanzania">Tanzania</SelectItem>
+                            <SelectItem value="Burundi">Burundi</SelectItem>
+                            <SelectItem value="Ethiopia">Ethiopia</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <Button type="submit" className="w-full" disabled={saveStatus.pharmacy === 'saving'}>
+                      {getSaveButtonIcon(saveStatus.pharmacy)}
+                      {saveStatus.pharmacy === 'saving' ? 'Saving...' : 
+                       saveStatus.pharmacy === 'success' ? 'Saved!' : 
+                       saveStatus.pharmacy === 'error' ? 'Failed' : 'Save Pharmacy Settings'}
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          {/* Users Management Tab */}
+          <TabsContent value="users" className="space-y-6">
+            {selectedTenant ? (
+              <>
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <CardTitle className="flex items-center gap-2">
+                          <Users className="h-5 w-5" />
+                          Users - {selectedTenant.name}
+                        </CardTitle>
+                        <CardDescription>Manage users for this pharmacy</CardDescription>
+                      </div>
+                      <Dialog open={showCreateUser} onOpenChange={setShowCreateUser}>
+                        <DialogTrigger asChild>
+                          <Button>
+                            <UserPlus className="h-4 w-4 mr-2" />
+                            Add User
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                          <DialogHeader>
+                            <DialogTitle>Add New User</DialogTitle>
+                          </DialogHeader>
+                          <form onSubmit={handleCreateUser}>
+                            <div className="space-y-4 py-4">
+                              <div className="space-y-2">
+                                <Label htmlFor="user-name">Full Name *</Label>
+                                <Input
+                                  id="user-name"
+                                  value={newUser.name}
+                                  onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
+                                  placeholder="Enter user's full name"
+                                  required
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label htmlFor="user-email">Email Address *</Label>
+                                <Input
+                                  id="user-email"
+                                  type="email"
+                                  value={newUser.email}
+                                  onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+                                  placeholder="Enter user's email"
+                                  required
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label htmlFor="user-role">Role *</Label>
+                                <Select
+                                  value={newUser.role}
+                                  onValueChange={(value) => setNewUser({ ...newUser, role: value })}
+                                >
+                                  <SelectTrigger id="user-role">
+                                    <SelectValue placeholder="Select role" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="OWNER">Owner</SelectItem>
+                                    <SelectItem value="ADMIN">Admin</SelectItem>
+                                    <SelectItem value="PHARMACIST">Pharmacist</SelectItem>
+                                    <SelectItem value="CASHIER">Cashier</SelectItem>
+                                    <SelectItem value="ACCOUNTANT">Accountant</SelectItem>
+                                    <SelectItem value="STORE_KEEPER">Store Keeper</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            </div>
+                            <DialogFooter>
+                              <Button type="submit" disabled={loading.createUser}>
+                                {loading.createUser ? (
+                                  <>
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    Creating...
+                                  </>
+                                ) : 'Create User'}
+                              </Button>
+                            </DialogFooter>
+                          </form>
+                        </DialogContent>
+                      </Dialog>
+                    </div>
+                  </CardHeader>
+
+                  <CardContent>
+                    {tenantUsers.length === 0 ? (
+                      <div className="text-center py-8">
+                        <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                        <h3 className="text-lg font-semibold">No users yet</h3>
+                        <p className="text-muted-foreground">Add users to this pharmacy</p>
+                      </div>
+                    ) : (
+                      <div className="rounded-md border">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Name</TableHead>
+                              <TableHead>Email</TableHead>
+                              <TableHead>Role</TableHead>
+                              <TableHead>Status</TableHead>
+                              <TableHead>Joined</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {tenantUsers.map((user) => (
+                              <TableRow key={user.id}>
+                                <TableCell className="font-medium">{user.name}</TableCell>
+                                <TableCell>{user.email}</TableCell>
+                                <TableCell>
+                                  <Badge variant={
+                                    user.role === 'OWNER' ? 'default' :
+                                    user.role === 'ADMIN' ? 'secondary' : 
+                                    user.role === 'PHARMACIST' ? 'outline' : 'default'
+                                  }>
+                                    {user.role}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell>
+                                  {user.mustChangePassword ? (
+                                    <Badge variant="destructive">Reset Required</Badge>
+                                  ) : user.isActive ? (
+                                    <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                                      Active
+                                    </Badge>
+                                  ) : (
+                                    <Badge variant="outline" className="bg-gray-50 text-gray-700 border-gray-200">
+                                      Inactive
+                                    </Badge>
+                                  )}
+                                </TableCell>
+                                <TableCell>
+                                  {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : 'N/A'}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* New User Credentials Display */}
+                {newUserCredentials && (
+                  <Card className="border-green-200 bg-green-50">
+                    <CardHeader>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <CardTitle className="text-green-800 flex items-center gap-2">
+                            <Shield className="h-5 w-5" />
+                            User Created Successfully
+                          </CardTitle>
+                          <CardDescription className="text-green-700">
+                            Share these credentials with the user. This will only be shown once.
+                          </CardDescription>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setNewUserCredentials(null)}
+                        >
+                          Close
+                        </Button>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label className="text-green-800">Email Address</Label>
+                            <div className="flex gap-2">
+                              <Input
+                                value={newUserCredentials.email}
+                                readOnly
+                                className="bg-white"
+                              />
+                              <Button
+                                size="icon"
+                                variant="outline"
+                                onClick={() => copyToClipboard(newUserCredentials.email)}
+                              >
+                                <Copy className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                          <div className="space-y-2">
+                            <Label className="text-green-800">Temporary Password</Label>
+                            <div className="flex gap-2">
+                              <div className="relative flex-1">
+                                <Input
+                                  type={showPassword['temp_new'] ? 'text' : 'password'}
+                                  value={newUserCredentials.temporaryPassword || '********'}
+                                  readOnly
+                                  className="bg-white pr-10"
+                                />
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="absolute right-0 top-0 h-full px-3"
+                                  onClick={() => togglePasswordVisibility('temp_new')}
+                                >
+                                  {showPassword['temp_new'] ? (
+                                    <EyeOff className="h-4 w-4" />
+                                  ) : (
+                                    <Eye className="h-4 w-4" />
+                                  )}
+                                </Button>
+                              </div>
+                              <Button
+                                size="icon"
+                                variant="outline"
+                                onClick={() => copyToClipboard(newUserCredentials.temporaryPassword)}
+                              >
+                                <Copy className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                        <div className="flex items-start gap-3">
+                          <AlertTriangle className="h-5 w-5 text-yellow-600 mt-0.5" />
+                          <div>
+                            <p className="font-medium text-yellow-800">Important Information</p>
+                            <p className="text-sm text-yellow-700">
+                              The user must change their password on first login. These credentials will not be shown again.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+              </>
+            ) : (
+              <Card>
+                <CardContent className="py-8 text-center">
+                  <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">Select a Pharmacy</h3>
+                  <p className="text-muted-foreground mb-4">
+                    Please select a pharmacy from the Pharmacy tab to manage its users
+                  </p>
+                  <Button onClick={() => setActiveTab('pharmacy')}>
+                    Go to Pharmacy Management
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          {/* Notifications Tab */}
+          <TabsContent value="notifications" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Bell className="h-5 w-5" />
+                  Notification Preferences
+                </CardTitle>
+                <CardDescription>Configure how you receive notifications</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label className="text-base">Low Stock Alerts</Label>
+                      <p className="text-sm text-muted-foreground">Get notified when items are low in stock</p>
+                    </div>
+                    <Checkbox
+                      checked={notificationSettings.lowStockAlerts}
+                      onCheckedChange={(checked) => setNotificationSettings({
+                        ...notificationSettings,
+                        lowStockAlerts: checked
+                      })}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label className="text-base">Expiry Alerts</Label>
+                      <p className="text-sm text-muted-foreground">Alerts for medicines nearing expiry</p>
+                    </div>
+                    <Checkbox
+                      checked={notificationSettings.expiryAlerts}
+                      onCheckedChange={(checked) => setNotificationSettings({
+                        ...notificationSettings,
+                        expiryAlerts: checked
+                      })}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label className="text-base">Daily Sales Reports</Label>
+                      <p className="text-sm text-muted-foreground">Receive daily sales summary</p>
+                    </div>
+                    <Checkbox
+                      checked={notificationSettings.salesReports}
+                      onCheckedChange={(checked) => setNotificationSettings({
+                        ...notificationSettings,
+                        salesReports: checked
+                      })}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label className="text-base">Email Notifications</Label>
+                      <p className="text-sm text-muted-foreground">Send notifications via email</p>
+                    </div>
+                    <Checkbox
+                      checked={notificationSettings.emailNotifications}
+                      onCheckedChange={(checked) => setNotificationSettings({
+                        ...notificationSettings,
+                        emailNotifications: checked
+                      })}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label className="text-base">Push Notifications</Label>
+                      <p className="text-sm text-muted-foreground">Receive push notifications in browser</p>
+                    </div>
+                    <Checkbox
+                      checked={notificationSettings.pushNotifications}
+                      onCheckedChange={(checked) => setNotificationSettings({
+                        ...notificationSettings,
+                        pushNotifications: checked
+                      })}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label className="text-base">SMS Alerts</Label>
+                      <p className="text-sm text-muted-foreground">Receive alerts via SMS</p>
+                    </div>
+                    <Checkbox
+                      checked={notificationSettings.smsAlerts}
+                      onCheckedChange={(checked) => setNotificationSettings({
+                        ...notificationSettings,
+                        smsAlerts: checked
+                      })}
+                    />
+                  </div>
+                </div>
+                <Button 
+                  onClick={handleNotificationUpdate} 
+                  className="w-full"
+                  disabled={saveStatus.notifications === 'saving'}
+                >
+                  {getSaveButtonIcon(saveStatus.notifications)}
+                  {saveStatus.notifications === 'saving' ? 'Saving...' : 
+                   saveStatus.notifications === 'success' ? 'Saved!' : 
+                   saveStatus.notifications === 'error' ? 'Failed' : 'Save Notification Preferences'}
+                </Button>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Security Tab */}
+          <TabsContent value="security" className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Change Password */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Lock className="h-5 w-5" />
+                    Change Password
+                  </CardTitle>
+                  <CardDescription>
+                    Update your account password (minimum {settingsOverview?.security?.passwordPolicy?.minLength || 8} characters)
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handlePasswordChange} className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="current-password">Current Password</Label>
+                      <Input
+                        id="current-password"
+                        type="password"
+                        value={securitySettings.currentPassword}
+                        onChange={(e) => setSecuritySettings({
+                          ...securitySettings,
+                          currentPassword: e.target.value
+                        })}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="new-password">New Password</Label>
+                      <Input
+                        id="new-password"
+                        type="password"
+                        value={securitySettings.newPassword}
+                        onChange={(e) => setSecuritySettings({
+                          ...securitySettings,
+                          newPassword: e.target.value
+                        })}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="confirm-password">Confirm New Password</Label>
+                      <Input
+                        id="confirm-password"
+                        type="password"
+                        value={securitySettings.confirmPassword}
+                        onChange={(e) => setSecuritySettings({
+                          ...securitySettings,
+                          confirmPassword: e.target.value
+                        })}
+                        required
+                      />
+                    </div>
+                    <Button 
+                      type="submit" 
+                      className="w-full"
+                      disabled={saveStatus.password === 'saving'}
+                    >
+                      {getSaveButtonIcon(saveStatus.password)}
+                      {saveStatus.password === 'saving' ? 'Changing...' : 
+                       saveStatus.password === 'success' ? 'Changed!' : 
+                       saveStatus.password === 'error' ? 'Failed' : 'Change Password'}
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+
+              {/* Account Information */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Mail className="h-5 w-5" />
+                    Account Information
+                  </CardTitle>
+                  <CardDescription>Your account details</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>Full Name</Label>
+                    <div className="flex items-center gap-2">
+                      <Input value={settingsOverview?.security?.owner?.name || user?.name || 'Not available'} disabled />
+                      <Badge variant="outline" className="bg-green-50 text-green-700">
+                        Active
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Email Address</Label>
+                    <Input value={settingsOverview?.security?.owner?.email || user?.email || 'Not available'} disabled />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Account Created</Label>
+                    <div className="flex items-center gap-2">
+                      <Calendar className="h-4 w-4 text-muted-foreground" />
+                      <Input 
+                        value={settingsOverview?.security?.owner?.createdAt 
+                          ? new Date(settingsOverview.security.owner.createdAt).toLocaleDateString() 
+                          : 'N/A'} 
+                        disabled 
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Password Policy</Label>
+                    <div className="grid grid-cols-2 gap-2 text-sm">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline">Min Length: {settingsOverview?.security?.passwordPolicy?.minLength || 8}</Badge>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {settingsOverview?.security?.passwordPolicy?.requiresUppercase ? (
+                          <CheckCircle2 className="h-4 w-4 text-green-500" />
+                        ) : (
+                          <XCircle className="h-4 w-4 text-muted-foreground" />
+                        )}
+                        <span>Uppercase</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {settingsOverview?.security?.passwordPolicy?.requiresNumber ? (
+                          <CheckCircle2 className="h-4 w-4 text-green-500" />
+                        ) : (
+                          <XCircle className="h-4 w-4 text-muted-foreground" />
+                        )}
+                        <span>Numbers</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {settingsOverview?.security?.passwordPolicy?.requiresSpecialCharacter ? (
+                          <CheckCircle2 className="h-4 w-4 text-green-500" />
+                        ) : (
+                          <XCircle className="h-4 w-4 text-muted-foreground" />
+                        )}
+                        <span>Special Chars</span>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Danger Zone */}
+            <Card className="border-destructive/20">
+              <CardHeader>
+                <CardTitle className="text-destructive">Danger Zone</CardTitle>
+                <CardDescription>Irreversible actions - proceed with caution</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 border border-destructive/30 rounded-lg space-y-3 sm:space-y-0">
+                  <div className="space-y-1">
+                    <h3 className="font-medium">Reset All Data</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Clear all inventory, sales, and customer data for {selectedTenant?.name || 'current pharmacy'}
+                    </p>
+                  </div>
+                  <Button variant="destructive" size="sm">
+                    Reset Data
+                  </Button>
+                </div>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 border border-destructive/30 rounded-lg space-y-3 sm:space-y-0">
+                  <div className="space-y-1">
+                    <h3 className="font-medium">Delete Account</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Permanently delete your account and all associated data
+                    </p>
+                  </div>
+                  <Button variant="destructive" size="sm">
+                    Delete Account
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
+    </DashboardLayout>
+  );
+};

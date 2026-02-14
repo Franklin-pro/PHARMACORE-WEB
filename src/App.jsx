@@ -1,0 +1,214 @@
+// src/App.jsx
+import { useEffect, useState } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import useAuthStore from './store/auth.store';
+import { Login } from './pages/Login';
+import { Register } from './pages/Register';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
+import { Button } from './components/ui/button';
+
+import { OwnerDashboard } from './pages/dashboard/owner/OwnerDashboard';
+import { SalesPage } from './pages/dashboard/owner/SalesPage';
+import { InventoryPage } from './pages/dashboard/owner/InventoryPage';
+import { ReportsPage } from './pages/dashboard/owner/ReportsPage';
+import { UsersPage } from './pages/dashboard/owner/UsersPage';
+import { SettingsPage } from './pages/dashboard/owner/SettingsPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { AdminDashboard } from './pages/dashboard/admin/AdminDashboard';
+import TenantsPage from './pages/dashboard/admin/TenantsPage';
+import SubscriptionsPage from './pages/dashboard/admin/SubscriptionsPage';
+import PlansPage from './pages/dashboard/admin/PlansPage';
+import AuditLogsPage from './pages/dashboard/admin/AuditLogsPage';
+import { AccountantDashboard, SalesPage as AccountantSalesPage, ReportsPage as AccountantReportsPage, AnalyticsPage, ExpensesPage } from './pages/dashboard/accountant';
+import { CashierDashboard } from './pages/dashboard/cashier/CashierDashboard';
+import { NewSalePage } from './pages/dashboard/cashier/NewSalePage';
+import { SalesListPage } from './pages/dashboard/cashier/SalesListPage';
+import { StoreKeeperDashboard } from './pages/dashboard/storekeeper/StoreKeeperDashboard';
+import { StoreKeeperInventoryPage } from './pages/dashboard/storekeeper/StoreKeeperInventoryPage';
+import { AddStockPage } from './pages/dashboard/storekeeper/AddStockPage';
+import { ExpiryAlertsPage } from './pages/dashboard/storekeeper/ExpiryAlertsPage';
+import { PharmacistDashboard, HistoryPage, DispensingPage, InvoicesPage } from './pages/dashboard/pharmacist';
+import { ChangePassword } from './pages/ChangePassword';
+import { Toaster } from './components/ui/sonner';
+import PricingPage from './pages/PricingPage';
+import { useSubscriptionInitialization } from './hooks/useSubscriptionInit';
+import { SubscriptionStatusGuard } from './components/ui/SubscriptionStatusGuard';
+import Invoices from './pages/dashboard/owner/invoices';
+import AccountantInvoices from './pages/dashboard/accountant/invoices';
+import Notifications from './pages/dashboard/owner/Notifications';
+import { ApprovalRequest } from './pages/dashboard/pharmacist/ApprovalRequest';
+import History from './pages/dashboard/accountant/History';
+import HistoryCashier from './pages/dashboard/cashier/History';
+import ForgotPassword from './pages/ForgotPassword';
+import RetailDashboard from './pages/dashboard/retail/RetailDashboard';
+import RetailMedicines from './pages/dashboard/retail/RetailMedicines';
+import RetailSales from './pages/dashboard/retail/RetailSales';
+import RetailStock from './pages/dashboard/retail/RetailStock';
+import RetailExpenses from './pages/dashboard/retail/RetailExpenses';
+import RetailReports from './pages/dashboard/retail/RetailReports';
+import Users from './pages/dashboard/admin/Users';
+import CashierInventoryPage from './pages/dashboard/cashier/Inventory';
+
+
+// Loading component
+const LoadingSpinner = () => (
+  <div className="min-h-screen flex items-center justify-center bg-gray-50">
+    <div className="text-center">
+      <div className="spinner-border animate-spin inline-block w-8 h-8 border-4 rounded-full border-primary border-t-transparent"></div>
+      <p className="mt-2 text-gray-600">Loading...</p>
+    </div>
+  </div>
+);
+
+// Protected Route Component
+const ProtectedRoute = ({ children, requiredRole }) => {
+  const { isAuthenticated, user, initializeAuth } = useAuthStore();
+  const [isChecking, setIsChecking] = useState(true);
+
+  useEffect(() => {
+    const checkAuth = async () => {
+      await initializeAuth();
+      setIsChecking(false);
+    };
+    checkAuth();
+  }, [initializeAuth]);
+
+  if (isChecking) {
+    return <LoadingSpinner />;
+  }
+
+  if (!isAuthenticated()) {
+    return <Navigate to="/login" replace />;
+  }
+
+  // Check if user needs to change password
+  if (user?.must_change_password) {
+    return <Navigate to="/change-password" replace />;
+  }
+
+  if (requiredRole && user?.role?.toUpperCase() !== requiredRole.toUpperCase()) {
+    return <Navigate to="/unauthorized" replace />;
+  }
+
+  return children || <Outlet />;
+};
+
+// Unauthorized page
+const Unauthorized = () => (
+  <div className="min-h-screen flex items-center justify-center bg-gray-50">
+    <Card className="w-full max-w-md">
+      <CardHeader>
+        <CardTitle className="text-red-600">Unauthorized Access</CardTitle>
+        <CardDescription>You don't have permission to access this page.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Button onClick={() => window.history.back()} className="w-full">
+          Go Back
+        </Button>
+      </CardContent>
+    </Card>
+  </div>
+);
+
+function App() {
+  const { initializeAuth } = useAuthStore();
+
+  useEffect(() => {
+    // Initialize auth when app starts
+    initializeAuth();
+  }, [initializeAuth]);
+
+  // Initialize subscription data on app load
+  useSubscriptionInitialization();
+
+  return (
+    <Router>
+      <Toaster />
+      {/* Display overlay if subscription expired */}
+      <SubscriptionStatusGuard />
+      <Routes>
+        {/* Public routes */}
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/pricing" element={<PricingPage />} />
+        <Route path="/change-password" element={<ChangePassword />} />
+        <Route path="/forgot-password" element={<ForgotPassword/>} />
+        <Route path="/unauthorized" element={<Unauthorized />} />
+        
+        {/* Profile route - accessible to all authenticated users */}
+        <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+        
+        <Route path="/dashboard/admin" element={<ProtectedRoute requiredRole="SUPER_ADMIN" />}>
+          <Route index element={<AdminDashboard />} />
+          <Route path="tenants" element={<TenantsPage />} />
+          <Route path="users" element={<UsersPage />} />
+          <Route path="subscriptions" element={<SubscriptionsPage />} />
+          <Route path="plans" element={<PlansPage />} />
+          <Route path="audit-logs" element={<AuditLogsPage />} />
+        </Route>
+        
+        <Route path="/dashboard/owner" element={<ProtectedRoute requiredRole="OWNER" />}>
+          <Route index element={<OwnerDashboard />} />
+          <Route path="sales" element={<SalesPage />} />
+          <Route path="inventory" element={<InventoryPage />} />
+          <Route path="reports" element={<ReportsPage />} />
+          <Route path="invoices" element={<Invoices />} />
+          <Route path="expenses" element={<ExpensesPage />} />
+          <Route path="expiry" element={<ExpiryAlertsPage />} />
+          <Route path="users" element={<UsersPage />} />
+          <Route path="notifications" element={<Notifications />} />
+          <Route path="settings" element={<SettingsPage />} />
+        </Route>
+        
+        <Route path="/dashboard/accountant" element={<ProtectedRoute requiredRole="ACCOUNTANT" />}>
+          <Route index element={<AccountantDashboard />} />
+          <Route path="sales" element={<AccountantSalesPage />} />
+          <Route path="reports" element={<AccountantReportsPage />} />
+          <Route path="invoices" element={<AccountantInvoices />} />
+          <Route path="analytics" element={<AnalyticsPage />} />
+          <Route path="history" element={<History />} />
+          <Route path="expenses" element={<ExpensesPage />} />
+        </Route>
+        
+        <Route path="/dashboard/cashier" element={<ProtectedRoute requiredRole="CASHIER" />}>
+          <Route index element={<CashierDashboard />} />
+          <Route path="new-sale" element={<NewSalePage />} />
+          <Route path="sales" element={<SalesListPage />} />
+          <Route path="history" element={<HistoryCashier />} />
+          <Route path="inventory" element={<CashierInventoryPage />} />
+        </Route>
+        
+        <Route path="/dashboard/storekeeper" element={<ProtectedRoute requiredRole="STORE_KEEPER" />}>
+          <Route index element={<StoreKeeperDashboard />} />
+          <Route path="inventory" element={<StoreKeeperInventoryPage />} />
+          <Route path="add-stock" element={<AddStockPage />} />
+          <Route path="expiry" element={<ExpiryAlertsPage />} />
+        </Route>
+        
+        <Route path="/dashboard/pharmacist" element={<ProtectedRoute requiredRole="PHARMACIST" />}>
+          <Route index element={<PharmacistDashboard />} />
+          <Route path="history" element={<HistoryPage />} />
+          <Route path="dispensing" element={<DispensingPage />} />
+          <Route path="prescriptions" element={<InvoicesPage />} />
+          <Route path="approvals" element={<ApprovalRequest />} />
+        </Route>
+
+        <Route path="/dashboard/retail" element={<ProtectedRoute requiredRole="PHARMACIST" />}>
+          <Route index element={<RetailDashboard />} />
+          <Route path="medicines" element={<RetailMedicines />} />
+          <Route path="sales" element={<RetailSales />} />
+          <Route path="expiring" element={<RetailStock />} />
+          <Route path="expenses" element={<RetailExpenses />} />
+          <Route path="reports" element={<RetailReports />} />
+        </Route>
+        {/* Default redirect */}
+        <Route path="/" element={<Navigate to="/login" replace />} />
+        
+        {/* 404 route */}
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    </Router>
+  );
+}
+
+export default App;

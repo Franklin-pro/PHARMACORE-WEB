@@ -1,0 +1,209 @@
+import { useState, useEffect } from 'react';
+import { DashboardLayout } from '../../../components/layout/DashboardLayout';
+import { medicineService } from '../../../services/medicine.service';
+import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table';
+import { Input } from '../../../components/ui/input';
+import { Label } from '../../../components/ui/label';
+import { Button } from '../../../components/ui/button';
+import { Skeleton } from '../../../components/ui/skeleton';
+import { EmptyState } from '../../../components/ui/empty-state';
+import { AlertCircle, Calendar, Package, Search } from 'lucide-react';
+import { toast } from 'sonner';
+import { format } from 'date-fns';
+import { storekeeperService } from '../../../services/storekeeper.service';
+
+export const ExpiryAlertsPage = () => {
+  const [expiringMedicines, setExpiringMedicines] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [days, setDays] = useState(30);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  useEffect(() => {
+    loadExpiringMedicines();
+  }, [days]);
+
+  const loadExpiringMedicines = async () => {
+    try {
+      setLoading(true);
+      const data = await storekeeperService.getExpiryAlerts();
+      setExpiringMedicines( data.results || []);
+    } catch (error) {
+      console.error('Failed to load expiring medicines:', error);
+      toast.error('Failed to load expiry alerts');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filteredMedicines = expiringMedicines.filter(item =>
+    item.Medicine?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    item.Medicine?.generic_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    item.batch_number?.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const getDaysUntilExpiry = (expiryDate) => {
+    const today = new Date();
+    const expiry = new Date(expiryDate);
+    const diffTime = expiry - today;
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays;
+  };
+
+  const getExpiryStatus = (daysLeft) => {
+    if (daysLeft < 0) return { text: 'Expired', color: 'text-red-600 bg-red-50' };
+    if (daysLeft <= 7) return { text: `${daysLeft} days`, color: 'text-red-600 bg-red-50' };
+    if (daysLeft <= 30) return { text: `${daysLeft} days`, color: 'text-yellow-600 bg-yellow-50' };
+    return { text: `${daysLeft} days`, color: 'text-blue-600 bg-blue-50' };
+  };
+
+  const expiredCount = expiringMedicines.filter(item => getDaysUntilExpiry(item.expiry_date) < 0).length;
+  const criticalCount = expiringMedicines.filter(item => {
+    const days = getDaysUntilExpiry(item.expiry_date);
+    return days >= 0 && days <= 7;
+  }).length;
+
+  return (
+    <DashboardLayout>
+      <div className="space-y-6">
+        <div className="flex items-center gap-2">
+          <AlertCircle className="h-8 w-8 text-yellow-600" />
+          <h1 className="text-3xl font-bold">Expiry Alerts</h1>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium">Total Expiring</CardTitle>
+              <Calendar className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{expiringMedicines.length}</div>
+              <p className="text-xs text-muted-foreground">Within {days} days</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium">Critical (≤7 days)</CardTitle>
+              <AlertCircle className="h-4 w-4 text-red-600" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-red-600">{criticalCount}</div>
+              <p className="text-xs text-muted-foreground">Urgent attention needed</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium">Expired</CardTitle>
+              <Package className="h-4 w-4 text-destructive" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-destructive">{expiredCount}</div>
+              <p className="text-xs text-muted-foreground">Remove from stock</p>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card>
+          <CardHeader>
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+              <CardTitle>Expiring Stock Batches</CardTitle>
+              <div className="flex gap-4 w-full md:w-auto">
+                <div className="flex items-center gap-2">
+                  <Label>Days:</Label>
+                  <Input
+                    type="number"
+                    value={days}
+                    onChange={(e) => setDays(parseInt(e.target.value) || 30)}
+                    className="w-20"
+                    min="1"
+                  />
+                </div>
+                <div className="relative flex-1 md:w-64">
+                  <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-8"
+                  />
+                </div>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <div className="space-y-2">
+                {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+              </div>
+            ) : filteredMedicines.length === 0 ? (
+              <EmptyState
+                icon={Calendar}
+                title="No expiring medicines"
+                description={`No medicines expiring within ${days} days.`}
+              />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Medicine</TableHead>
+                    <TableHead>Generic Name</TableHead>
+                    <TableHead>Batch Number</TableHead>
+                    <TableHead>Quantity</TableHead>
+                    <TableHead>Expiry Date</TableHead>
+                    <TableHead>Days Left</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredMedicines.map((item) => {
+                    const daysLeft = getDaysUntilExpiry(item.expiry_date);
+                    const status = getExpiryStatus(daysLeft);
+                    return (
+                      <TableRow key={item.id}>
+                        <TableCell className="font-medium">{item.Medicine?.name}</TableCell>
+                        <TableCell>{item.Medicine?.generic_name}</TableCell>
+                        <TableCell>{item.batch_number}</TableCell>
+                        <TableCell>{item.quantity} {item.Medicine?.unit}</TableCell>
+                        <TableCell>{format(new Date(item.expiry_date), 'MMM dd, yyyy')}</TableCell>
+                        <TableCell>
+                          <span className={`font-medium ${status.color.split(' ')[0]}`}>
+                            {status.text}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${status.color}`}>
+                            {daysLeft < 0 ? 'Expired' : daysLeft <= 7 ? 'Critical' : 'Warning'}
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+
+        {criticalCount > 0 && (
+          <Card className="border-red-200 bg-red-50">
+            <CardHeader>
+              <CardTitle className="text-red-600 flex items-center gap-2">
+                <AlertCircle className="h-5 w-5" />
+                Critical Alert
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-red-600">
+                You have {criticalCount} batch{criticalCount !== 1 ? 'es' : ''} expiring within 7 days. 
+                Please take immediate action to prevent stock loss.
+              </p>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </DashboardLayout>
+  );
+};

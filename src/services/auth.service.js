@@ -1,0 +1,38 @@
+// src/services/auth.service.js
+import api from './api';
+
+export const authService = {
+  async login(loginData) {
+    try {
+      // loginData can be { email, password } or { email, password, pharmacyId }
+      const response = await api.post('/login/', loginData);
+      if (loginData.remember_me) {
+        localStorage.setItem('remember_me', 'true');
+      } else {
+        localStorage.removeItem('remember_me');
+      }
+      return response.data;
+    } catch (error) {
+      console.error('Auth service: Login error', error);
+      throw error;
+    }
+  },
+
+  register: async (data) => {
+    const response = await api.post('/auth/register-tenant/', data);
+    return response.data;
+  },
+
+  logout: async () => {
+    try {
+      await api.post('/auth/logout/');
+    } catch (error) {
+      console.error('Logout error:', error);
+    }
+  },
+
+  changePassword: async (passwordData) => {
+    const response = await api.post('/change-password/', passwordData);
+    return response.data;
+  }
+};
