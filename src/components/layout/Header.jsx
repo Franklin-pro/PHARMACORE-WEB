@@ -46,24 +46,24 @@ import { Avatar, AvatarFallback } from '../ui/avatar';
 // NOTIFICATION ITEM COMPONENT
 // ============================================================================
 const NotificationItem = ({ notification, onMarkAsRead }) => {
-  const getNotificationIcon = (type) => {
+  const getNotificationIcon = (title) => {
     const icons = {
       DELIVERY_READY: '🚚',
       PAYMENT_APPROVED: '💰',
       STOCK_ALERT: '⚠️',
       default: '📢'
     };
-    return icons[type] || icons.default;
+    return icons[title] || icons.default;
   };
 
-  const getNotificationBadgeVariant = (type) => {
+  const getNotificationBadgeVariant = (title) => {
     const variants = {
       DELIVERY_READY: 'default',
       PAYMENT_APPROVED: 'default',
       STOCK_ALERT: 'destructive',
       default: 'secondary'
     };
-    return variants[type] || variants.default;
+    return variants[title] || variants.default;
   };
 
   
@@ -95,7 +95,7 @@ const NotificationItem = ({ notification, onMarkAsRead }) => {
           {/* Icon */}
           <div className="flex-shrink-0 mt-0.5">
             <div className="h-10 w-10 rounded-full bg-primary/10 dark:bg-primary/20 flex items-center justify-center text-lg">
-              {getNotificationIcon(notification.type)}
+              {getNotificationIcon(notification.title)}
             </div>
           </div>
 
@@ -104,10 +104,10 @@ const NotificationItem = ({ notification, onMarkAsRead }) => {
             {/* Header */}
             <div className="flex items-center gap-2 flex-wrap">
               <Badge 
-                variant={getNotificationBadgeVariant(notification.type)}
+                variant={getNotificationBadgeVariant(notification.title)}
                 className="text-xs font-medium"
               >
-                {notification.type.replace('_', ' ')}
+                {notification.title.replace('_', ' ')}
               </Badge>
               <span className="text-xs text-muted-foreground flex items-center gap-1">
                 <Clock className="h-3 w-3" />

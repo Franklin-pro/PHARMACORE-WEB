@@ -18,8 +18,29 @@ export const authService = {
     }
   },
 
+  async confirmTenantSelection(email, tenantId, tempToken) {
+    try {
+      // Use temp token for tenant confirmation
+      const response = await api.post('/confirm-tenant/', 
+        {
+          email,
+          selected_tenant_id: tenantId
+        },
+        {
+          headers: {
+            'Authorization': `Bearer ${tempToken}`
+          }
+        }
+      );
+      return response.data;
+    } catch (error) {
+      console.error('Auth service: Tenant confirmation error', error);
+      throw error;
+    }
+  },
+
   register: async (data) => {
-    const response = await api.post('/auth/register-tenant/', data);
+    const response = await api.post('/register-tenant/', data);
     return response.data;
   },
 

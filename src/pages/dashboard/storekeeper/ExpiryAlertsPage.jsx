@@ -10,7 +10,7 @@ import { Skeleton } from '../../../components/ui/skeleton';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { AlertCircle, Calendar, Package, Search } from 'lucide-react';
 import { toast } from 'sonner';
-import { format } from 'date-fns';
+import { format, isValid } from 'date-fns'; // Add isValid import
 import { storekeeperService } from '../../../services/storekeeper.service';
 
 export const ExpiryAlertsPage = () => {
@@ -27,7 +27,7 @@ export const ExpiryAlertsPage = () => {
     try {
       setLoading(true);
       const data = await storekeeperService.getExpiryAlerts();
-      setExpiringMedicines( data.results || []);
+      setExpiringMedicines(data.results || []);
     } catch (error) {
       console.error('Failed to load expiring medicines:', error);
       toast.error('Failed to load expiry alerts');
@@ -42,26 +42,47 @@ export const ExpiryAlertsPage = () => {
     item.batch_number?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  // Improved date parsing function
+  const parseExpiryDate = (dateValue) => {
+    if (!dateValue) return null;
+    const date = new Date(dateValue);
+    return isValid(date) ? date : null;
+  };
+
   const getDaysUntilExpiry = (expiryDate) => {
+    const expiry = parseExpiryDate(expiryDate);
+    if (!expiry) return null;
+    
     const today = new Date();
-    const expiry = new Date(expiryDate);
     const diffTime = expiry - today;
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
     return diffDays;
   };
 
   const getExpiryStatus = (daysLeft) => {
+    if (daysLeft === null) return { text: 'Invalid Date', color: 'text-gray-600 bg-gray-50' };
     if (daysLeft < 0) return { text: 'Expired', color: 'text-red-600 bg-red-50' };
     if (daysLeft <= 7) return { text: `${daysLeft} days`, color: 'text-red-600 bg-red-50' };
     if (daysLeft <= 30) return { text: `${daysLeft} days`, color: 'text-yellow-600 bg-yellow-50' };
     return { text: `${daysLeft} days`, color: 'text-blue-600 bg-blue-50' };
   };
 
-  const expiredCount = expiringMedicines.filter(item => getDaysUntilExpiry(item.expiry_date) < 0).length;
+  // Safe count calculations
+  const expiredCount = expiringMedicines.filter(item => {
+    const days = getDaysUntilExpiry(item.expiry_date);
+    return days !== null && days < 0;
+  }).length;
+
   const criticalCount = expiringMedicines.filter(item => {
     const days = getDaysUntilExpiry(item.expiry_date);
-    return days >= 0 && days <= 7;
+    return days !== null && days >= 0 && days <= 7;
   }).length;
+
+  // Helper function to format date safely
+  const formatExpiryDate = (dateValue) => {
+    const date = parseExpiryDate(dateValue);
+    return date ? format(date, 'MMM dd, yyyy') : 'Invalid Date';
+  };
 
   return (
     <DashboardLayout>
@@ -159,23 +180,23 @@ export const ExpiryAlertsPage = () => {
                 </TableHeader>
                 <TableBody>
                   {filteredMedicines.map((item) => {
-                    const daysLeft = getDaysUntilExpiry(item.expiry_date);
+                    const daysLeft = getDaysUntilExpiry(item.expiryDate);
                     const status = getExpiryStatus(daysLeft);
                     return (
                       <TableRow key={item.id}>
-                        <TableCell className="font-medium">{item.Medicine?.name}</TableCell>
-                        <TableCell>{item.Medicine?.generic_name}</TableCell>
-                        <TableCell>{item.batch_number}</TableCell>
-                        <TableCell>{item.quantity} {item.Medicine?.unit}</TableCell>
-                        <TableCell>{format(new Date(item.expiry_date), 'MMM dd, yyyy')}</TableCell>
+                        <TableCell className="font-medium">{item.Medicine?.name || 'N/A'}</TableCell>
+                        <TableCell>{item.Medicine?.generic_name || 'N/A'}</TableCell>
+                        <TableCell>{item.batch_number || 'N/A'}</TableCell>
+                        <TableCell>{item.quantity || 0} {item.Medicine?.unit || ''}</TableCell>
+                        <TableCell>{formatExpiryDate(item.expiryDate)}</TableCell>
                         <TableCell>
                           <span className={`font-medium ${status.color.split(' ')[0]}`}>
-                            {status.text}
+                            {daysLeft !== null ? status.text : 'N/A'}
                           </span>
                         </TableCell>
                         <TableCell>
                           <span className={`px-2 py-1 rounded-full text-xs font-medium ${status.color}`}>
-                            {daysLeft < 0 ? 'Expired' : daysLeft <= 7 ? 'Critical' : 'Warning'}
+                            {daysLeft === null ? 'Invalid' : daysLeft < 0 ? 'Expired' : daysLeft <= 7 ? 'Critical' : 'Warning'}
                           </span>
                         </TableCell>
                       </TableRow>

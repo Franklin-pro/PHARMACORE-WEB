@@ -48,6 +48,8 @@ import RetailExpenses from './pages/dashboard/retail/RetailExpenses';
 import RetailReports from './pages/dashboard/retail/RetailReports';
 import Users from './pages/dashboard/admin/Users';
 import CashierInventoryPage from './pages/dashboard/cashier/Inventory';
+import PendingRequest from './pages/dashboard/storekeeper/PendingRequest';
+import NotificationsPage from './pages/NotificationsPage';
 
 
 // Loading component
@@ -138,6 +140,9 @@ function App() {
         {/* Profile route - accessible to all authenticated users */}
         <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
         
+        {/* Notifications route - accessible to all authenticated users except SUPER_ADMIN */}
+        <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
+        
         <Route path="/dashboard/admin" element={<ProtectedRoute requiredRole="SUPER_ADMIN" />}>
           <Route index element={<AdminDashboard />} />
           <Route path="tenants" element={<TenantsPage />} />
@@ -182,6 +187,7 @@ function App() {
           <Route index element={<StoreKeeperDashboard />} />
           <Route path="inventory" element={<StoreKeeperInventoryPage />} />
           <Route path="add-stock" element={<AddStockPage />} />
+          <Route path="request" element={<PendingRequest />} />
           <Route path="expiry" element={<ExpiryAlertsPage />} />
         </Route>
         

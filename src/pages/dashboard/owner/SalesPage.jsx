@@ -107,7 +107,7 @@ const SaleDetailsModal = ({ sale, open, onClose }) => {
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Payment Method</p>
-              <p className="font-medium">{sale.payment_method || 'CASH'}</p>
+              <p className="font-medium">{sale.paymentMethod || 'CASH'}</p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Cashier</p>
@@ -275,7 +275,7 @@ const PrintReceipt = ({ sale, open, onClose }) => {
 
           {/* Payment Info */}
           <div className="mt-4">
-            <p>Payment Method: {sale.payment_method || 'CASH'}</p>
+            <p>Payment Method: {sale.paymentMethod || 'CASH'}</p>
           </div>
 
           {/* Footer */}
@@ -319,7 +319,7 @@ export const SalesPage = () => {
   });
   const [chartData, setChartData] = useState({
     daily: [],
-    paymentMethods: []
+    method: []
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -343,7 +343,7 @@ export const SalesPage = () => {
       const filters = {
         startDate: dateRange.from?.toISOString().split('T')[0],
         endDate: dateRange.to?.toISOString().split('T')[0],
-        payment_method: paymentFilter !== 'ALL' ? paymentFilter : undefined,
+        paymentMethod: paymentFilter !== 'ALL' ? paymentFilter : undefined,
         status: statusFilter !== 'ALL' ? statusFilter : undefined,
         page,
         page_size: pagination.limit
@@ -391,7 +391,7 @@ export const SalesPage = () => {
         if (dashboardResponse.paymentDistribution) {
           setChartData(prev => ({
             ...prev,
-            paymentMethods: dashboardResponse.paymentDistribution.distribution || []
+            method: dashboardResponse.paymentDistribution.distribution || []
           }));
         }
 
@@ -424,7 +424,12 @@ export const SalesPage = () => {
       if (paymentResponse && paymentResponse.distribution) {
         setChartData(prev => ({
           ...prev,
-          paymentMethods: paymentResponse.distribution
+          method: paymentResponse.distribution.map(item => ({
+            name: item.method,
+            value: item.count,
+            percentage: item.percentage,
+            amount: item.amount
+          }))
         }));
       }
 
@@ -475,7 +480,7 @@ export const SalesPage = () => {
     // Payment filter
     if (paymentFilter !== 'ALL') {
       filtered = filtered.filter(sale => 
-        (sale.payment_method || '').toUpperCase() === paymentFilter
+        (sale.paymentMethod || '').toUpperCase() === paymentFilter
       );
     }
 
@@ -539,7 +544,7 @@ export const SalesPage = () => {
       const filters = {
         start_date: dateRange.from?.toISOString().split('T')[0],
         end_date: dateRange.to?.toISOString().split('T')[0],
-        payment_method: paymentFilter !== 'ALL' ? paymentFilter : undefined
+        paymentMethod: paymentFilter !== 'ALL' ? paymentFilter : undefined
       };
 
       const response = await ownerService.exportSales(filters);
@@ -598,10 +603,11 @@ export const SalesPage = () => {
   // Get status badge
   const getStatusBadge = (status) => {
     const variants = {
-      COMPLETED: 'default',
+      FULL: 'default',
       PENDING: 'secondary',
       CANCELLED: 'destructive',
-      REFUNDED: 'outline'
+      REFUNDED: 'outline',
+      PARTIAL:'secondary'
     };
     return <Badge variant={variants[status] || 'default'}>{status || 'COMPLETED'}</Badge>;
   };
@@ -822,26 +828,32 @@ export const SalesPage = () => {
               <CardTitle>Payment Methods Distribution</CardTitle>
             </CardHeader>
             <CardContent>
-              <ResponsiveContainer width="100%" height={300}>
-                <PieChart>
-                  <Pie
-                    data={chartData.paymentMethods}
-                    cx="50%"
-                    cy="50%"
-                    labelLine={false}
-                    label={({ name, percentage }) => `${name} (${percentage}%)`}
-                    outerRadius={100}
-                    fill="#8884d8"
-                    dataKey="value"
-                  >
-                    {chartData.paymentMethods.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
+              {chartData.method && chartData.method.length > 0 ? (
+                <ResponsiveContainer width="100%" height={300}>
+                  <PieChart>
+                    <Pie
+                      data={chartData.method}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      label={({ name, percentage }) => `${name} (${percentage}%)`}
+                      outerRadius={100}
+                      fill="#8884d8"
+                      dataKey="value"
+                    >
+                      {chartData.method.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="h-[300px] flex items-center justify-center text-muted-foreground">
+                  No payment method data available
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -915,16 +927,16 @@ export const SalesPage = () => {
                           {((pagination.page - 1) * pagination.limit) + index + 1}
                         </TableCell>
                         <TableCell className="font-mono text-sm">
-                          {sale.invoice_number || sale.id?.substring(0, 8) || 'N/A'}
+                          {sale.invoiceNumber || sale.id?.substring(0, 8) || 'N/A'}
                         </TableCell>
                         <TableCell>
                           <div>
                             <div className="font-medium">
-                              {sale.customer_name || 'Walk-in Customer'}
+                              {sale.customerName || 'Walk-in Customer'}
                             </div>
                             {sale.customer_phone && (
                               <div className="text-xs text-muted-foreground">
-                                {sale.customer_phone}
+                                {sale.customerPhone}
                               </div>
                             )}
                           </div>
@@ -936,7 +948,7 @@ export const SalesPage = () => {
                         </TableCell>
                         <TableCell>
                           <div className="font-medium">
-                            {formatCurrency(sale.final_amount || sale.total_amount || 0)}
+                            {formatCurrency(sale.paidAmount || sale.total_amount || 0)}
                           </div>
                           {sale.discount_amount > 0 && (
                             <div className="text-xs text-green-600">
@@ -946,14 +958,14 @@ export const SalesPage = () => {
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1">
-                            {getPaymentIcon(sale.payment_method)}
+                            {getPaymentIcon(sale.paymentMethod)}
                             <span className="text-sm">
-                              {sale.payment_method || 'CASH'}
+                              {sale.paymentMethod || 'CASH'}
                             </span>
                           </div>
                         </TableCell>
                         <TableCell>
-                          {getStatusBadge(sale.status)}
+                          {getStatusBadge(sale.paymentOption)}
                         </TableCell>
                         <TableCell>
                           {sale.Cashier?.name || sale.cashier_name || 'Unknown'}

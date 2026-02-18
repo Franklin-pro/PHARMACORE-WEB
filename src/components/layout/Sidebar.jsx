@@ -76,7 +76,7 @@ const roleNavigation = {
     { name: 'Dashboard', path: '/dashboard/storekeeper', icon: LayoutDashboard },
     { name: 'Inventory', path: '/dashboard/storekeeper/inventory', icon: Package },
     { name: 'Add Stock', path: '/dashboard/storekeeper/add-stock', icon: Package },
-    { name: 'History', path: '/dashboard/storekeeper/history', icon: History },
+    { name: 'Request', path: '/dashboard/storekeeper/request', icon: History },
     { name: 'Expiry Alerts', path: '/dashboard/storekeeper/expiry', icon: AlertCircle },
   ],
   PHARMACIST: [

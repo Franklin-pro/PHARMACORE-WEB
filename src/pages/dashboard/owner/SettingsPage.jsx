@@ -64,6 +64,7 @@ export const SettingsPage = () => {
     address: '',
     phone: '',
     email: '',
+    licenseNumber: '',
     currency: 'RWF',
     country: 'Rwanda'
   });
@@ -208,10 +209,11 @@ export const SettingsPage = () => {
       }
 
       console.log('Creating tenant:', newTenant);
-      const response = await ownerService.createTenant({
+      const response = await ownerService.createPharmacy({
         name: newTenant.name,
         address: newTenant.address,
         phone: newTenant.phone,
+        licenseNumber: newTenant.licenseNumber,
         email: newTenant.email,
         currency: newTenant.currency,
         country: newTenant.country,
@@ -220,7 +222,7 @@ export const SettingsPage = () => {
 
       if (response.data || response) {
         toast.success('Pharmacy created successfully');
-        setNewTenant({ name: '', address: '', phone: '', email: '', currency: 'RWF', country: 'Rwanda' });
+        setNewTenant({ name: '', address: '',licenseNumber:'', phone: '', email: '', currency: 'RWF', country: 'Rwanda' });
         setShowCreateTenant(false);
         await loadSettingsOverview(); // Refresh overview
       }
@@ -598,6 +600,16 @@ export const SettingsPage = () => {
                               placeholder="Enter email address"
                               required
                             />
+                          </div> <div className="space-y-2">
+                            <Label htmlFor="license">License Number *</Label>
+                            <Input
+                              id="license"
+                              type="text"
+                              value={newTenant.licenseNumber}
+                              onChange={(e) => setNewTenant({ ...newTenant, licenseNumber: e.target.value })}
+                              placeholder="Enter License Number"
+                              required
+                            />
                           </div>
                           <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
@@ -890,7 +902,6 @@ export const SettingsPage = () => {
                                   </SelectTrigger>
                                   <SelectContent>
                                     <SelectItem value="OWNER">Owner</SelectItem>
-                                    <SelectItem value="ADMIN">Admin</SelectItem>
                                     <SelectItem value="PHARMACIST">Pharmacist</SelectItem>
                                     <SelectItem value="CASHIER">Cashier</SelectItem>
                                     <SelectItem value="ACCOUNTANT">Accountant</SelectItem>
@@ -942,7 +953,9 @@ export const SettingsPage = () => {
                                 <TableCell>
                                   <Badge variant={
                                     user.role === 'OWNER' ? 'default' :
-                                    user.role === 'ADMIN' ? 'secondary' : 
+                                    user.role === 'CASHIER' ? 'secondary' : 
+                                    user.role === 'ACCOUNTANT' ? 'outline' :
+                                    user.role === 'STORE_KEEPER' ? 'outline' :
                                     user.role === 'PHARMACIST' ? 'outline' : 'default'
                                   }>
                                     {user.role}

@@ -43,6 +43,7 @@ import { toast } from 'sonner';
 import { useCurrency } from '../../../hooks/useCurrency';
 import { Skeleton } from '../../../components/ui/skeleton';
 import useAuthStore from '../../../store/auth.store';
+import { Navigate, useNavigate } from 'react-router-dom';
 
 export const CashierDashboard = () => {
   const { formatCurrency } = useCurrency();
@@ -58,13 +59,16 @@ export const CashierDashboard = () => {
   const [medicineRequests, setMedicineRequests] = useState([]);
   const [availableMedicines, setAvailableMedicines] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
+   const tenantId = useAuthStore((state) => state.tenantId);
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [showSaleForm, setShowSaleForm] = useState(false);
   const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState('overview');
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
+
+  const navigate = useNavigate()
 
   useEffect(() => {
     loadDashboardData();
@@ -81,11 +85,16 @@ export const CashierDashboard = () => {
       const [requestsRes, medicinesRes, salesRes] = await Promise.all([
         cashierService.getPendingRequests(),
         cashierService.getMedicines({ page: 1, limit: 100 }),
-        cashierService.getSalesList
+        cashierService.getSalesList()
       ]);
   
       // Process requests
-      const requests = Array.isArray(requestsRes?.data) ? requestsRes.data : [];
+      let requests = [];
+      if (requestsRes?.data && Array.isArray(requestsRes.data)) {
+        requests = requestsRes.data;
+      } else if (Array.isArray(requestsRes)) {
+        requests = requestsRes;
+      }
       
       const formattedRequests = requests
         .filter(request => {
@@ -93,20 +102,20 @@ export const CashierDashboard = () => {
         })
         .map(request => ({
           id: request.id,
-          medicine: request.Medicine?.name || 'Unknown Medicine',
+          medicine: request.Medicine?.name || request.medicine_name || 'Unknown Medicine',
           medicineId: request.medicine_id,
-          quantity: request.quantity,
+          quantity: request.quantity || 0,
           priority: getPriorityFromNotes(request.notes),
-          status: request.status,
+          status: request.status || 'PENDING',
           requestDate: formatDate(request.createdAt),
           reason: request.notes,
           approvedBy: request.approved_by,
           approvedAt: formatDate(request.approved_at),
-          totalValue: (request.quantity || 0) * (request.unit_price || 0)
+          totalValue: (request.quantity || 0) * (parseFloat(request.unit_price) || 0)
         }));
 
   
-      // Process medicines
+      // Process medicines - CRITICAL FIX: Properly parse prices
       let medicines = [];
       if (medicinesRes?.success && Array.isArray(medicinesRes.data)) {
         medicines = medicinesRes.data;
@@ -114,44 +123,91 @@ export const CashierDashboard = () => {
         medicines = medicinesRes;
       } else if (Array.isArray(medicinesRes?.data)) {
         medicines = medicinesRes.data;
+      } else if (medicinesRes?.results && Array.isArray(medicinesRes.results)) {
+        medicines = medicinesRes.results;
       }
   
-      const formattedMedicines = medicines.map(medicine => ({
-        id: medicine.id,
-        name: medicine.name || 'Unknown Medicine',
-        generic_name: medicine.generic_name || '-',
-        category: medicine.category || 'Uncategorized',
-        quantity: medicine.quantity || 0,
-        selling_price: medicine.selling_price || 0,
-        unit: medicine.unit || 'N/A',
-        has_stock: medicine.quantity > 0,
-        low_stock: (medicine.quantity || 0) < 10,
-        critical_stock: (medicine.quantity || 0) < 5
-      }));
+      const formattedMedicines = medicines.map(medicine => {
+        // CRITICAL FIX: Parse price as float, handling both string and number formats
+        let price = 0;
+        if (medicine.selling_price) {
+          price = parseFloat(medicine.selling_price);
+        } else if (medicine.price) {
+          price = parseFloat(medicine.price);
+        } else if (medicine.averagePrice) {
+          price = parseFloat(medicine.averagePrice);
+        } else if (medicine.unit_price) {
+          price = parseFloat(medicine.unit_price);
+        }
+        
+        // Ensure price is a valid number
+        price = isNaN(price) ? 0 : price;
+        
+        // Calculate quantity - handle both quantity and totalStock
+        let quantity = 0;
+        if (medicine.quantity !== undefined) {
+          quantity = parseInt(medicine.quantity) || 0;
+        } else if (medicine.totalStock !== undefined) {
+          quantity = parseInt(medicine.totalStock) || 0;
+        } else if (medicine.stock_quantity !== undefined) {
+          quantity = parseInt(medicine.stock_quantity) || 0;
+        }
+        
+        // If there are batches, calculate total from batches
+        if (medicine.batches && Array.isArray(medicine.batches) && medicine.batches.length > 0) {
+          const batchQuantity = medicine.batches.reduce((sum, batch) => {
+            return sum + (parseInt(batch.quantity) || 0);
+          }, 0);
+          if (batchQuantity > 0) quantity = batchQuantity;
+        }
+        
+        return {
+          id: medicine.id,
+          name: medicine.name || medicine.brandName || 'Unknown Medicine',
+          brandName: medicine.brandName,
+          generic_name: medicine.generic_name || medicine.genericName || '-',
+          genericName: medicine.genericName,
+          category: medicine.category || 'Uncategorized',
+          quantity: quantity,
+          totalStock: quantity,
+          // CRITICAL FIX: Set selling_price as a number
+          selling_price: price,
+          price: price,
+          averagePrice: medicine.averagePrice,
+          unit: medicine.unit || 'N/A',
+          has_stock: quantity > 0,
+          low_stock: quantity > 0 && quantity < 10,
+          critical_stock: quantity > 0 && quantity < 5,
+          // Include batches if available
+          batches: medicine.batches || []
+        };
+      });
       
-      // Extract sales data based on your JSON structure
+      // Process sales data
       let salesData = [];
       if (salesRes?.data && Array.isArray(salesRes.data)) {
         salesData = salesRes.data;
       } else if (Array.isArray(salesRes)) {
         salesData = salesRes;
+      } else if (salesRes?.results && Array.isArray(salesRes.results)) {
+        salesData = salesRes.results;
       }
-
   
       // Calculate today's date
       const today = new Date().toISOString().split('T')[0];
       
       // Filter today's sales
       const todaySales = salesData.filter(sale => {
-        if (!sale?.createdAt) return false;
-        const saleDate = new Date(sale.createdAt).toISOString().split('T')[0];
+        if (!sale?.createdAt && !sale?.created_at && !sale?.sale_date) return false;
+        const dateStr = sale.createdAt || sale.created_at || sale.sale_date;
+        const saleDate = new Date(dateStr).toISOString().split('T')[0];
         return saleDate === today;
       });
-
   
       // Calculate statistics
       const todaySalesTotal = todaySales.reduce((sum, sale) => {
-        return sum + parseFloat(sale.final_amount || sale.total_amount || 0);
+        const amount = parseFloat(sale.final_amount || sale.total_amount || sale.amount || 0);
+        return sum + (isNaN(amount) ? 0 : amount);
       }, 0);
       
       const todayTransactions = todaySales.length;
@@ -159,7 +215,7 @@ export const CashierDashboard = () => {
       // Get unique customers today
       const uniqueCustomers = new Set(
         todaySales
-          .map(sale => sale.customer_name || sale.customer_id)
+          .map(sale => sale.customer_name || sale.customer_id || sale.customer?.name)
           .filter(name => name && name.trim() !== '')
       );
       
@@ -172,12 +228,6 @@ export const CashierDashboard = () => {
       // Count available medicines with stock
       const availableMedicinesCount = formattedMedicines.filter(m => m.has_stock).length;
   
-      // If there's a summary in the response, use it
-      let summaryData = {};
-      if (salesRes?.summary) {
-        summaryData = salesRes.summary;
-      }
-  
       // Set statistics
       setMedicineRequests(formattedRequests);
       setAvailableMedicines(formattedMedicines);
@@ -187,11 +237,8 @@ export const CashierDashboard = () => {
         availableMedicines: availableMedicinesCount,
         pendingRequests: pendingRequests,
         averageSale: averageSale,
-        totalCustomers: uniqueCustomers.size,
-        // Additional summary stats if available
-        ...summaryData
+        totalCustomers: uniqueCustomers.size
       });
-
   
     } catch (error) {
       console.error('Failed to load dashboard data:', error);
@@ -212,13 +259,17 @@ export const CashierDashboard = () => {
 
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { 
-      month: 'short', 
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
+    try {
+      const date = new Date(dateString);
+      return date.toLocaleDateString('en-US', { 
+        month: 'short', 
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch (e) {
+      return 'Invalid date';
+    }
   };
 
   const handleMultiMedicineRequest = async (requestData) => {
@@ -239,80 +290,13 @@ export const CashierDashboard = () => {
 
       await stockService.createRequest(formattedData);
       toast.success('Medicine request submitted successfully');
+      setShowRequestForm(false);
       loadDashboardData();
     } catch (error) {
       console.error('Request error:', error);
       toast.error('Failed to submit request');
     }
   };
-
-  const handleMultiMedicineSale = async (saleData) => {
-    try {
-      if (!saleData.items || saleData.items.length === 0) {
-        toast.error('No medicines selected for sale');
-        return;
-      }
-
-      // Get current user ID for cashier tracking
-      const currentUser = getCurrentUser();
-      const currentUserId = currentUser?.id || user?.id;
-
-      const formattedSale = {
-        items: saleData.items.map(item => ({
-          medicine_id: item.medicine_id,
-          quantity: item.quantity,
-          batch_id: item.batch_id || null
-        })),
-        discount: saleData.discount || 0,
-        paid_amount: saleData.paid_amount || 0,
-        payment_method: saleData.payment_method || 'CASH',
-        customer_name: saleData.customer_name || '',
-        customer_phone: saleData.customer_phone || '',
-        invoice_number: saleData.invoice_number,
-        notes: saleData.notes,
-        due_date: saleData.due_date || null,
-        payment_option: saleData.payment_option || 'full',
-        payment_details: {
-          reference_number: saleData.payment_details?.reference_number
-        },
-        cashier_id: currentUserId
-      };
-
-      const response = await salesService.create(formattedSale);
-
-      setShowSaleForm(false);
-      
-      if (response?.data?.summary) {
-        const { summary } = response.data;
-        if (summary.sale_status === 'PARTIAL' || summary.pending_stock_requests > 0) {
-          toast.success(`Sale completed with ${summary.pending_stock_requests} stock request(s) created`);
-        } else if (summary.payment_status === 'PARTIAL') {
-          toast.success(`Sale completed - Partial payment received`);
-        } else {
-          toast.success(`Sale completed successfully!`);
-        }
-      } else {
-        toast.success(`Sale completed successfully!`);
-      }
-      
-      loadDashboardData();
-    } catch (error) {
-      console.error('=== SALE ERROR ===');
-      console.error('Error object:', error);
-      console.error('Error response:', error.response);
-      
-      if (error.response?.data?.error) {
-        toast.error(`Failed: ${error.response.data.error}`);
-      } else if (error.response?.data?.message) {
-        toast.error(`Failed: ${error.response.data.message}`);
-      } else if (error.message) {
-        toast.error(`Failed: ${error.message}`);
-      } else {
-        toast.error('Failed to complete sale');
-      }
-    }
-  };
-
   const filteredMedicines = availableMedicines.filter(medicine =>
     medicine.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     medicine.generic_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -326,17 +310,18 @@ export const CashierDashboard = () => {
   const getStockStatus = (quantity) => {
     if (quantity >= 20) return { label: 'In Stock', color: 'bg-green-100 text-green-800' };
     if (quantity >= 5) return { label: 'Low Stock', color: 'bg-amber-100 text-amber-800' };
-    return { label: 'Critical', color: 'bg-red-100 text-red-800' };
+    if (quantity > 0) return { label: 'Critical', color: 'bg-red-100 text-red-800' };
+    return { label: 'Out of Stock', color: 'bg-gray-100 text-gray-800' };
   };
 
-  // Responsive breakpoint check (you could also use a custom hook)
+  // Responsive breakpoint check
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
   const isTablet = typeof window !== 'undefined' && window.innerWidth >= 768 && window.innerWidth < 1024;
 
   if (loading) {
     return (
       <DashboardLayout>
-        <div className="space-y-6">
+        <div className="space-y-6 p-4">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <Skeleton className="h-10 w-48" />
             <div className="flex space-x-2">
@@ -372,7 +357,7 @@ export const CashierDashboard = () => {
               <h1 className="text-xl font-bold">Cashier Dashboard</h1>
             </div>
             <Button 
-              onClick={() => setShowSaleForm(true)}
+              onClick={() => navigate('/cashier/new-sale')}
               size="sm"
               className="gap-1 bg-gradient-to-r from-green-600 to-green-700"
             >
@@ -454,7 +439,7 @@ export const CashierDashboard = () => {
               <span className="hidden sm:inline">Refresh</span>
             </Button>
             <Button 
-              onClick={() => setShowSaleForm(true)}
+              onClick={() => navigate('/cashier/new-sale')}
               className="gap-2 bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-sm sm:text-base"
             >
               <ShoppingCart className="h-4 w-4" />
@@ -465,7 +450,7 @@ export const CashierDashboard = () => {
 
         {/* Stats Overview - Responsive Grid */}
         <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-2 xl:grid-cols-6 gap-3 sm:gap-4">
-          {/* Today's Sales - Takes 2 columns on mobile, full width on small mobile */}
+          {/* Today's Sales */}
           <Card className="xs:col-span-2 lg:col-span-2 xl:col-span-2">
             <CardContent className="p-4 sm:p-6">
               <div className="flex items-center justify-between">
@@ -527,7 +512,7 @@ export const CashierDashboard = () => {
             </CardContent>
           </Card>
 
-          {/* Combined Average Sale & Customers Today - Takes 2 columns on mobile */}
+          {/* Average Sale & Customers Today */}
           <Card className="xs:col-span-2 lg:col-span-2 xl:col-span-2">
             <CardContent className="p-4 sm:p-6">
               <div className="grid grid-cols-2 gap-3 sm:gap-4">
@@ -553,13 +538,13 @@ export const CashierDashboard = () => {
           </Card>
         </div>
 
-        {/* Multi-Medicine Forms */}
-        {showSaleForm && (
+
+        {showRequestForm && (
           <div className="animate-in fade-in duration-300">
-            <MultiMedicineSale
-              availableMedicines={availableMedicines.filter(m => m.has_stock)}
-              onSubmit={handleMultiMedicineSale}
-              onCancel={() => setShowSaleForm(false)}
+            <MultiMedicineRequest
+              availableMedicines={availableMedicines}
+              onSubmit={handleMultiMedicineRequest}
+              onCancel={() => setShowRequestForm(false)}
             />
           </div>
         )}
@@ -586,37 +571,6 @@ export const CashierDashboard = () => {
                 </TabsList>
 
                 <TabsContent value="overview" className="space-y-4 sm:space-y-6">
-                  {/* Quick Actions */}
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Quick Actions</CardTitle>
-                      <CardDescription>Frequent tasks you can perform</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-                        <Button 
-                          variant="outline" 
-                          className="h-auto min-h-[96px] flex-col gap-3 hover:bg-green-50 hover:border-green-200 p-4"
-                          onClick={() => setShowSaleForm(true)}
-                        >
-                          <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-full bg-green-100 flex items-center justify-center">
-                            <ShoppingCart className="h-5 w-5 sm:h-6 sm:w-6 text-green-600" />
-                          </div>
-                          <span className="font-medium text-sm sm:text-base">New Sale</span>
-                        </Button>
-                        <Button 
-                          variant="outline" 
-                          className="h-auto min-h-[96px] flex-col gap-3 hover:bg-purple-50 hover:border-purple-200 p-4"
-                          onClick={loadDashboardData}
-                        >
-                          <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-full bg-purple-100 flex items-center justify-center">
-                            <RefreshCw className="h-5 w-5 sm:h-6 sm:w-6 text-purple-600" />
-                          </div>
-                          <span className="font-medium text-sm sm:text-base">Refresh Data</span>
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
 
                   {/* Stock Alert */}
                   <Card>
@@ -630,7 +584,7 @@ export const CashierDashboard = () => {
                     <CardContent>
                       <div className="space-y-3">
                         {availableMedicines
-                          .filter(m => m.critical_stock)
+                          .filter(m => m.critical_stock || m.low_stock)
                           .slice(0, 5)
                           .map(medicine => (
                             <div key={medicine.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-red-50 border border-red-200 rounded-lg gap-3 sm:gap-0">
@@ -655,7 +609,7 @@ export const CashierDashboard = () => {
                               </div>
                             </div>
                           ))}
-                        {availableMedicines.filter(m => m.critical_stock).length === 0 && (
+                        {availableMedicines.filter(m => m.critical_stock || m.low_stock).length === 0 && (
                           <div className="text-center py-6 sm:py-8 text-gray-500">
                             <CheckCircle className="h-8 w-8 sm:h-12 sm:w-12 mx-auto mb-2 sm:mb-3 text-green-500" />
                             <p className="text-sm sm:text-base">All medicines have sufficient stock</p>
@@ -749,7 +703,7 @@ export const CashierDashboard = () => {
                                       <Button
                                         size="sm"
                                         onClick={() => {
-                                          setShowSaleForm(true);
+                                          navigate('/cashier/sales')
                                         }}
                                         className="gap-1 text-xs sm:text-sm"
                                       >
@@ -792,9 +746,14 @@ export const CashierDashboard = () => {
                               <option value="REJECTED">Rejected</option>
                             </select>
                           </div>
-                          <Button variant="outline" size="sm" className="gap-2 hidden sm:flex">
-                            <Download className="h-4 w-4" />
-                            Export
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            className="gap-2 hidden sm:flex"
+                            onClick={() => setShowRequestForm(true)}
+                          >
+                            <Plus className="h-4 w-4" />
+                            New Request
                           </Button>
                         </div>
                       </div>
@@ -807,6 +766,10 @@ export const CashierDashboard = () => {
                           </div>
                           <h3 className="text-base sm:text-lg font-medium mb-2">No requests found</h3>
                           <p className="text-gray-500 text-sm sm:text-base mb-6">You haven't made any medicine requests yet.</p>
+                          <Button onClick={() => setShowRequestForm(true)}>
+                            <Plus className="h-4 w-4 mr-2" />
+                            Create Request
+                          </Button>
                         </div>
                       ) : (
                         <div className="space-y-3 sm:space-y-4">
@@ -886,7 +849,7 @@ export const CashierDashboard = () => {
                         <Button 
                           variant="outline" 
                           className="h-20 flex-col gap-2 hover:bg-green-50 hover:border-green-200 p-3"
-                          onClick={() => setShowSaleForm(true)}
+                          onClick={() => navigate('/cashier/sales')}
                         >
                           <div className="h-8 w-8 rounded-full bg-green-100 flex items-center justify-center">
                             <ShoppingCart className="h-4 w-4 text-green-600" />
@@ -896,12 +859,22 @@ export const CashierDashboard = () => {
                         <Button 
                           variant="outline" 
                           className="h-20 flex-col gap-2 hover:bg-purple-50 hover:border-purple-200 p-3"
-                          onClick={loadDashboardData}
+                          onClick={() => setShowRequestForm(true)}
                         >
                           <div className="h-8 w-8 rounded-full bg-purple-100 flex items-center justify-center">
-                            <RefreshCw className="h-4 w-4 text-purple-600" />
+                            <Package className="h-4 w-4 text-purple-600" />
                           </div>
-                          <span className="font-medium text-xs">Refresh Data</span>
+                          <span className="font-medium text-xs">New Request</span>
+                        </Button>
+                        <Button 
+                          variant="outline" 
+                          className="h-20 flex-col gap-2 hover:bg-blue-50 hover:border-blue-200 p-3"
+                          onClick={loadDashboardData}
+                        >
+                          <div className="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center">
+                            <RefreshCw className="h-4 w-4 text-blue-600" />
+                          </div>
+                          <span className="font-medium text-xs">Refresh</span>
                         </Button>
                       </div>
                     </CardContent>
@@ -917,7 +890,7 @@ export const CashierDashboard = () => {
                     <CardContent>
                       <div className="space-y-2">
                         {availableMedicines
-                          .filter(m => m.critical_stock)
+                          .filter(m => m.critical_stock || m.low_stock)
                           .slice(0, 3)
                           .map(medicine => (
                             <div key={medicine.id} className="flex items-center justify-between p-2 bg-red-50 border border-red-200 rounded-lg">
@@ -935,7 +908,7 @@ export const CashierDashboard = () => {
                               </Badge>
                             </div>
                           ))}
-                        {availableMedicines.filter(m => m.critical_stock).length === 0 && (
+                        {availableMedicines.filter(m => m.critical_stock || m.low_stock).length === 0 && (
                           <div className="text-center py-4 text-gray-500">
                             <CheckCircle className="h-8 w-8 mx-auto mb-2 text-green-500" />
                             <p className="text-sm">All medicines have sufficient stock</p>
@@ -996,7 +969,7 @@ export const CashierDashboard = () => {
                                 <div className="font-semibold text-sm">{formatCurrency(medicine.selling_price)}</div>
                                 <Button
                                   size="sm"
-                                  onClick={() => setShowSaleForm(true)}
+                                  onClick={() => navigate(`/cashier/new-sale`)}
                                   className="mt-2 text-xs h-7"
                                 >
                                   Sell
@@ -1010,7 +983,7 @@ export const CashierDashboard = () => {
                         <Button 
                           variant="outline" 
                           className="w-full text-sm"
-                          onClick={() => {/* Load more or navigate */}}
+                          onClick={() => setActiveTab('medicines')}
                         >
                           View All Medicines
                         </Button>
@@ -1041,6 +1014,13 @@ export const CashierDashboard = () => {
                           <option value="APPROVED">Approved</option>
                           <option value="REJECTED">Rejected</option>
                         </select>
+                        <Button 
+                          size="sm"
+                          onClick={() => setShowRequestForm(true)}
+                          className="ml-2"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </Button>
                       </div>
                     </div>
                   </CardHeader>

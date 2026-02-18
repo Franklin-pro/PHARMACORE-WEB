@@ -34,6 +34,7 @@ export const OwnerDashboard = () => {
 
   useEffect(() => {
     loadDashboardData();
+    loadPartialPayment()
   }, []);
 
   const loadDashboardData = async () => {
@@ -70,10 +71,6 @@ export const OwnerDashboard = () => {
       
       setSalesData(formattedSalesData);
 
-      // Extract partially paid invoices
-      const invoices = data.partiallyPaidInvoices || {};
-      setPartiallyPaidInvoices(invoices.results || []);
-
       // For low stock medicines, we need to fetch them separately
       // or they might not be in this response
       if (summary.lowStockItems > 0) {
@@ -95,6 +92,13 @@ export const OwnerDashboard = () => {
     }
   };
 
+  const loadPartialPayment = async () => {
+    setLoading(true)
+
+    const response = await ownerService.getDashboardPartialInvoices()
+    setPartiallyPaidInvoices(response.results)
+  }
+
   const fetchLowStockMedicines = async () => {
     try {
       // You'll need to implement this endpoint or use an existing one
@@ -108,7 +112,7 @@ export const OwnerDashboard = () => {
   const fetchExpiringMedicines = async () => {
     try {
       // You'll need to implement this endpoint or use an existing one
-      const response = await ownerService.getExpiringMedicines();
+      const response = await ownerService.getInventory();
       setExpiringMedicines(response || []);
     } catch (error) {
       console.error('Failed to fetch expiring medicines:', error);
@@ -118,7 +122,7 @@ export const OwnerDashboard = () => {
   const handleApprovePartialPayment = async (invoiceId) => {
     try {
       // You'll need to implement this service method
-      // await invoiceService.approveInvoicePayment(invoiceId);
+      await ownerService.approvePartialPayment(invoiceId);
       toast.success('Partial payment approved successfully');
       loadDashboardData(); // Refresh data
     } catch (error) {
@@ -147,7 +151,7 @@ export const OwnerDashboard = () => {
   // Calculate summary values safely
   const pendingAmount = Array.isArray(partiallyPaidInvoices) 
     ? partiallyPaidInvoices.reduce((sum, invoice) => 
-        sum + parseFloat(invoice.due_amount || 0), 0
+        sum + parseFloat(invoice.remaining || 0), 0
       )
     : 0;
 
@@ -441,29 +445,29 @@ export const OwnerDashboard = () => {
                       <TableHead>Total</TableHead>
                       <TableHead>Paid</TableHead>
                       <TableHead>Due</TableHead>
-                      <TableHead>Payment Method</TableHead>
+                      {/* <TableHead>Payment Method</TableHead> */}
                       <TableHead>Status</TableHead>
                       <TableHead>Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {partiallyPaidInvoices.map((invoice) => (
-                      <TableRow key={invoice.id} className="hover:bg-gray-50">
+                      <TableRow key={invoice.id} className="hover:bg-gray-50 dark:hover:bg-gray-800">
                         <TableCell className="font-medium">
                           <div className="flex items-center gap-1">
                             <FileText className="h-3 w-3 text-gray-500" />
-                            {invoice.invoice_number}
+                            {invoice.invoiceNumber}
                           </div>
                         </TableCell>
                         <TableCell>
                           <div className="space-y-1">
                             <div className="font-medium">
-                              {invoice.customer_name || 'No Name'}
+                              {invoice.client || 'No Name'}
                             </div>
                             {invoice.customer_phone && (
                               <div className="flex items-center gap-1 text-sm text-muted-foreground">
                                 <Phone className="h-3 w-3" />
-                                {invoice.customer_phone}
+                                {invoice.clientPhone}
                               </div>
                             )}
                           </div>
@@ -475,29 +479,29 @@ export const OwnerDashboard = () => {
                           </div>
                         </TableCell>
                         <TableCell className="font-bold">
-                          {formatCurrency(invoice.final_amount || invoice.total_amount || 0)}
+                          {formatCurrency(invoice.totalAmount || 0)}
                         </TableCell>
                         <TableCell className="text-green-600 font-medium">
-                          {formatCurrency(invoice.paid_amount || 0)}
+                          {formatCurrency(invoice.paidAmount || 0)}
                         </TableCell>
                         <TableCell className="text-orange-600 font-medium">
-                          {formatCurrency(invoice.due_amount || 0)}
+                          {formatCurrency(invoice.remaining || 0)}
                         </TableCell>
-                        <TableCell>
+                        {/* <TableCell>
                           <Badge variant="outline" className="capitalize">
                             {invoice.payment_method?.toLowerCase().replace('_', ' ') || 'Unknown'}
                           </Badge>
-                        </TableCell>
+                        </TableCell> */}
                         <TableCell>
                           <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">
-                            Partial Payment
+                           {invoice.status}
                           </Badge>
                         </TableCell>
                         <TableCell>
                           <div className="flex gap-2">
                             <Button
                               size="sm"
-                              onClick={() => handleApprovePartialPayment(invoice.id)}
+                              onClick={() => handleApprovePartialPayment(invoice.invoiceId)}
                               className="bg-green-600 hover:bg-green-700"
                             >
                               <Check className="h-4 w-4 mr-1" />
@@ -507,7 +511,7 @@ export const OwnerDashboard = () => {
                               size="sm"
                               variant="outline"
                               onClick={() => {
-                                navigate(`/dashboard/owner/invoices/${invoice.id}`);
+                                navigate(`/dashboard/owner/invoices/${invoice.invoiceId}`);
                               }}
                             >
                               View
@@ -577,7 +581,7 @@ export const OwnerDashboard = () => {
               </div>
               <div className="flex justify-between">
                 <span className="text-sm text-muted-foreground">Stock Health:</span>
-                <span className={`font-medium ${(stats.lowStock / (stats.totalMedicines || 1)) < 0.1 ? 'text-green-600' : 'text-red-600'}`}>
+                <span className={`font-medium ${(stats.lowStockItems / (stats.totalMedicines || 1)) < 0.1 ? 'text-green-600' : 'text-red-600'}`}>
                   {stats.totalMedicines > 0 
                     ? `${((stats.lowStock / stats.totalMedicines) * 100).toFixed(1)}% low stock`
                     : 'N/A'}

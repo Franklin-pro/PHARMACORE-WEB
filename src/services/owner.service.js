@@ -221,4 +221,10 @@ export const ownerService = {
     const response = await api.post(`/owner/partial-payments/${invoiceId}/reject/`, rejectData);
     return response.data;
   },
+  createPharmacy: async (pharmacyData) => {
+    const response = await api.post('/owner/settings/pharmacies/', pharmacyData);
+    return response.data;
+  },
+
 };
+

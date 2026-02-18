@@ -1,6 +1,12 @@
 import api from './api';
 
 export const storekeeperService = {
+
+  recordMedicine: async (medicineData) => {
+    const response = await api.post('/storekeeper/inventory/', medicineData);
+    return response.data;
+  },
+
   // Inventory
   getInventory: async () => {
     const response = await api.get('/storekeeper/inventory/');

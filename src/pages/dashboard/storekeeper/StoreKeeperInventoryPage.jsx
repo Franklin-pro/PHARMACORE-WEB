@@ -9,12 +9,12 @@ import { Input } from '../../../components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { Label } from '../../../components/ui/label';
 import { Skeleton } from '../../../components/ui/skeleton';
-// import EmptyState from '../../../components/ui/empty-state'; // Changed to default import
 import { SearchableSelect } from '../../../components/ui/searchable-select';
 import { Package, AlertCircle, Plus, Search, Edit, Trash2, Eye, Calendar, Hash, DollarSign, Building, Phone, Mail, MapPin } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatCurrency } from '../../../utils/currency';
 import { format } from 'date-fns';
+import useAuthStore from '../../../store/auth.store';
 
 const MEDICINE_CATEGORIES = [
   'Analgesics (Pain Relievers)',
@@ -58,6 +58,7 @@ const MEDICINE_UNITS = [
 ];
 
 export const StoreKeeperInventoryPage = () => {
+  const tenantId = useAuthStore((state) => state.tenantId);
   const [medicines, setMedicines] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -66,7 +67,7 @@ export const StoreKeeperInventoryPage = () => {
   const [editingMedicine, setEditingMedicine] = useState(null);
   const [selectedMedicine, setSelectedMedicine] = useState(null);
   const [medicineFormData, setMedicineFormData] = useState({
-    name: '', 
+    brand_name: '', 
     generic_name: '', 
     manufacturer: '', 
     category: '', 
@@ -108,20 +109,36 @@ export const StoreKeeperInventoryPage = () => {
     e.preventDefault();
     try {
       if (editingMedicine) {
-        // Update medicine only (separate from stock)
         await medicineService.update(editingMedicine.id, medicineFormData);
         toast.success('Medicine updated successfully');
         setDialogOpen(false);
         resetMedicineForm();
         loadMedicines();
       } else {
-        // Create medicine with initial stock
-        const medicineData = {
-          ...medicineFormData,
-          ...stockFormData
+        const requestBody = {
+          tenantId,
+          medicine: {
+            brandName: medicineFormData.brand_name,
+            genericName: medicineFormData.generic_name,
+            manufacturer: medicineFormData.manufacturer,
+            category: medicineFormData.category,
+            unit: medicineFormData.unit,
+            description: medicineFormData.description
+          },
+          stock: {
+            batchNumber: stockFormData.batch_number,
+            quantity: parseInt(stockFormData.quantity),
+            purchasePrice: stockFormData.purchase_price,
+            sellingPrice: stockFormData.selling_price,
+            manufactureDate: stockFormData.manufacture_date,
+            expiryDate: stockFormData.expiry_date,
+            supplierName: stockFormData.supplier_name,
+            supplierPhone: stockFormData.supplier_phone,
+            supplierAddress: stockFormData.supplier_address
+          }
         };
         
-        await medicineService.create(medicineData);
+        await storekeeperService.recordMedicine(requestBody);
         toast.success('Medicine created successfully with initial stock');
         setDialogOpen(false);
         resetForms();
@@ -161,10 +178,10 @@ export const StoreKeeperInventoryPage = () => {
   const handleEdit = (medicine) => {
     setEditingMedicine(medicine);
     setMedicineFormData({
-      name: medicine.name,
+      brand_name: medicine.brand_name || '',
       generic_name: medicine.generic_name || '',
       manufacturer: medicine.manufacturer || '',
-      category: medicine.category,
+      category: medicine.category || '',
       unit: medicine.unit || '',
       description: medicine.description || ''
     });
@@ -190,12 +207,12 @@ export const StoreKeeperInventoryPage = () => {
 
   const handleViewDetails = (medicine) => {
     setSelectedMedicine(medicine);
-    toast.info(`Viewing details for ${medicine.name}`);
+    toast.info(`Viewing details for ${medicine.brand_name}`);
   };
 
   const resetMedicineForm = () => {
     setMedicineFormData({ 
-      name: '', 
+      brand_name: '', 
       generic_name: '', 
       manufacturer: '', 
       category: '', 
@@ -227,17 +244,17 @@ export const StoreKeeperInventoryPage = () => {
   };
 
   const filteredMedicines = medicines.filter(med =>
-    med.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    med.brand_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     med.generic_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     med.category?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     med.manufacturer?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const calculateTotalQuantity = (medicine) => {
-    if (medicine.stock_batches && Array.isArray(medicine.stock_batches)) {
-      return medicine.stock_batches.reduce((sum, batch) => sum + (batch.quantity || 0), 0);
+    if (medicine.batches && Array.isArray(medicine.batches)) {
+      return medicine.batches.reduce((sum, batch) => sum + (batch.quantity || 0), 0);
     }
-    return medicine.quantity || 0;
+    return 0;
   };
 
   const calculateLowStock = (medicine) => {
@@ -246,12 +263,23 @@ export const StoreKeeperInventoryPage = () => {
   };
 
   const calculateTotalValue = (medicine) => {
-    if (medicine.stock_batches && Array.isArray(medicine.stock_batches)) {
-      return medicine.stock_batches.reduce((sum, batch) => {
-        return sum + ((batch.selling_price || 0) * (batch.quantity || 0));
+    if (medicine.batches && Array.isArray(medicine.batches)) {
+      return medicine.batches.reduce((sum, batch) => {
+        return sum + ((parseFloat(batch.selling_price) || 0) * (batch.quantity || 0));
       }, 0);
     }
-    return (medicine.selling_price || 0) * (medicine.quantity || 0);
+    return 0;
+  };
+
+  const getCurrentSellingPrice = (medicine) => {
+    if (medicine.batches && medicine.batches.length > 0) {
+      // Return the selling price from the most recent batch
+      const sortedBatches = [...medicine.batches].sort((a, b) => 
+        new Date(b.created_at) - new Date(a.created_at)
+      );
+      return sortedBatches[0].selling_price;
+    }
+    return null;
   };
 
   const lowStockCount = medicines.filter(calculateLowStock).length;
@@ -285,11 +313,11 @@ export const StoreKeeperInventoryPage = () => {
                     <h3 className="font-medium">Medicine Information</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
-                        <Label htmlFor="name">Brand Name *</Label>
+                        <Label htmlFor="brand_name">Brand Name *</Label>
                         <Input 
-                          id="name"
-                          value={medicineFormData.name} 
-                          onChange={(e) => setMedicineFormData({...medicineFormData, name: e.target.value})} 
+                          id="brand_name"
+                          value={medicineFormData.brand_name} 
+                          onChange={(e) => setMedicineFormData({...medicineFormData, brand_name: e.target.value})} 
                           required 
                           placeholder="e.g., Panadol"
                         />
@@ -518,16 +546,12 @@ export const StoreKeeperInventoryPage = () => {
 
             <Dialog open={stockDialogOpen} onOpenChange={(open) => { setStockDialogOpen(open); if (!open) resetStockForm(); }}>
               <DialogTrigger asChild>
-                <Button variant="outline">
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add Stock
-                </Button>
               </DialogTrigger>
               <DialogContent className="max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>Add Stock Batch</DialogTitle>
                   {selectedMedicine && (
-                    <p className="text-sm text-muted-foreground">Adding stock for: {selectedMedicine.name}</p>
+                    <p className="text-sm text-muted-foreground">Adding stock for: {selectedMedicine.brand_name}</p>
                   )}
                 </DialogHeader>
                 <form onSubmit={handleSubmitStock} className="space-y-4">
@@ -672,11 +696,14 @@ export const StoreKeeperInventoryPage = () => {
                 {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
               </div>
             ) : filteredMedicines.length === 0 ? (
-            <Card>
-              <div className='p-4 flex justify-center items-center flex-col'>
-                <img src="https://cdn.dribbble.com/userupload/41743791/file/original-d026ae16cb5f4fbbab99524ad8706ba6.png?resize=400x0" alt="image" />
+              <div className="p-8 flex justify-center items-center flex-col">
+                <img 
+                  src="https://cdn.dribbble.com/userupload/41743791/file/original-d026ae16cb5f4fbbab99524ad8706ba6.png?resize=400x0" 
+                  alt="No medicines found" 
+                  className="max-w-xs mb-4"
+                />
+                <p className="text-muted-foreground">No medicines found</p>
               </div>
-            </Card>
             ) : (
               <div className="rounded-md border">
                 <Table>
@@ -696,11 +723,12 @@ export const StoreKeeperInventoryPage = () => {
                       const totalQty = calculateTotalQuantity(medicine);
                       const totalVal = calculateTotalValue(medicine);
                       const isLowStock = calculateLowStock(medicine);
+                      const currentPrice = getCurrentSellingPrice(medicine);
                       
                       return (
                         <TableRow key={medicine.id} className={isLowStock ? 'bg-red-50' : ''}>
                           <TableCell>
-                            <div className="font-medium">{medicine.name}</div>
+                            <div className="font-medium">{medicine.brand_name}</div>
                             <div className="text-sm text-muted-foreground">{medicine.generic_name}</div>
                           </TableCell>
                           <TableCell>{medicine.category}</TableCell>
@@ -711,18 +739,18 @@ export const StoreKeeperInventoryPage = () => {
                               <span className={isLowStock ? 'text-destructive font-bold' : 'font-medium'}>
                                 {totalQty}
                               </span>
-                              {medicine.stock_batches && medicine.stock_batches.length > 1 && (
+                              {medicine.batches && medicine.batches.length > 1 && (
                                 <span className="text-xs text-muted-foreground">
-                                  ({medicine.stock_batches.length} batches)
+                                  ({medicine.batches.length} batches)
                                 </span>
                               )}
                             </div>
                           </TableCell>
                           <TableCell>
                             <div className="font-medium">{formatCurrency(totalVal)}</div>
-                            {medicine.stock_batches && medicine.stock_batches[0] && (
+                            {currentPrice && (
                               <div className="text-xs text-muted-foreground">
-                                {formatCurrency(medicine.stock_batches[0].selling_price)}/unit
+                                {formatCurrency(parseFloat(currentPrice))}/unit
                               </div>
                             )}
                           </TableCell>

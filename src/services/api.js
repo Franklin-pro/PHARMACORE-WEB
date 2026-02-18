@@ -84,3 +84,10 @@ api.interceptors.response.use(
 );
 
 export default api;
+
+// Expose api globally so other modules (store) can update headers immediately
+try {
+  window.api = api;
+} catch (e) {
+  // ignore (e.g., server-side render)
+}
