@@ -85,7 +85,7 @@ export const planService = {
   // Get plan comparison
   getPlanComparison: async () => {
     try {
-      const response = await api.get('/pricing/compare');
+      const response = await api.get('/pricing/compare/');
       return response.data;
     } catch (error) {
       throw error.response?.data || error.message;
@@ -95,7 +95,7 @@ export const planService = {
   // Calculate upgrade cost
   calculateUpgradeCost: async (targetPlanId) => {
     try {
-      const response = await api.get('/pricing/calculate-upgrade', {
+      const response = await api.get('/pricing/calculate-upgrade/', {
         params: { targetPlanId }
       });
       return response.data;
@@ -107,7 +107,7 @@ export const planService = {
   // Get plan recommendation
   getRecommendation: async (params = {}) => {
     try {
-      const response = await api.get('/pricing/recommend', { params });
+      const response = await api.get('/pricing/recommend/', { params });
       return response.data;
     } catch (error) {
       throw error.response?.data || error.message;
@@ -117,7 +117,7 @@ export const planService = {
   // Get pricing FAQ
   getPricingFAQ: async () => {
     try {
-      const response = await api.get('/pricing/faq');
+      const response = await api.get('/pricing/faq/');
       return response.data;
     } catch (error) {
       throw error.response?.data || error.message;
@@ -129,7 +129,7 @@ export const subscriptionService = {
   // Get current subscription
   getSubscription: async () => {
     try {
-      const response = await api.get('/subscriptions/plans');
+      const response = await api.get('/subscriptions/plans/');
       return response.data;
     } catch (error) {
       throw error.response?.data || error.message;
@@ -139,7 +139,7 @@ export const subscriptionService = {
   // Get subscription history
   getSubscriptionHistory: async () => {
     try {
-      const response = await api.get('/subscriptions/history');
+      const response = await api.get('/subscriptions/history/');
       return response.data;
     } catch (error) {
       throw error.response?.data || error.message;
@@ -149,7 +149,7 @@ export const subscriptionService = {
   // Upgrade subscription
   upgradeSubscription: async (planId, paymentMethod = 'card') => {
     try {
-      const response = await api.post('/subscriptions/upgrade', {
+      const response = await api.post('/subscriptions/upgrade/', {
         planId,
         paymentMethod,
       });
@@ -162,7 +162,7 @@ export const subscriptionService = {
   // Downgrade subscription
   downgradeSubscription: async (planId) => {
     try {
-      const response = await api.post('/subscriptions/downgrade', {
+      const response = await api.post('/subscriptions/downgrade/', {
         planId,
       });
       return response.data;
@@ -174,7 +174,7 @@ export const subscriptionService = {
   // Cancel subscription
   cancelSubscription: async (reason = '') => {
     try {
-      const response = await api.post('/subscriptions/cancel', { reason });
+      const response = await api.post('/subscriptions/cancel/', { reason });
       return response.data;
     } catch (error) {
       throw error.response?.data || error.message;
@@ -184,7 +184,19 @@ export const subscriptionService = {
   // Renew trial
   renewTrial: async () => {
     try {
-      const response = await api.post('/subscriptions/trial/renew');
+      const response = await api.post('/subscriptions/trial/renew/');
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error.message;
+    }
+  },
+
+  // Extend trial period
+  extendTrial: async (subscriptionId, days) => {
+    try {
+      const response = await api.patch(`/subscriptions/${subscriptionId}/extend-trial/`, {
+        days
+      });
       return response.data;
     } catch (error) {
       throw error.response?.data || error.message;
@@ -194,7 +206,7 @@ export const subscriptionService = {
   // Get trial status
   getTrialStatus: async () => {
     try {
-      const response = await api.get('/subscriptions/trial/status');
+      const response = await api.get('/subscriptions/trial/status/');
       return response.data;
     } catch (error) {
       throw error.response?.data || error.message;
@@ -204,7 +216,7 @@ export const subscriptionService = {
   // Get feature limits
   getFeatureLimits: async () => {
     try {
-      const response = await api.get('/subscriptions/limits');
+      const response = await api.get('/subscriptions/limits/');
       return response.data;
     } catch (error) {
       throw error.response?.data || error.message;
@@ -214,7 +226,7 @@ export const subscriptionService = {
   // Check feature availability
   hasFeature: async (featureName) => {
     try {
-      const response = await api.get(`/subscriptions/features/${featureName}`);
+      const response = await api.get(`/subscriptions/features/${featureName}/`);
       return response.data;
     } catch (error) {
       throw error.response?.data || error.message;
@@ -224,7 +236,7 @@ export const subscriptionService = {
   // Get usage statistics
   getUsageStats: async () => {
     try {
-      const response = await api.get('/subscriptions/usage');
+      const response = await api.get('/subscriptions/usage/');
       return response.data;
     } catch (error) {
       throw error.response?.data || error.message;
@@ -234,7 +246,7 @@ export const subscriptionService = {
   // Process payment
   processPayment: async (planId, paymentDetails) => {
     try {
-      const response = await api.post('/subscriptions/payment', {
+      const response = await api.post('/subscriptions/payment/', {
         planId,
         ...paymentDetails,
       });
@@ -247,7 +259,7 @@ export const subscriptionService = {
   // Get invoices
   getInvoices: async () => {
     try {
-      const response = await api.get('/subscriptions/invoices');
+      const response = await api.get('/subscriptions/invoices/');
       return response.data;
     } catch (error) {
       throw error.response?.data || error.message;
@@ -257,7 +269,7 @@ export const subscriptionService = {
   // Download invoice
   downloadInvoice: async (invoiceId) => {
     try {
-      const response = await api.get(`/subscriptions/invoices/${invoiceId}/download`, {
+      const response = await api.get(`/subscriptions/invoices/${invoiceId}/download/`, {
         responseType: 'blob',
       });
       return response.data;

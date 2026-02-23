@@ -1,5 +1,5 @@
 // src/pages/Login.jsx
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authService } from '../services/auth.service';
 import { useAuth } from '../hooks/useAuth';
@@ -27,6 +27,8 @@ import {
   FlaskConical,
   Settings
 } from 'lucide-react';
+
+import { decodeJwt } from '../utils/decodeJwt';
 import { UpgradeModal } from '../components/ui/UpgradeModal';
 
 export const Login = () => {
@@ -50,26 +52,31 @@ export const Login = () => {
   const [tenantSelectionData, setTenantSelectionData] = useState(null);
   const [selectedTenant, setSelectedTenant] = useState(null);
   
+  // Refs to prevent multiple executions
+  const authCheckExecuted = useRef(false);
+  const navigationInProgress = useRef(false);
+  
   const navigate = useNavigate();
   const { setAuth, logout } = useAuth();
 
   // Memoize the redirect function to prevent infinite re-renders
-  const redirectBasedOnRole = useCallback(async (user) => {
-    console.log('redirectBasedOnRole called with user:', user);
+  const redirectBasedOnRole = useCallback((user) => {
+    // Prevent multiple navigation calls
+    if (navigationInProgress.current) {
+      return;
+    }
     
     if (!user || !user.role) {
       console.error('No user or role found - user:', user);
       setIsCheckingAuth(false);
-      sessionStorage.removeItem('auth-data')
-
+      sessionStorage.removeItem('auth-data');
       return;
     }
     
+    navigationInProgress.current = true;
+    
     let basePath = '';
     let queryParams = '';
-    // localStorage.removeItem('user')
-    // sessionStorage.removeItem('auth-data')
-    console.log('User role:', user.role.toUpperCase());
     
     // Get the appropriate dashboard based on role
     switch (user.role.toUpperCase()) {
@@ -101,8 +108,11 @@ export const Login = () => {
         }
         break;
       case 'PHARMACIST':
-        // Check business type for PHARMACIST role
-        if (user.business_type === 'RETAIL') {
+        // Check pharmacy type - try multiple possible locations
+        const pharmacyType = user.business_type;
+                            console.log('Pharmacy type detected:', pharmacyType,"USER:",user);
+        
+        if ( user.business_type ==='RETAIL' && user.role==='PHARMACIST') {
           basePath = '/dashboard/retail';
         } else {
           basePath = '/dashboard/pharmacist';
@@ -119,20 +129,27 @@ export const Login = () => {
     if (user.must_change_password) {
       navigate(`/change-password${queryParams ? queryParams : ''}`, { replace: true });
       setIsCheckingAuth(false);
+      navigationInProgress.current = false;
       return;
     }
     
     // Add a small delay for better UX
     setTimeout(() => {
       const finalPath = `${basePath}${queryParams}`;
-      console.log('Navigating to:', finalPath);
       navigate(finalPath, { replace: true });
       setIsCheckingAuth(false);
+      navigationInProgress.current = false;
     }, 300);
-  }, [navigate]);
+  }, [navigate]); // Only depend on navigate
 
   useEffect(() => {
     const initAuthCheck = async () => {
+      // Prevent multiple executions
+      if (authCheckExecuted.current) {
+        return;
+      }
+      
+      authCheckExecuted.current = true;
       setIsCheckingAuth(true);
       
       try {
@@ -149,7 +166,10 @@ export const Login = () => {
           const isTokenValid = validateToken(token);
           
           if (isTokenValid) {
-            await redirectBasedOnRole(user);
+            // Use setTimeout to break the potential render cycle
+            setTimeout(() => {
+              redirectBasedOnRole(user);
+            }, 0);
             return;
           } else {
             // Token is invalid, clear auth
@@ -177,9 +197,10 @@ export const Login = () => {
     
     // Cleanup function
     return () => {
-      // Cleanup if needed
+      authCheckExecuted.current = false;
+      navigationInProgress.current = false;
     };
-  }, [redirectBasedOnRole, logout]);
+  }, [redirectBasedOnRole, logout]); // Keep dependencies but we have ref guards
 
   // Simple token validation
   const validateToken = (token) => {
@@ -247,6 +268,10 @@ export const Login = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    // Prevent multiple submissions
+    if (loading) return;
+    
     setError('');
     setLoading(true);
 
@@ -266,8 +291,6 @@ export const Login = () => {
 
       const response = await authService.login(loginData);
       const responseData = response?.data || response;
-
-      console.log('Login response:', responseData);
 
       // Handle pharmacy selection if needed (this is for the old flow)
       if (responseData.tenants && !responseData.status) {
@@ -325,7 +348,8 @@ export const Login = () => {
           email: formData.email,
           role: responseData.role,
           tenant_id: responseData.tenant.id,
-          tenant_name: responseData.tenant.name
+          tenant_name: responseData.tenant.name,
+          pharmacyType: responseData.tenant.pharmacyType
         };
       } else if (responseData.data?.token) {
         // Format: {status: "OK", data: {token: {access, refresh}, tenant: {...}, role: "..."}}
@@ -336,17 +360,31 @@ export const Login = () => {
           email: formData.email,
           role: responseData.data.role,
           tenant_id: responseData.data.tenant?.id,
-          tenant_name: responseData.data.tenant?.name
+          tenant_name: responseData.data.tenant?.name,
+          pharmacyType: responseData.data.tenant?.pharmacyType
         };
       } else if (responseData.user && responseData.token) {
         // Old format: {user: {...}, token: "..."}
         token = responseData.token;
         user = responseData.user;
+      } else if (responseData.token && responseData.role) {
+        // Minimal response: {token, role} (e.g., SUPER_ADMIN)
+        const decoded = (typeof responseData.token === 'string')
+          ? decodeJwt(responseData.token)
+          : decodeJwt(responseData.token.access || responseData.token);
+        user = {
+          id: decoded?.user_id || decoded?.id,
+          email: decoded?.email,
+          role: responseData.role,
+          is_super_admin: decoded?.is_super_admin || decoded?.is_superAdmin || decoded?.is_super,
+          must_change_password: decoded?.must_change_password,
+        };
+        token = responseData.token.access || responseData.token;
       } else {
         console.error('Unexpected response format:', responseData);
         throw new Error('Invalid response structure');
       }
-      
+
       if (!user || !token) {
         throw new Error('Authentication data incomplete');
       }
@@ -383,6 +421,18 @@ export const Login = () => {
         localStorage.setItem('savedProfiles', JSON.stringify(updatedProfiles));
       }
 
+      // Ensure business_type is set (some components expect `business_type` === 'RETAIL')
+      try {
+        const derivedBusinessType = (
+          user.pharmacyType || user.pharmacy_type || user.business_type || responseData?.tenant?.pharmacyType || responseData?.data?.tenant?.pharmacyType || ''
+        ).toString().toUpperCase();
+        if (derivedBusinessType) {
+          user.business_type = derivedBusinessType;
+        }
+      } catch (e) {
+        console.warn('Failed to derive business_type:', e);
+      }
+
       // Set auth state
       await setAuth(token, user);
       
@@ -401,8 +451,11 @@ export const Login = () => {
         localStorage.setItem('tenant_id', user.tenant_id);
       }
       
+      // Reset navigation flag before redirect
+      navigationInProgress.current = false;
+      
       // Redirect based on role
-      await redirectBasedOnRole(user);
+      redirectBasedOnRole(user);
       
     } catch (err) {
       console.error('Login error:', err);
@@ -455,12 +508,15 @@ export const Login = () => {
   };
 
   const handleTenantSelect = async (tenant) => {
+    // Prevent multiple selections
+    if (loading) return;
     
     // If no tenant selected yet, just select it and return
     if (!selectedTenant || selectedTenant.id !== tenant.id) {
       setSelectedTenant(tenant);
       return;
     }
+    
     setLoading(true);
     setError('');
     
@@ -500,10 +556,10 @@ export const Login = () => {
           role: responseData.data.role,
           tenant_id: responseData.data.tenant.id,
           tenant_name: responseData.data.tenant.name,
-          business_type: responseData.data.tenant.business_type
+          pharmacyType: responseData.data.tenant.pharmacyType
         };
       } else if (responseData.token && responseData.tenant) {
-        console.log('Format 2: token with tenant data:',responseData.token)
+        // Format: { token, tenant }
         token = responseData.token.access || responseData.token;
         user = {
           id: responseData.tenant.id,
@@ -512,10 +568,14 @@ export const Login = () => {
           role: responseData.role,
           tenant_id: responseData.tenant.id,
           tenant_name: responseData.tenant.name,
-          business_type: responseData.tenant.business_type
+          pharmacyType: responseData.tenant.pharmacyType
         };
+      } else if (responseData.token && responseData.user) {
+        // Format: { token, user }
+        token = responseData.token.access || responseData.token;
+        user = responseData.user;
       } else if (responseData.token && responseData.role) {
-        console.log('Format 3: token with role, using selected tenant data');
+        // Format: { token, role } (fallback)
         token = responseData.token.access || responseData.token;
         user = {
           id: tenant.id,
@@ -523,15 +583,13 @@ export const Login = () => {
           email: tenantSelectionData.email,
           role: responseData.role || tenant.role,
           tenant_id: tenant.id,
-          tenant_name: tenant.name
+          tenant_name: tenant.name,
+          pharmacyType: tenant.pharmacyType
         };
       } else {
         console.error('Unknown response format:', responseData);
         throw new Error('Invalid response from server. Please contact support.');
       }
-
-      console.log('Extracted user:', user);
-      console.log('Extracted token:', token);
 
       if (!user || !token) {
         throw new Error('Failed to extract user or token from response');
@@ -554,43 +612,46 @@ export const Login = () => {
           const updatedProfiles = [...savedProfiles, newProfile];
           setSavedProfiles(updatedProfiles);
           localStorage.setItem('savedProfiles', JSON.stringify(updatedProfiles));
-          console.log('Saved profile:', newProfile);
         }
       }
 
-      // Set auth state in Zustand store
-      console.log('Setting auth state in store...');
+      // Ensure business_type is set (some components expect `business_type` === 'RETAIL')
+      try {
+        const derivedBusinessType = (
+          user.pharmacyType || user.pharmacy_type || user.business_type || tenant?.pharmacyType || responseData?.data?.tenant?.pharmacyType || ''
+        ).toString().toUpperCase();
+        if (derivedBusinessType) {
+          user.business_type = derivedBusinessType;
+        }
+      } catch (e) {
+        console.warn('Failed to derive business_type:', e);
+      }
       await setAuth(token, user);
-      console.log('Auth state set in store');
       
       // Store auth data in localStorage/sessionStorage for persistence
       if (formData.rememberMe) {
         localStorage.setItem('token', token);
         localStorage.setItem('user', JSON.stringify(user));
         localStorage.setItem('remember_me', 'true');
-        console.log('Token and user saved to localStorage');
       } else {
         sessionStorage.setItem('token', token);
         localStorage.setItem('user', JSON.stringify(user));
         localStorage.removeItem('remember_me');
-        console.log('Token saved to sessionStorage, user to localStorage');
       }
       
       if (user.tenant_id) {
         localStorage.setItem('tenant_id', user.tenant_id);
-        console.log('Tenant ID saved:', user.tenant_id);
-      }
+            }
 
       // Clear tenant selection UI
       setShowTenantSelection(false);
       setTenantSelectionData(null);
       setSelectedTenant(null);
-
-      console.log('About to redirect to dashboard with user:', user);
-      // Redirect based on role
-      await redirectBasedOnRole(user);
-      console.log('Redirect completed');
       
+      // Reset navigation flag before redirect
+      navigationInProgress.current = false;
+      // Redirect based on role
+      redirectBasedOnRole(user);      
     } catch (err) {
       console.error('Tenant selection error:', err);
       let errorMessage = 'Failed to select tenant. Please try again.';

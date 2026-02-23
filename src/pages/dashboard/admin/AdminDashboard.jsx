@@ -20,22 +20,28 @@ export const AdminDashboard = () => {
     setError(null);
     try {
       const res = await superAdminService.getMetrics();
+      console.log('API Response:', res); // Debug log
+      
+      // Extract data from response
+      const responseData = res?.data?.data || res?.data || res;
+      
       // Transform API response to match component expectations
       const transformedMetrics = {
-        total_tenants: res?.data.data?.summary?.totalTenants || 0,
-        active_tenants: res?.data.data?.summary?.activeTenants || 0,
-        inactive_tenants: res?.data.data?.summary?.inactiveTenants || 0,
-        trial_tenants: res?.data.data?.summary?.trialsCount || 0,
-        active_subscriptions: res?.data.data?.summary?.activeSubscriptions || 0,
-        expired_subscriptions: res?.data.data?.summary?.expiredSubscriptions || 0,
-        total_users: res?.data.data?.summary?.totalUsers || 0,
-        recent_activity: res?.data.data?.summary?.recentActivity24h || 0,
-        subscription_breakdown: res?.data.data?.subscriptionBreakdown || [],
-        business_types: res?.data.data?.businessTypeDistribution || [],
-        trial_metrics: res?.data.data?.trialMetrics || [],
-        timestamp: res?.data.data?.timestamp || new Date().toISOString()
+        total_tenants: responseData?.summary?.totalTenants || 0,
+        active_tenants: responseData?.summary?.activeTenants || 0,
+        inactive_tenants: responseData?.summary?.inactiveTenants || 0,
+        trial_tenants: responseData?.summary?.trialsCount || 0,
+        active_subscriptions: responseData?.summary?.activeSubscriptions || 0,
+        expired_subscriptions: responseData?.summary?.expiredSubscriptions || 0,
+        total_users: responseData?.summary?.totalUsers || 0,
+        recent_activity: responseData?.summary?.recentActivity24h || 0,
+        subscription_breakdown: responseData?.subscriptionBreakdown || [],
+        business_types: responseData?.businessTypeDistribution || [],
+        trial_metrics: responseData?.trialMetrics || [],
+        timestamp: responseData?.timestamp || new Date().toISOString()
       };
       
+      console.log('Transformed Metrics:', transformedMetrics); // Debug log
       setMetrics(transformedMetrics);
     } catch (error) {
       console.error('Failed to load metrics:', error);
@@ -47,29 +53,45 @@ export const AdminDashboard = () => {
 
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
+    try {
+      const date = new Date(dateString);
+      if (isNaN(date.getTime())) return 'Invalid Date';
+      return date.toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch {
+      return 'N/A';
+    }
   };
 
   // Calculate total subscriptions (trials + active + expired)
   const getTotalSubscriptions = () => {
     if (!metrics?.subscription_breakdown?.length) return 0;
     return metrics.subscription_breakdown.reduce((sum, item) => {
-      return sum + parseInt(item.count || 0);
+      return sum + parseInt(item.count || 0, 10);
     }, 0);
   };
 
   // Get subscription count by status
   const getSubscriptionCount = (status) => {
     if (!metrics?.subscription_breakdown?.length) return 0;
-    const item = metrics.subscription_breakdown.find(item => item.status === status);
-    return item ? parseInt(item.count || 0) : 0;
+    const item = metrics.subscription_breakdown.find(item => 
+      item.status?.toUpperCase() === status?.toUpperCase()
+    );
+    return item ? parseInt(item.count || 0, 10) : 0;
+  };
+
+  // Get business type count by role
+  const getBusinessTypeCount = (role) => {
+    if (!metrics?.business_types?.length) return 0;
+    const item = metrics.business_types.find(item => 
+      item.role?.toUpperCase() === role?.toUpperCase()
+    );
+    return item ? parseInt(item.count || 0, 10) : 0;
   };
 
   if (loading) {
@@ -161,14 +183,13 @@ export const AdminDashboard = () => {
             </CardContent>
           </Card>
 
-          {/* Subscription Status Card - FIXED */}
+          {/* Subscription Status Card */}
           <Card className="hover:shadow-md transition-shadow">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium">All Subscriptions</CardTitle>
               <CreditCard className="h-5 w-5 text-purple-500" />
             </CardHeader>
             <CardContent>
-              {/* Show total subscriptions including trials */}
               <div className="text-2xl font-bold">{getTotalSubscriptions()}</div>
               <div className="flex flex-wrap items-center gap-1 mt-1">
                 <span className="text-xs px-2 py-1 rounded-full bg-amber-100 text-amber-800">
@@ -212,31 +233,37 @@ export const AdminDashboard = () => {
             <CardContent>
               {metrics?.subscription_breakdown?.length > 0 ? (
                 <div className="space-y-4">
-                  {metrics.subscription_breakdown.map((item, index) => (
-                    <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                      <div className="flex items-center gap-3">
-                        <div className={`h-3 w-3 rounded-full ${
-                          item.status === 'ACTIVE' ? 'bg-green-500' :
-                          item.status === 'TRIAL' ? 'bg-amber-500' :
-                          item.status === 'EXPIRED' ? 'bg-red-500' : 'bg-gray-500'
-                        }`}></div>
-                        <span className="font-medium capitalize">{item.status.toLowerCase()}</span>
-                        {item.status === 'TRIAL' && (
-                          <span className="text-xs px-2 py-1 rounded-full bg-amber-100 text-amber-800">
-                            Free Trial
-                          </span>
-                        )}
+                  {metrics.subscription_breakdown.map((item, index) => {
+                    const count = parseInt(item.count || 0, 10);
+                    if (count === 0) return null; // Skip zero counts
+                    
+                    return (
+                      <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                        <div className="flex items-center gap-3">
+                          <div className={`h-3 w-3 rounded-full ${
+                            item.status === 'ACTIVE' ? 'bg-green-500' :
+                            item.status === 'TRIAL' ? 'bg-amber-500' :
+                            item.status === 'EXPIRED' ? 'bg-red-500' :
+                            item.status === 'CANCELLED' ? 'bg-gray-500' : 'bg-gray-500'
+                          }`}></div>
+                          <span className="font-medium capitalize">{item.status.toLowerCase()}</span>
+                          {item.status === 'TRIAL' && (
+                            <span className="text-xs px-2 py-1 rounded-full bg-amber-100 text-amber-800">
+                              Free Trial
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-4">
+                          <div className="text-lg font-bold">{count}</div>
+                          {item.status === 'TRIAL' && getTotalSubscriptions() > 0 && (
+                            <span className="text-xs text-muted-foreground">
+                              {Math.round((count / getTotalSubscriptions()) * 100)}% of total
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <div className="flex items-center gap-4">
-                        <div className="text-lg font-bold">{item.count}</div>
-                        {item.status === 'TRIAL' && (
-                          <span className="text-xs text-muted-foreground">
-                            {Math.round((parseInt(item.count) / getTotalSubscriptions()) * 100)}% of total
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                   <div className="pt-4 border-t">
                     <div className="flex items-center justify-between font-medium">
                       <span>Total Subscriptions</span>
@@ -311,7 +338,7 @@ export const AdminDashboard = () => {
                   className="flex items-center justify-between p-3 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors group"
                 >
                   <div className="flex items-center gap-3">
-                    <UserPlus className="h-5 w-5 text-indigo-600" />
+                    <Users className="h-5 w-5 text-indigo-600" />
                     <span className="font-medium text-indigo-700">Manage Users</span>
                   </div>
                   <div className="text-indigo-600 group-hover:translate-x-1 transition-transform">→</div>
@@ -322,7 +349,7 @@ export const AdminDashboard = () => {
                   className="flex items-center justify-between p-3 bg-yellow-50 hover:bg-yellow-100 rounded-lg transition-colors group"
                 >
                   <div className="flex items-center gap-3">
-                    <Activity className="h-5 w-5 text-yellow-600" />
+                    <Settings className="h-5 w-5 text-yellow-600" />
                     <span className="font-medium text-yellow-700">System Settings</span>
                   </div>
                   <div className="text-yellow-600 group-hover:translate-x-1 transition-transform">→</div>
@@ -334,45 +361,64 @@ export const AdminDashboard = () => {
 
         {/* Additional Metrics */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Business Types */}
+          {/* Business Types - FIXED */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Building2 className="h-5 w-5" />
-                Business Types Distribution
+                User Roles Distribution
               </CardTitle>
             </CardHeader>
             <CardContent>
               {metrics?.business_types?.length > 0 ? (
                 <div className="space-y-4">
                   {metrics.business_types.map((item, index) => {
-                    const totalBusinesses = metrics.business_types.reduce((sum, bt) => sum + parseInt(bt.count || 0), 0);
+                    const count = parseInt(item.count || 0, 10);
+                    if (count === 0) return null;
+                    
+                    const totalBusinesses = metrics.business_types.reduce((sum, bt) => sum + parseInt(bt.count || 0, 10), 0);
                     const percentage = totalBusinesses > 0 
-                      ? Math.round((parseInt(item.count || 0) / totalBusinesses) * 100) 
+                      ? Math.round((count / totalBusinesses) * 100) 
                       : 0;
+                    
+                    // Map role to business type display
+                    const getBusinessTypeLabel = (role) => {
+                      switch(role?.toUpperCase()) {
+                        case 'OWNER': return 'Owner';
+                        case 'PHARMACIST': return 'Pharmacist';
+                        case 'ACCOUNTANT': return 'Accountant';
+                        case 'CASHIER': return 'Cashier';
+                        case 'STORE_KEEPER': return 'Store Keeper';
+                        default: return role || 'Unknown';
+                      }
+                    };
                     
                     return (
                       <div key={index} className="space-y-2">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <div className={`h-3 w-3 rounded-full ${
-                              item.business_type === 'RETAIL' ? 'bg-blue-500' :
-                              item.business_type === 'WHOLESALE' ? 'bg-green-500' :
-                              item.business_type === 'BOTH' ? 'bg-purple-500' : 'bg-gray-500'
+                              item.role === 'OWNER' ? 'bg-blue-500' :
+                              item.role === 'PHARMACIST' ? 'bg-green-500' :
+                              item.role === 'ACCOUNTANT' ? 'bg-purple-500' :
+                              item.role === 'CASHIER' ? 'bg-amber-500' :
+                              item.role === 'STORE_KEEPER' ? 'bg-indigo-500' : 'bg-gray-500'
                             }`}></div>
-                            <span className="font-medium capitalize">{item.business_type.toLowerCase().replace('_', ' ')}</span>
+                            <span className="font-medium">{getBusinessTypeLabel(item.role)}</span>
                           </div>
                           <div className="flex items-center gap-4">
-                            <span className="font-bold">{item.count}</span>
+                            <span className="font-bold">{count}</span>
                             <span className="text-sm text-muted-foreground">{percentage}%</span>
                           </div>
                         </div>
                         <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
                           <div 
                             className={`h-full rounded-full ${
-                              item.business_type === 'RETAIL' ? 'bg-blue-500' :
-                              item.business_type === 'WHOLESALE' ? 'bg-green-500' :
-                              item.business_type === 'BOTH' ? 'bg-purple-500' : 'bg-gray-500'
+                              item.role === 'OWNER' ? 'bg-blue-500' :
+                              item.role === 'PHARMACIST' ? 'bg-green-500' :
+                              item.role === 'ACCOUNTANT' ? 'bg-purple-500' :
+                              item.role === 'CASHIER' ? 'bg-amber-500' :
+                              item.role === 'STORE_KEEPER' ? 'bg-indigo-500' : 'bg-gray-500'
                             }`}
                             style={{ width: `${percentage}%` }}
                           ></div>
@@ -382,22 +428,22 @@ export const AdminDashboard = () => {
                   })}
                   <div className="pt-4 border-t">
                     <div className="flex items-center justify-between font-medium">
-                      <span>Total Businesses</span>
+                      <span>Total Users by Role</span>
                       <span className="text-lg">
-                        {metrics.business_types.reduce((sum, bt) => sum + parseInt(bt.count || 0), 0)}
+                        {metrics.business_types.reduce((sum, bt) => sum + parseInt(bt.count || 0, 10), 0)}
                       </span>
                     </div>
                   </div>
                 </div>
               ) : (
                 <div className="text-center py-8 text-muted-foreground">
-                  No business type data available
+                  No user role data available
                 </div>
               )}
             </CardContent>
           </Card>
 
-          {/* Trial Status */}
+          {/* Trial Status - FIXED */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -409,55 +455,30 @@ export const AdminDashboard = () => {
               {metrics?.trial_metrics?.length > 0 ? (
                 <div className="space-y-4">
                   {metrics.trial_metrics.map((item, index) => {
-                    const totalTrials = metrics.trial_metrics.reduce((sum, tm) => sum + parseInt(tm.count || 0), 0);
-                    const percentage = totalTrials > 0 
-                      ? Math.round((parseInt(item.count || 0) / totalTrials) * 100) 
-                      : 0;
+                    const count = parseInt(item.count || 0, 10);
+                    if (count === 0) return null;
                     
                     return (
-                      <div key={index} className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <div className={`h-3 w-3 rounded-full ${
-                              item.trial_status === 'active' ? 'bg-green-500' :
-                              item.trial_status === 'expired' ? 'bg-red-500' :
-                              item.trial_status === 'converted' ? 'bg-blue-500' : 'bg-gray-500'
-                            }`}></div>
-                            <span className="font-medium capitalize">{item.trial_status}</span>
-                          </div>
-                          <div className="flex items-center gap-4">
-                            <span className="font-bold">{item.count}</span>
-                            <span className="text-sm text-muted-foreground">{percentage}%</span>
-                          </div>
+                      <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                        <div className="flex items-center gap-3">
+                          <Clock className="h-4 w-4 text-amber-500" />
+                          <span className="font-medium">{item.label}</span>
                         </div>
-                        <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                          <div 
-                            className={`h-full rounded-full ${
-                              item.trial_status === 'active' ? 'bg-green-500' :
-                              item.trial_status === 'expired' ? 'bg-red-500' :
-                              item.trial_status === 'converted' ? 'bg-blue-500' : 'bg-gray-500'
-                            }`}
-                            style={{ width: `${percentage}%` }}
-                          ></div>
-                        </div>
+                        <div className="text-lg font-bold text-amber-600">{count}</div>
                       </div>
                     );
                   })}
                   <div className="pt-4 border-t">
                     <div className="flex items-center justify-between font-medium">
-                      <span>Total Trials</span>
-                      <span className="text-lg">
-                        {metrics.trial_metrics.reduce((sum, tm) => sum + parseInt(tm.count || 0), 0)}
-                      </span>
-                    </div>
-                    <div className="mt-2 text-sm text-muted-foreground">
-                      {getSubscriptionCount('TRIAL')} currently on trial
+                      <span>Currently on Trial</span>
+                      <span className="text-lg text-amber-600">{metrics?.trial_tenants ?? 0}</span>
                     </div>
                   </div>
                 </div>
               ) : (
                 <div className="text-center py-8 text-muted-foreground">
-                  No trial data available
+                  <p>No active trials ending soon</p>
+                  <p className="text-sm mt-2">{metrics?.trial_tenants ?? 0} tenants currently on trial</p>
                 </div>
               )}
             </CardContent>
@@ -487,12 +508,8 @@ export const AdminDashboard = () => {
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Trial Conversion:</span>
-                    <span className="font-medium">
-                      {metrics?.trial_tenants > 0 
-                        ? `${Math.round((getSubscriptionCount('ACTIVE') / metrics.trial_tenants) * 100)}%` 
-                        : '0%'}
-                    </span>
+                    <span>On Trial:</span>
+                    <span className="font-medium text-amber-600">{metrics?.trial_tenants ?? 0}</span>
                   </div>
                 </div>
               </div>
@@ -505,18 +522,18 @@ export const AdminDashboard = () => {
                     <span className="font-medium">{getTotalSubscriptions()}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Paid Rate:</span>
-                    <span className="font-medium text-green-600">
-                      {getTotalSubscriptions() > 0 
-                        ? `${Math.round((getSubscriptionCount('ACTIVE') / getTotalSubscriptions()) * 100)}%` 
-                        : '0%'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
                     <span>Trial Rate:</span>
                     <span className="font-medium text-amber-600">
                       {getTotalSubscriptions() > 0 
                         ? `${Math.round((getSubscriptionCount('TRIAL') / getTotalSubscriptions()) * 100)}%` 
+                        : '0%'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Paid Rate:</span>
+                    <span className="font-medium text-green-600">
+                      {getTotalSubscriptions() > 0 
+                        ? `${Math.round((getSubscriptionCount('ACTIVE') / getTotalSubscriptions()) * 100)}%` 
                         : '0%'}
                     </span>
                   </div>

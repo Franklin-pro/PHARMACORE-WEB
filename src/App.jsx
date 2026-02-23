@@ -27,7 +27,7 @@ import { StoreKeeperDashboard } from './pages/dashboard/storekeeper/StoreKeeperD
 import { StoreKeeperInventoryPage } from './pages/dashboard/storekeeper/StoreKeeperInventoryPage';
 import { AddStockPage } from './pages/dashboard/storekeeper/AddStockPage';
 import { ExpiryAlertsPage } from './pages/dashboard/storekeeper/ExpiryAlertsPage';
-import { PharmacistDashboard, HistoryPage, DispensingPage, InvoicesPage } from './pages/dashboard/pharmacist';
+import { PharmacistDashboard, HistoryPage, InvoicesPage } from './pages/dashboard/pharmacist';
 import { ChangePassword } from './pages/ChangePassword';
 import { Toaster } from './components/ui/sonner';
 import PricingPage from './pages/PricingPage';
@@ -35,7 +35,6 @@ import { useSubscriptionInitialization } from './hooks/useSubscriptionInit';
 import { SubscriptionStatusGuard } from './components/ui/SubscriptionStatusGuard';
 import Invoices from './pages/dashboard/owner/invoices';
 import AccountantInvoices from './pages/dashboard/accountant/invoices';
-import Notifications from './pages/dashboard/owner/Notifications';
 import { ApprovalRequest } from './pages/dashboard/pharmacist/ApprovalRequest';
 import History from './pages/dashboard/accountant/History';
 import HistoryCashier from './pages/dashboard/cashier/History';
@@ -50,6 +49,8 @@ import Users from './pages/dashboard/admin/Users';
 import CashierInventoryPage from './pages/dashboard/cashier/Inventory';
 import PendingRequest from './pages/dashboard/storekeeper/PendingRequest';
 import NotificationsPage from './pages/NotificationsPage';
+import { OwnerSubscriptionPage } from './pages/dashboard/owner/SubscriptionPage';
+import { PartialPayments } from './pages/dashboard/pharmacist/PartialPayments';
 
 
 // Loading component
@@ -158,10 +159,11 @@ function App() {
           <Route path="inventory" element={<InventoryPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="invoices" element={<Invoices />} />
+          <Route path="subscription" element={<SubscriptionsPage />} />
           <Route path="expenses" element={<ExpensesPage />} />
           <Route path="expiry" element={<ExpiryAlertsPage />} />
           <Route path="users" element={<UsersPage />} />
-          <Route path="notifications" element={<Notifications />} />
+          <Route path="subscriptions" element={<OwnerSubscriptionPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
         
@@ -194,8 +196,8 @@ function App() {
         <Route path="/dashboard/pharmacist" element={<ProtectedRoute requiredRole="PHARMACIST" />}>
           <Route index element={<PharmacistDashboard />} />
           <Route path="history" element={<HistoryPage />} />
-          <Route path="dispensing" element={<DispensingPage />} />
-          <Route path="prescriptions" element={<InvoicesPage />} />
+          <Route path="partial" element={<PartialPayments />} />
+          <Route path="invoices" element={<InvoicesPage />} />
           <Route path="approvals" element={<ApprovalRequest />} />
         </Route>
 

@@ -46,6 +46,7 @@ const roleNavigation = {
     { name: 'Reports', path: '/dashboard/owner/reports', icon: FileText },
     { name: 'Expiry Alerts', path: '/dashboard/owner/expiry', icon: AlertCircle },
     { name: 'Users', path: '/dashboard/owner/users', icon: Users },
+    { name: 'Subscription', path: '/dashboard/owner/subscriptions', icon: WalletCards },
     { name: 'Notifications', path: '/dashboard/owner/notifications', icon: Bell },
     { name: 'Settings', path: '/dashboard/owner/settings', icon: Settings },
   ],
@@ -57,6 +58,7 @@ const roleNavigation = {
     { name: 'Reports', path: '/dashboard/accountant/reports', icon: FileText },
     { name: 'History', path: '/dashboard/accountant/history', icon: History },
     { name: 'Analytics', path: '/dashboard/accountant/analytics', icon: BarChart3 },
+    { name: 'Billing', path: '/dashboard/accountant/billing', icon: WalletCards },
   ],
   CASHIER: [
     { name: 'Dashboard', path: '/dashboard/cashier', icon: LayoutDashboard },
@@ -81,10 +83,10 @@ const roleNavigation = {
   ],
   PHARMACIST: [
     { name: 'Dashboard', path: '/dashboard/pharmacist', icon: LayoutDashboard },
-    { name: 'Dispensing', path: '/dashboard/pharmacist/dispensing', icon: Pill },
+    { name: 'Partial Payments', path: '/dashboard/pharmacist/partial', icon: Pill },
     { name: 'History', path: '/dashboard/pharmacist/history', icon: History },
     { name: 'Approval-Pending', path: '/dashboard/pharmacist/approvals', icon: FileCheck },
-    { name: 'Invoices', path: '/dashboard/pharmacist/prescriptions', icon: FileText },
+    { name: 'Invoices', path: '/dashboard/pharmacist/invoices', icon: FileText },
   ],
   RETAIL: [
     { name: 'Dashboard', path: '/retail', icon: LayoutDashboard },
@@ -104,7 +106,7 @@ const roleNavigation = {
 };
 
 export const Sidebar = () => {
-  const { role, logout, user } = useAuth();
+  const { role, logout, user, tenantId } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [openMenus, setOpenMenus] = useState({});
@@ -127,7 +129,7 @@ export const Sidebar = () => {
 
   // Determine navigation based on business type for PHARMACIST role
   const getNavigationForRole = () => {
-    if (role === 'PHARMACIST' && user?.business_type === 'RETAIL') {
+    if (role === 'PHARMACIST' && user?.pharmacyType === 'RETAIL') {
       return roleNavigation['RETAIL'] || [];
     }
     return roleNavigation[role] || [];
@@ -145,7 +147,7 @@ export const Sidebar = () => {
       // Return item without badge for all other menu items
       return item;
     });
-  }, [role, user?.business_type, quickStats.unreadNotifications]); // Added business_type dependency
+  }, [role, user?.pharmacyType, quickStats.unreadNotifications]); // Added pharmacyType dependency
 
   useEffect(() => {
     const checkMobile = () => {
@@ -172,7 +174,7 @@ export const Sidebar = () => {
       
       return () => clearInterval(interval);
     }
-  }, [role]);
+  }, [role, tenantId]);
 
   const fetchQuickStats = async () => {
     // Skip fetching stats for SUPER_ADMIN
@@ -202,8 +204,10 @@ export const Sidebar = () => {
           pendingRefunds: 0
         });
       } catch (err) {
-        console.error('Error fetching quick stats:', err);
-        setError('Failed to load statistics');
+        if (err.code !== 'ECONNABORTED' && err.code !== 'ERR_CANCELED') {
+          console.error('Error fetching quick stats:', err);
+          setError('Failed to load statistics');
+        }
       } finally {
         setLoadingStats(false);
       }

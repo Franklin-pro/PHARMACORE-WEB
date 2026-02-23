@@ -400,8 +400,8 @@ function AccountantInvoices() {
       setActionLoading(true);
       
       const paymentData = {
-        amount: paymentAmount,
-        payment_method: paymentDetails.paymentMethod,
+       paidAmount: paymentAmount,
+        paymentMethod: paymentDetails.paymentMethod,
         reference_number: paymentDetails.referenceNumber || `PAY-${Date.now()}`,
         notes: paymentDetails.notes,
         invoice_id: selectedInvoice.id,
@@ -409,7 +409,7 @@ function AccountantInvoices() {
       };
       
       // Call your API to process payment
-      await accountantService.processPayment(selectedInvoice.id, paymentData);
+      await accountantService.recordPartialPayment(selectedInvoice.id, paymentData);
       
       const successMessage = paymentType === 'FULL' 
         ? 'Full payment approved successfully! Invoice marked as PAID.'

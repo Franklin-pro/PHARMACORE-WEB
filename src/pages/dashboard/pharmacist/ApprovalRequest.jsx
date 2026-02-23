@@ -105,8 +105,8 @@ export const ApprovalRequest = () => {
     try {
       setLoading(true);
       // This should be replaced with your actual API call
-      const response = await paymentService.getPaymentRequests();
-      const paymentData = response.data.data || []; // Adjust based on your API response structure
+      const response = await pharmacistService.getPaymentApprovals({ status: 'PARTIAL' });
+      const paymentData = response.results || []; // Adjust based on your API response structure
       
       // Filter only partial payments for approval
       const partialPayments = paymentData.filter(p => p.payment_status === 'PARTIAL');
@@ -238,7 +238,7 @@ export const ApprovalRequest = () => {
         schedule_notes: paymentType === 'PARTIAL' ? scheduleNotes : null
       };
       
-      await paymentService.approvePayment(selectedPayment.id, approvalData);
+      await pharmacistService.approveInvoicePayment(selectedPayment.id, approvalData);
       
       toast.success('Payment approved successfully');
       setShowApproveDialog(false);
@@ -264,7 +264,7 @@ export const ApprovalRequest = () => {
     
     try {
       setActionLoading(true);
-      await paymentService.rejectPayment(selectedPayment.id, { 
+      await pharmacistService.rejectPartialPayment(selectedPayment.id, { 
         reason: rejectionReason,
         invoice_id: selectedPayment.invoice_id
       });

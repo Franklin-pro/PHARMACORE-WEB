@@ -66,7 +66,6 @@ const loadMedicines = async () => {
     const response = await cashierService.getMedicines();
     const medicinesArray = response?.results || [];
     
-    console.log("Original medicines data:", medicinesArray);
     
     // Transform the data to match what MultiMedicineSale expects
     const transformedMedicines = medicinesArray.map(medicine => {
@@ -110,8 +109,6 @@ const loadMedicines = async () => {
         expiry_date: medicine.expiry_date,
       };
     });
-    
-    console.log("Transformed medicines with prices:", transformedMedicines);
     setMedicines(transformedMedicines);
     
     // Extract and transform all batches - also fix prices here
@@ -132,8 +129,7 @@ const loadMedicines = async () => {
       }
       return [];
     });
-    
-    console.log("All batches with prices:", allBatches);
+
     setBatches(allBatches);
     
     toast.success('Medicines loaded successfully');
@@ -186,8 +182,6 @@ const handleSaleSubmit = async (saleData) => {
       
       status: 'PENDING',
     };
-
-    console.log("Submitting complete sale data:", completeSaleData);
     
     const response = await cashierService.createSale(completeSaleData);
 

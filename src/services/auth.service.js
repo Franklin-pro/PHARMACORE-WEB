@@ -21,10 +21,10 @@ export const authService = {
   async confirmTenantSelection(email, tenantId, tempToken) {
     try {
       // Use temp token for tenant confirmation
-      const response = await api.post('/confirm-tenant/', 
+      const response = await api.post('/select-tenant/', 
         {
           email,
-          selected_tenant_id: tenantId
+          tenantId: tenantId
         },
         {
           headers: {

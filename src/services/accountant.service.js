@@ -18,7 +18,7 @@ export const accountantService = {
   },
 
   recordPartialPayment: async (saleId, paymentData) => {
-    const response = await api.post(`/accountant/invoices/${saleId}/partial-payment'/`, paymentData);
+    const response = await api.post(`/accountant/invoices/${saleId}/partial-payment/`, paymentData);
     return response.data;
   },
 

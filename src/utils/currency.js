@@ -26,22 +26,27 @@ export const getCurrencySymbol = (
  * @param amount number
  * @param currency string (optional - will use user's currency if not provided)
  * @param compact boolean -> true = K / M / B format
+ * @param fallbackCurrency string (optional - fallback if currency is not provided)
  */
 export const formatCurrency = (
   amount,
   currency,
-  compact = false
+  compact = false,
+  fallbackCurrency
 ) => {
-  // If no currency provided, get from auth store
+  // If no currency provided, get from auth store or fallback
   if (!currency) {
-    try {
-      const { getPharmacyCurrency } = useAuthStore.getState();
-      currency = getPharmacyCurrency();
-    } catch (error) {
-      currency = DEFAULT_CURRENCY;
+    if (fallbackCurrency) {
+      currency = fallbackCurrency;
+    } else {
+      try {
+        const { getPharmacyCurrency } = useAuthStore.getState();
+        currency = getPharmacyCurrency();
+      } catch (error) {
+        currency = DEFAULT_CURRENCY;
+      }
     }
   }
-  
   const currencyInfo = CURRENCIES[currency];
   if (!currencyInfo || amount === null || amount === undefined) {
     return `${amount}`;
