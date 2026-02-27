@@ -118,7 +118,13 @@ export const PricingPage = () => {
       setUpgradeLoading(true);
       setUpgradeError(null);
 
-      const response = await subscriptionService.upgradeSubscription(selectedPlan.id, data.promoCode);
+      const response = await subscriptionService.upgradeSubscription(selectedPlan.id, {
+        email: data?.email,
+        billingCycle: data?.billingCycle || billingCycle.toUpperCase(),
+        paymentMethod: 'mtn',
+        transactionId: data?.paymentData?.transaction_id || data?.paymentData?.transactionId,
+        promoCode: data?.promoCode,
+      });
 
       if (response.success) {
         toast.success('Upgrade successful! Your plan has been updated.');
@@ -150,7 +156,7 @@ export const PricingPage = () => {
       setUpgradeLoading(true);
       setUpgradeError(null);
 
-      const response = await subscriptionService.downgradeSubscription(selectedPlan.id);
+      const response = await subscriptionService.downgradeSubscription(selectedPlan.id, data?.reason || '');
 
       if (response.success) {
         toast.success('Downgrade successful! Your plan has been updated.');

@@ -48,22 +48,6 @@ export const ApprovalRequest = () => {
   const [showReminderDialog, setShowReminderDialog] = useState(false);
   const [showViewPaymentDialog, setShowViewPaymentDialog] = useState(false);
   
-  // Invoice wizard state
-  const [currentStep, setCurrentStep] = useState(1);
-  const [invoiceCreating, setInvoiceCreating] = useState(false);
-  
-  // Invoice form state
-  const [invoiceForm, setInvoiceForm] = useState({
-    invoice_number: '',
-    client_name: '',
-    client_phone: '',
-    client_email: '',
-    due_date: '',
-    notes: '',
-    payment_type: 'FULL',
-    amount_paid: 0
-  });
-
   // Approval states
   const [paymentType, setPaymentType] = useState('FULL');
   const [actualAmountPaid, setActualAmountPaid] = useState('');
@@ -78,50 +62,67 @@ export const ApprovalRequest = () => {
     loadPayments();
   }, []);
 
-  // Generate default invoice number and set due date
+  // Set default due date
   useEffect(() => {
-    const today = new Date();
-    const invoiceNumber = `INV-${today.getTime()}-${Math.random().toString(36).substr(2, 5).toUpperCase()}`;
-    
     const nextWeek = new Date();
     nextWeek.setDate(nextWeek.getDate() + 7);
-    
-    setInvoiceForm(prev => ({
-      ...prev,
-      invoice_number: invoiceNumber,
-      due_date: nextWeek.toISOString().split('T')[0]
-    }));
-    
     setScheduleDueDate(nextWeek.toISOString().split('T')[0]);
   }, []);
 
   // Update select all checkbox
   useEffect(() => {
-    const partialPayments = payments.filter(p => p.payment_status === 'PARTIAL');
-    setSelectAll(partialPayments.length > 0 && selectedPayments.length === partialPayments.length);
+    if (payments.length > 0) {
+      setSelectAll(selectedPayments.length === payments.length && payments.length > 0);
+    }
   }, [selectedPayments, payments]);
 
   const loadPayments = async () => {
     try {
       setLoading(true);
       // This should be replaced with your actual API call
-      const response = await paymentService.getPaymentRequests();
-      const paymentData = response.data.data || []; // Adjust based on your API response structure
+      const response = await pharmacistService.getPaymentApprovals({ status: 'PARTIAL' });
       
-      // Filter only partial payments for approval
-      const partialPayments = paymentData.filter(p => p.payment_status === 'PARTIAL');
-      const overduePayments = partialPayments.filter(p => 
-        new Date(p.due_date) < new Date()
-      );
+      // Handle the response structure - based on your data, it has "results" array
+      const paymentData = response?.results || [];
+      
+      console.log("Payment data:", paymentData);
+      
+      // Format the data to match what the component expects
+      const formattedPayments = paymentData.map(payment => ({
+        id: payment.id,
+        invoice_number: payment.invoiceNumber,
+        customer_name: payment.customerName || 'Walk-in Customer',
+        customer_phone: payment.customerPhone || '',
+        total_amount: payment.totalAmount || payment.requestedAmount || '0',
+        paid_amount: payment.paidAmount || '0',
+        due_amount: payment.dueAmount || payment.requestedAmount || '0',
+        payment_method: payment.paymentMethod,
+        payment_status: payment.paymentOption === 'PARTIAL' ? 'PARTIAL' : (payment.status === 'APPROVED (Pending Payment)' ? 'PARTIAL' : 'PENDING'),
+        due_date: payment.dueDate || payment.requestedAt || payment.createdAt,
+        createdAt: payment.createdAt,
+        requestedAt: payment.requestedAt,
+        notes: payment.notes,
+        accountant_approved: payment.status === 'APPROVED (Pending Payment)' ? true : false,
+        status: payment.status
+      }));
+      
+      // Calculate stats
+      const partialPayments = formattedPayments.filter(p => p.payment_status === 'PARTIAL');
+      const overduePayments = partialPayments.filter(p => {
+        const dueDate = new Date(p.due_date);
+        const today = new Date();
+        return dueDate < today;
+      });
       
       const totalPendingAmount = partialPayments.reduce(
         (sum, p) => sum + parseFloat(p.due_amount || 0), 0
       );
       
-      const totalPaidAmount = paymentData.filter(p => p.payment_status === 'PAID' || p.accountant_approved)
+      const totalPaidAmount = formattedPayments
+        .filter(p => p.payment_status === 'PAID' || p.accountant_approved)
         .reduce((sum, p) => sum + parseFloat(p.paid_amount || 0), 0);
 
-      setPayments(paymentData);
+      setPayments(formattedPayments);
       setStats({
         totalPending: partialPayments.length,
         totalAmount: totalPendingAmount,
@@ -153,10 +154,12 @@ export const ApprovalRequest = () => {
   };
 
   const getStatusBadge = (payment) => {
-    const isOverdue = new Date(payment.due_date) < new Date() && payment.payment_status === 'PARTIAL';
+    const dueDate = payment.due_date ? new Date(payment.due_date) : null;
+    const today = new Date();
+    const isOverdue = dueDate && dueDate < today && payment.payment_status === 'PARTIAL';
     
     if (payment.accountant_approved) {
-      return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">accountantApproved</Badge>;
+      return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Accountant Approved</Badge>;
     }
     
     switch (payment.payment_status) {
@@ -168,7 +171,7 @@ export const ApprovalRequest = () => {
         }
         return <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">Partial</Badge>;
       default:
-        return <Badge variant="outline">{payment.payment_status || 'Pending'}</Badge>;
+        return <Badge variant="outline">{payment.status || 'Pending'}</Badge>;
     }
   };
 
@@ -188,21 +191,16 @@ export const ApprovalRequest = () => {
   };
 
   const handlePaymentSelection = (paymentId, checked) => {
-    const payment = payments.find(p => p.id === paymentId);
-    // Only allow selection of PARTIAL payments
-    if (payment && payment.payment_status === 'PARTIAL') {
-      if (checked) {
-        setSelectedPayments(prev => [...prev, paymentId]);
-      } else {
-        setSelectedPayments(prev => prev.filter(id => id !== paymentId));
-      }
+    if (checked) {
+      setSelectedPayments(prev => [...prev, paymentId]);
+    } else {
+      setSelectedPayments(prev => prev.filter(id => id !== paymentId));
     }
   };
 
   const handleSelectAll = (checked) => {
-    const partialPayments = payments.filter(p => p.payment_status === 'PARTIAL');
     if (checked) {
-      setSelectedPayments(partialPayments.map(p => p.id));
+      setSelectedPayments(payments.map(p => p.id));
     } else {
       setSelectedPayments([]);
     }
@@ -230,7 +228,7 @@ export const ApprovalRequest = () => {
       
       const approvalData = {
         payment_id: selectedPayment.id,
-        invoice_id: selectedPayment.invoice_id,
+        invoice_number: selectedPayment.invoice_number,
         payment_type: paymentType,
         approved_amount: approvedAmount,
         remaining_amount: remainingAmount,
@@ -238,13 +236,16 @@ export const ApprovalRequest = () => {
         schedule_notes: paymentType === 'PARTIAL' ? scheduleNotes : null
       };
       
-      await paymentService.approvePayment(selectedPayment.id, approvalData);
+      await pharmacistService.approveInvoicePayment(selectedPayment.id, approvalData);
       
       toast.success('Payment approved successfully');
       setShowApproveDialog(false);
       setPaymentType('FULL');
       setActualAmountPaid('');
-      setScheduleDueDate(new Date(new Date().setDate(new Date().getDate() + 7)).toISOString().split('T')[0]);
+      
+      const nextWeek = new Date();
+      nextWeek.setDate(nextWeek.getDate() + 7);
+      setScheduleDueDate(nextWeek.toISOString().split('T')[0]);
       setScheduleNotes('');
       loadPayments();
     } catch (error) {
@@ -264,9 +265,9 @@ export const ApprovalRequest = () => {
     
     try {
       setActionLoading(true);
-      await paymentService.rejectPayment(selectedPayment.id, { 
+      await pharmacistService.rejectPartialPayment(selectedPayment.id, { 
         reason: rejectionReason,
-        invoice_id: selectedPayment.invoice_id
+        invoice_number: selectedPayment.invoice_number
       });
       
       toast.success('Payment rejected successfully');
@@ -294,7 +295,8 @@ export const ApprovalRequest = () => {
         message: reminderMessage,
         customer_phone: selectedPayment.customer_phone,
         customer_name: selectedPayment.customer_name,
-        due_amount: selectedPayment.due_amount
+        due_amount: selectedPayment.due_amount,
+        invoice_number: selectedPayment.invoice_number
       });
       
       toast.success('Reminder sent successfully');
@@ -310,71 +312,18 @@ export const ApprovalRequest = () => {
   };
 
   const isOverdue = (dueDate) => {
-    return new Date(dueDate) < new Date();
+    if (!dueDate) return false;
+    const due = new Date(dueDate);
+    const today = new Date();
+    return due < today;
   };
 
   const canSelectPayment = (payment) => {
-    return payment.payment_status === 'PARTIAL';
+    return payment.payment_status === 'PARTIAL' || payment.payment_status === 'PENDING';
   };
 
   const showApproveActions = (payment) => {
-    return payment.payment_status === 'PARTIAL';
-  };
-
-  const handleCreateInvoice = async () => {
-    if (selectedPayments.length === 0) {
-      toast.error('Please select at least one payment to create an invoice');
-      return;
-    }
-    
-    try {
-      setInvoiceCreating(true);
-      
-      // Create invoice data from selected payments
-      const selectedPaymentData = payments.filter(p => selectedPayments.includes(p.id));
-      
-      const invoiceData = {
-        ...invoiceForm,
-        payments: selectedPaymentData.map(p => ({
-          payment_id: p.id,
-          invoice_id: p.invoice_id,
-          amount: parseFloat(p.due_amount)
-        })),
-        total_amount: calculateSelectedTotal()
-      };
-      
-      // Call your invoice service
-      const response = await invoiceService.createInvoice(invoiceData);
-      
-      toast.success('Invoice created successfully');
-      // Reset form and selection
-      setSelectedPayments([]);
-      setCurrentStep(1);
-      loadPayments();
-      
-      // Reset invoice form
-      const today = new Date();
-      const invoiceNumber = `INV-${today.getTime()}-${Math.random().toString(36).substr(2, 5).toUpperCase()}`;
-      const nextWeek = new Date();
-      nextWeek.setDate(nextWeek.getDate() + 7);
-      
-      setInvoiceForm({
-        invoice_number: invoiceNumber,
-        client_name: '',
-        client_phone: '',
-        client_email: '',
-        due_date: nextWeek.toISOString().split('T')[0],
-        notes: '',
-        payment_type: 'FULL',
-        amount_paid: 0
-      });
-      
-    } catch (error) {
-      console.error('Failed to create invoice:', error);
-      toast.error(error.response?.data?.error || 'Failed to create invoice');
-    } finally {
-      setInvoiceCreating(false);
-    }
+    return payment.payment_status === 'PARTIAL' || payment.payment_status === 'PENDING';
   };
 
   if (loading) {
@@ -388,7 +337,7 @@ export const ApprovalRequest = () => {
     );
   }
 
-  const partialPayments = payments.filter(p => p.payment_status === 'PARTIAL');
+  const partialPayments = payments.filter(p => p.payment_status === 'PARTIAL' || p.payment_status === 'PENDING');
   const selectedTotal = calculateSelectedTotal();
 
   return (
@@ -399,13 +348,22 @@ export const ApprovalRequest = () => {
             <h1 className="text-3xl font-bold">Partial Payment Approval</h1>
             <p className="text-gray-600">Manage and approve partial payments</p>
           </div>
+          <div className="flex space-x-2">
+            <Badge variant="outline" className="text-sm">
+              Pending: {stats.totalPending}
+            </Badge>
+            <Button variant="outline" size="sm" onClick={loadPayments}>
+              <Loader2 className="h-4 w-4 mr-2" />
+              Refresh
+            </Button>
+          </div>
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Partial Payments</CardTitle>
+              <CardTitle className="text-sm font-medium">Pending Payments</CardTitle>
               <AlertCircle className="h-4 w-4 text-yellow-500" />
             </CardHeader>
             <CardContent>
@@ -429,25 +387,12 @@ export const ApprovalRequest = () => {
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Total Paid Amount</CardTitle>
+              <CardTitle className="text-sm font-medium">Total Paid</CardTitle>
               <DollarSign className="h-4 w-4 text-green-500" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-green-600">{formatCurrency(stats.totalPaid)}</div>
               <p className="text-xs text-muted-foreground">Approved payments</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Selected for Processing</CardTitle>
-              <FileText className="h-4 w-4 text-blue-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-blue-600">{selectedPayments.length}</div>
-              <p className="text-xs text-muted-foreground">
-                {formatCurrency(selectedTotal)} total
-              </p>
             </CardContent>
           </Card>
         </div>
@@ -457,9 +402,9 @@ export const ApprovalRequest = () => {
           <CardHeader>
             <div className="flex justify-between items-center">
               <div>
-                <CardTitle>Partial Payment Requests</CardTitle>
+                <CardTitle>Payment Requests</CardTitle>
                 <CardDescription>
-                  {payments.length} payment(s) found • {partialPayments.length} partial payments
+                  {payments.length} payment(s) found • {partialPayments.length} pending
                 </CardDescription>
               </div>
               <div className="flex items-center space-x-2">
@@ -554,9 +499,6 @@ export const ApprovalRequest = () => {
                         </TableCell>
                         <TableCell>
                           {getStatusBadge(payment)}
-                          {payment.accountant_approved && (
-                            <div className="text-xs text-green-600 mt-1">Need your Approval</div>
-                          )}
                         </TableCell>
                         <TableCell>
                           {formatDate(payment.createdAt)}
@@ -591,7 +533,7 @@ export const ApprovalRequest = () => {
                                       className="text-green-600"
                                     >
                                       <Check className="h-4 w-4 mr-2" />
-                                      {payment.accountant_approved ? 'Update Approval' : 'Approve'}
+                                      Approve
                                     </DropdownMenuItem>
                                     <DropdownMenuItem 
                                       onClick={() => {
@@ -716,27 +658,14 @@ export const ApprovalRequest = () => {
       <Dialog open={showApproveDialog} onOpenChange={setShowApproveDialog}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>
-              {selectedPayment?.accountant_approved ? 'Update Payment Approval' : 'Approve Partial Payment'}
-            </DialogTitle>
+            <DialogTitle>Approve Payment Request</DialogTitle>
             <DialogDescription>
-              {selectedPayment?.accountant_approved 
-                ? 'Update the approval for this partial payment'
-                : 'Approve the remaining payment for this invoice'}
+              Approve the payment for this invoice
             </DialogDescription>
           </DialogHeader>
           
           {selectedPayment && (
             <div className="space-y-4">
-              {selectedPayment.accountant_approved && (
-                <div className="p-3 bg-green-50 rounded-md border border-green-200">
-                  <div className="flex items-center text-green-700">
-                    <CheckCircle className="h-5 w-5 mr-2" />
-                    <span className="font-medium">This payment has already been approved</span>
-                  </div>
-                </div>
-              )}
-              
               <div className="p-3 bg-blue-50 rounded-md">
                 <div className="flex justify-between mb-2">
                   <span className="text-sm font-medium">Invoice:</span>
@@ -796,7 +725,8 @@ export const ApprovalRequest = () => {
                           className="pl-7"
                           placeholder={`Enter amount (max ${formatCurrency(selectedPayment.due_amount)})`}
                           min="1"
-                          max={selectedPayment.due_amount}
+                          max={parseFloat(selectedPayment.due_amount)}
+                          step="0.01"
                         />
                       </div>
                       <div className="text-xs text-gray-500">
@@ -853,7 +783,9 @@ export const ApprovalRequest = () => {
                 setShowApproveDialog(false);
                 setPaymentType('FULL');
                 setActualAmountPaid('');
-                setScheduleDueDate(new Date(new Date().setDate(new Date().getDate() + 7)).toISOString().split('T')[0]);
+                const nextWeek = new Date();
+                nextWeek.setDate(nextWeek.getDate() + 7);
+                setScheduleDueDate(nextWeek.toISOString().split('T')[0]);
                 setScheduleNotes('');
               }}
               disabled={actionLoading}
@@ -869,12 +801,12 @@ export const ApprovalRequest = () => {
               {actionLoading ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  {selectedPayment?.accountant_approved ? 'Updating...' : 'Approving...'}
+                  Approving...
                 </>
               ) : (
                 <>
                   <Check className="h-4 w-4 mr-2" />
-                  {selectedPayment?.accountant_approved ? 'Update Approval' : 'Approve Payment'}
+                  Approve Payment
                 </>
               )}
             </Button>

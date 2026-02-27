@@ -1,7 +1,11 @@
-import { useState, useEffect } from 'react';
-import { useAuth } from '../../hooks/useAuth';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../hooks/useAuth';
 import { ownerService } from '../../services/owner.service';
+import { accountantService } from '../../services/accountant.service';
+import { cashierService } from '../../services/cashier.service';
+import { storekeeperService } from '../../services/storekeeper.service';
+import { pharmacistService } from '../../services/pharmacist.service';
 import { 
   Bell, 
   ChevronDown, 
@@ -46,24 +50,24 @@ import { Avatar, AvatarFallback } from '../ui/avatar';
 // NOTIFICATION ITEM COMPONENT
 // ============================================================================
 const NotificationItem = ({ notification, onMarkAsRead }) => {
-  const getNotificationIcon = (type) => {
+  const getNotificationIcon = (title) => {
     const icons = {
       DELIVERY_READY: '🚚',
       PAYMENT_APPROVED: '💰',
       STOCK_ALERT: '⚠️',
       default: '📢'
     };
-    return icons[type] || icons.default;
+    return icons[title] || icons.default;
   };
 
-  const getNotificationBadgeVariant = (type) => {
+  const getNotificationBadgeVariant = (title) => {
     const variants = {
       DELIVERY_READY: 'default',
       PAYMENT_APPROVED: 'default',
       STOCK_ALERT: 'destructive',
       default: 'secondary'
     };
-    return variants[type] || variants.default;
+    return variants[title] || variants.default;
   };
 
   
@@ -95,7 +99,7 @@ const NotificationItem = ({ notification, onMarkAsRead }) => {
           {/* Icon */}
           <div className="flex-shrink-0 mt-0.5">
             <div className="h-10 w-10 rounded-full bg-primary/10 dark:bg-primary/20 flex items-center justify-center text-lg">
-              {getNotificationIcon(notification.type)}
+              {getNotificationIcon(notification.title)}
             </div>
           </div>
 
@@ -104,10 +108,10 @@ const NotificationItem = ({ notification, onMarkAsRead }) => {
             {/* Header */}
             <div className="flex items-center gap-2 flex-wrap">
               <Badge 
-                variant={getNotificationBadgeVariant(notification.type)}
+                variant={getNotificationBadgeVariant(notification.title)}
                 className="text-xs font-medium"
               >
-                {notification.type.replace('_', ' ')}
+                {notification.title.replace('_', ' ')}
               </Badge>
               <span className="text-xs text-muted-foreground flex items-center gap-1">
                 <Clock className="h-3 w-3" />
@@ -372,10 +376,13 @@ const UserMenu = ({ user, role, onLogout }) => {
 // MAIN HEADER COMPONENT
 // ============================================================================
 export const Header = () => {
-  const { user, role, tenantId, switchTenant, logout } = useAuth();
+  const { user, role, tenantId, setAuth, switchTenant, logout } = useAuth();
+  const navigate = useNavigate();
   const [notifications, setNotifications] = useState([]);
   const [tenants, setTenants] = useState([]);
   const [currentTenant, setCurrentTenant] = useState(null);
+  const notificationsRequestInFlight = useRef(false);
+  const NOTIFICATION_POLL_INTERVAL_MS = 30000;
 
   const isOwner = role === 'OWNER';
   const isSuperAdmin = role === 'SUPER_ADMIN';
@@ -384,17 +391,32 @@ export const Header = () => {
   // EFFECTS
   // ============================================================================
   useEffect(() => {
-    if (isOwner && tenants.length === 0) {
+    const controller = new AbortController();
+    if (isOwner) {
       fetchTenants();
     }
-  }, [isOwner]);
+    return () => controller.abort();
+  }, [isOwner, tenantId]);
 
   useEffect(() => {
-    // Only fetch notifications if not SUPER_ADMIN
-    if (!isSuperAdmin && notifications.length === 0) {
-      fetchNotifications();
+    if (tenants.length > 0) {
+      const selected = tenants.find((t) => t.id === tenantId);
+      setCurrentTenant(selected || null);
     }
-  }, [isSuperAdmin]);
+  }, [tenants, tenantId]);
+
+  useEffect(() => {
+    if (isSuperAdmin) {
+      return;
+    }
+
+    fetchNotifications();
+    const intervalId = setInterval(() => {
+      fetchNotifications();
+    }, NOTIFICATION_POLL_INTERVAL_MS);
+
+    return () => clearInterval(intervalId);
+  }, [isSuperAdmin, role, tenantId]);
 
   // ============================================================================
   // DATA FETCHING
@@ -402,9 +424,7 @@ export const Header = () => {
   const fetchTenants = async () => {
     try {
       const data = await ownerService.getTenants();
-      // Handle response: {tenant: [{tenantId, tenantName, ...}]}
       const tenantsArray = data?.tenant || data?.results || data || [];
-      // Map to expected structure
       const mappedTenants = Array.isArray(tenantsArray) 
         ? tenantsArray.map(t => ({
             id: t.tenantId || t.id,
@@ -415,29 +435,41 @@ export const Header = () => {
       const current = mappedTenants.find(t => t.id === tenantId);
       setCurrentTenant(current);
     } catch (error) {
-      console.error('Failed to fetch tenants:', error);
+      if (error.code !== 'ECONNABORTED' && error.code !== 'ERR_CANCELED') {
+        console.error('Failed to fetch tenants:', error);
+      }
       setTenants([]);
     }
   };
 
   const fetchNotifications = async () => {
-    // Skip fetching notifications for SUPER_ADMIN
-    if (isSuperAdmin) {
-      return;
-    }
+    if (isSuperAdmin || notificationsRequestInFlight.current) return;
 
     try {
-      // Use ownerService for OWNER role
+      notificationsRequestInFlight.current = true;
+      let data = null;
+
       if (role === 'OWNER') {
-        const data = await ownerService.getNotifications();
-        // Handle pagination structure: {results: [], pagination: {}}
-        const notificationsArray = data?.results || data?.data || [];
-        setNotifications(Array.isArray(notificationsArray) ? notificationsArray : []);
+        data = await ownerService.getNotifications();
+      } else if (role === 'ACCOUNTANT') {
+        data = await accountantService.getNotifications();
+      } else if (role === 'PHARMACIST') {
+        data = await pharmacistService.getNotifications();
+      } else if (role === 'CASHIER') {
+        data = await cashierService.getNotifications();
+      } else if (role === 'STORE_KEEPER') {
+        data = await storekeeperService.getNotifications();
       }
-      // For other roles, skip for now
+
+      const notificationsArray = data?.results || data?.data || data || [];
+      setNotifications(Array.isArray(notificationsArray) ? notificationsArray : []);
     } catch (error) {
-      console.error('Failed to fetch notifications:', error);
+      if (error.code !== 'ECONNABORTED' && error.code !== 'ERR_CANCELED') {
+        console.error('Failed to fetch notifications:', error);
+      }
       setNotifications([]);
+    } finally {
+      notificationsRequestInFlight.current = false;
     }
   };
 
@@ -445,16 +477,62 @@ export const Header = () => {
   // EVENT HANDLERS
   // ============================================================================
   const handleTenantSwitch = async (tenant) => {
+    if (!tenant?.id || tenant.id === tenantId) {
+      return;
+    }
+
     try {
-      await ownerService.switchTenant({ tenant_id: tenant.id });
-      switchTenant(tenant.id, tenant.name, 'RWF');
-      setCurrentTenant(tenant);
-      window.location.reload();
+      const response = await ownerService.switchTenant({ tenantId: tenant.id });
+      const responseData = response?.data || response || {};
+      const payload = responseData?.data || responseData;
+
+      const switchedTenant = payload?.tenant || tenant;
+      const switchedTenantId = switchedTenant?.id || tenant.id;
+      const switchedTenantName = switchedTenant?.name || tenant.name;
+      const switchedCurrency = switchedTenant?.currency || 'RWF';
+      const accessToken = payload?.token?.access;
+      const refreshToken = payload?.token?.refresh;
+
+      const updatedUser = {
+        ...(user || {}),
+        role: payload?.role || user?.role || role,
+        tenant_id: switchedTenantId,
+        tenant_name: switchedTenantName,
+        currency: switchedCurrency
+      };
+
+      if (accessToken) {
+        await setAuth(accessToken, updatedUser, switchedCurrency);
+
+        // Keep legacy token usage in sync for screens still reading these keys.
+        const rememberMe = localStorage.getItem('remember_me') === 'true';
+        if (rememberMe) {
+          localStorage.setItem('token', accessToken);
+        } else {
+          sessionStorage.setItem('token', accessToken);
+        }
+
+        if (refreshToken) {
+          if (rememberMe) {
+            localStorage.setItem('refresh_token', refreshToken);
+          } else {
+            sessionStorage.setItem('refresh_token', refreshToken);
+          }
+        }
+
+        localStorage.setItem('user', JSON.stringify(updatedUser));
+        localStorage.setItem('tenant_id', switchedTenantId);
+      }
+
+      switchTenant(switchedTenantId, switchedTenantName, switchedCurrency);
+      setCurrentTenant({
+        id: switchedTenantId,
+        name: switchedTenantName
+      });
+      setNotifications([]);
+      navigate(0);
     } catch (error) {
       console.error('Failed to switch tenant:', error);
-      switchTenant(tenant.id, tenant.name, 'RWF');
-      setCurrentTenant(tenant);
-      window.location.reload();
     }
   };
 

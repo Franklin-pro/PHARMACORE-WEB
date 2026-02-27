@@ -47,7 +47,8 @@ import useAuthStore from '../../../store/auth.store';
 export const ExpensesPage = () => {
   const { formatCurrency } = useCurrency();
   const [expenses, setExpenses] = useState([]);
-  const [approvedSales, setApprovedSales] = useState([]);
+  const tenantId = useAuthStore(state => state.tenantId);
+  const [approvedInvoices, setApprovedInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [revenueLoading, setRevenueLoading] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -58,7 +59,7 @@ export const ExpensesPage = () => {
     category: '',
     amount: '',
     description: '',
-    expense_date: new Date().toISOString().split('T')[0]
+    expenseDate: new Date().toISOString().split('T')[0]
   });
   const { role } = useAuthStore();
   
@@ -89,7 +90,7 @@ export const ExpensesPage = () => {
       setLoading(true);
       await Promise.all([
         loadExpenses(),
-        loadRevenueData()
+        loadApprovedInvoices() // Changed from loadRevenueData to loadApprovedInvoices
       ]);
     } catch (error) {
       console.error('Failed to load data:', error);
@@ -102,8 +103,9 @@ export const ExpensesPage = () => {
   const loadExpenses = async () => {
     try {
       const response = await accountantService.getExpenses();
-      // Ensure response is always an array
-      setExpenses(Array.isArray(response) ? response : []);
+      // Handle paginated response structure {results: [], pagination: {}}
+      const expensesData = response?.results || (Array.isArray(response) ? response : []);
+      setExpenses(Array.isArray(expensesData) ? expensesData : []);
     } catch (error) {
       console.error('Failed to load expenses:', error);
       toast.error('Failed to load expenses');
@@ -111,15 +113,26 @@ export const ExpensesPage = () => {
     }
   };
 
-  const loadRevenueData = async () => {
+  // Fixed: Load approved invoices from getInvoices() and filter by APPROVED status
+  const loadApprovedInvoices = async () => {
     try {
       setRevenueLoading(true);
-      const response = await accountantService.getApprovedSales();
-      // Ensure response is always an array
-      setApprovedSales(Array.isArray(response) ? response : []);
+      const response = await accountantService.getInvoices();
+      // Handle paginated response structure {results: [], pagination: {}}
+      const invoicesData = response?.results || (Array.isArray(response) ? response : []);
+      
+      // Filter invoices with status APPROVED (from your API response)
+      const approved = Array.isArray(invoicesData) 
+        ? invoicesData.filter(invoice => invoice.status === 'APPROVED')
+        : [];
+      
+      setApprovedInvoices(approved);
+      
+      if (approved.length === 0) {
+      }
     } catch (error) {
-      console.error('Failed to load revenue data:', error);
-      setApprovedSales([]);
+      console.error('Failed to load approved invoices:', error);
+      setApprovedInvoices([]);
     } finally {
       setRevenueLoading(false);
     }
@@ -128,14 +141,18 @@ export const ExpensesPage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      await accountantService.createExpense(formData);
+      const expenseData = {
+        ...formData,
+        tenantId
+      };
+      await accountantService.createExpense(expenseData);
       toast.success('Expense recorded successfully');
       setShowAddForm(false);
       setFormData({
         category: '',
         amount: '',
         description: '',
-        expense_date: new Date().toISOString().split('T')[0]
+        expenseDate: new Date().toISOString().split('T')[0]
       });
       await loadExpenses();
     } catch (error) {
@@ -147,7 +164,8 @@ export const ExpensesPage = () => {
   const financialMetrics = useMemo(() => {
     // Safely ensure we're working with arrays
     const expensesArray = Array.isArray(expenses) ? expenses : [];
-    const approvedSalesArray = Array.isArray(approvedSales) ? approvedSales : [];
+    const approvedInvoicesArray = Array.isArray(approvedInvoices) ? approvedInvoices : [];
+
 
     // Calculate total expenses from expenses data
     const totalExpenses = expensesArray.reduce((sum, expense) => {
@@ -155,20 +173,21 @@ export const ExpensesPage = () => {
       return sum + (isNaN(amount) ? 0 : amount);
     }, 0);
 
-    // Calculate total revenue from approved sales
-    const totalRevenue = approvedSalesArray.reduce((sum, sale) => {
-      const amount = sale?.final_amount ? parseFloat(sale.final_amount) : 0;
+    // Calculate total revenue from approved invoices
+    const totalRevenue = approvedInvoicesArray.reduce((sum, invoice) => {
+      // Using paidAmount from your API response as revenue
+      const amount = invoice?.paidAmount ? parseFloat(invoice.paidAmount) : 0;
       return sum + (isNaN(amount) ? 0 : amount);
     }, 0);
 
-    // Calculate total paid and due from approved sales
-    const totalPaid = approvedSalesArray.reduce((sum, sale) => {
-      const amount = sale?.paid_amount ? parseFloat(sale.paid_amount) : 0;
+    // Calculate total paid and due from approved invoices
+    const totalPaid = approvedInvoicesArray.reduce((sum, invoice) => {
+      const amount = invoice?.paidAmount ? parseFloat(invoice.paidAmount) : 0;
       return sum + (isNaN(amount) ? 0 : amount);
     }, 0);
 
-    const totalDue = approvedSalesArray.reduce((sum, sale) => {
-      const amount = sale?.due_amount ? parseFloat(sale.due_amount) : 0;
+    const totalDue = approvedInvoicesArray.reduce((sum, invoice) => {
+      const amount = invoice?.dueAmount ? parseFloat(invoice.dueAmount) : 0;
       return sum + (isNaN(amount) ? 0 : amount);
     }, 0);
 
@@ -180,9 +199,9 @@ export const ExpensesPage = () => {
     // Calculate monthly expenses
     const now = new Date();
     const monthlyExpenses = expensesArray.filter(expense => {
-      if (!expense?.expense_date) return false;
+      if (!expense?.expenseDate) return false;
       try {
-        const expenseDate = new Date(expense.expense_date);
+        const expenseDate = new Date(expense.expenseDate);
         return expenseDate.getMonth() === now.getMonth() && 
                expenseDate.getFullYear() === now.getFullYear();
       } catch {
@@ -215,9 +234,9 @@ export const ExpensesPage = () => {
       profitMargin,
       monthlyExpenses,
       categoryTotals,
-      totalSales: approvedSalesArray.length
+      totalSales: approvedInvoicesArray.length
     };
-  }, [expenses, approvedSales]);
+  }, [expenses, approvedInvoices]);
 
   // Filter expenses with safe array check
   const filteredExpenses = useMemo(() => {
@@ -267,7 +286,7 @@ export const ExpensesPage = () => {
     const csvContent = [
       ['Date', 'Category', 'Description', 'Amount', 'Created At'],
       ...filteredArray.map(expense => [
-        expense?.expense_date ? formatDate(expense.expense_date) : 'N/A',
+        expense?.expenseDate ? formatDate(expense.expenseDate) : 'N/A',
         expense?.category || 'OTHER',
         expense?.description || '',
         formatCurrency(expense?.amount || 0),
@@ -291,7 +310,7 @@ export const ExpensesPage = () => {
       setLoading(true);
       await Promise.all([
         loadExpenses(),
-        loadRevenueData()
+        loadApprovedInvoices() // Changed from loadRevenueData to loadApprovedInvoices
       ]);
       toast.success('Data refreshed successfully');
     } catch (error) {
@@ -325,6 +344,7 @@ export const ExpensesPage = () => {
             <p className="text-gray-600 mt-1">
               Total Expenses: {formatCurrency(financialMetrics.totalExpenses)} • 
               Total Revenue: {formatCurrency(financialMetrics.totalRevenue)}
+              {approvedInvoices.length > 0 && ` • ${approvedInvoices.length} approved invoices`}
             </p>
           </div>
           <div className="flex gap-3">
@@ -391,12 +411,12 @@ export const ExpensesPage = () => {
                     />
                   </div>
                   <div>
-                    <Label htmlFor="expense_date">Date</Label>
+                    <Label htmlFor="expenseDate">Date</Label>
                     <Input
-                      id="expense_date"
+                      id="expenseDate"
                       type="date"
-                      value={formData.expense_date}
-                      onChange={(e) => setFormData(prev => ({ ...prev, expense_date: e.target.value }))}
+                      value={formData.expenseDate}
+                      onChange={(e) => setFormData(prev => ({ ...prev, expenseDate: e.target.value }))}
                       required
                     />
                   </div>
@@ -469,9 +489,9 @@ export const ExpensesPage = () => {
                 {formatCurrency(financialMetrics.totalRevenue)}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                {financialMetrics.totalSales} sales • 
-                {formatCurrency(financialMetrics.totalPaid)} paid • 
-                {formatCurrency(financialMetrics.totalDue)} due
+                {financialMetrics.totalSales} approved sales • 
+                Paid: {formatCurrency(financialMetrics.totalPaid)} • 
+                Due: {formatCurrency(financialMetrics.totalDue)}
               </p>
             </CardContent>
           </Card>
@@ -503,7 +523,9 @@ export const ExpensesPage = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                {((financialMetrics.totalExpenses / (financialMetrics.totalRevenue || 1)) * 100).toFixed(1)}%
+                {financialMetrics.totalRevenue > 0 
+                  ? ((financialMetrics.totalExpenses / financialMetrics.totalRevenue) * 100).toFixed(1)
+                  : '0.0'}%
               </div>
               <p className="text-xs text-muted-foreground mt-1">
                 {financialMetrics.totalRevenue > 0 ? (
@@ -542,18 +564,21 @@ export const ExpensesPage = () => {
                       </span>
                     </div>
                   </div>
-                  <div className="w-full bg-gray-200 rounded-full h-3">
+                  <div className="w-full bg-gray-200 rounded-full h-3 flex">
                     <div 
                       className="bg-green-600 h-3 rounded-l-full"
                       style={{ 
-                        width: `${Math.min((financialMetrics.totalRevenue / (financialMetrics.totalRevenue + financialMetrics.totalExpenses || 1)) * 100, 100)}%` 
+                        width: `${financialMetrics.totalRevenue + financialMetrics.totalExpenses > 0 
+                          ? (financialMetrics.totalRevenue / (financialMetrics.totalRevenue + financialMetrics.totalExpenses)) * 100 
+                          : 50}%` 
                       }}
                     />
                     <div 
                       className="bg-red-600 h-3 rounded-r-full"
                       style={{ 
-                        width: `${Math.min((financialMetrics.totalExpenses / (financialMetrics.totalRevenue + financialMetrics.totalExpenses || 1)) * 100, 100)}%`,
-                        marginLeft: `${(financialMetrics.totalRevenue / (financialMetrics.totalRevenue + financialMetrics.totalExpenses || 1)) * 100}%`
+                        width: `${financialMetrics.totalRevenue + financialMetrics.totalExpenses > 0 
+                          ? (financialMetrics.totalExpenses / (financialMetrics.totalRevenue + financialMetrics.totalExpenses)) * 100 
+                          : 50}%`
                       }}
                     />
                   </div>
@@ -594,22 +619,28 @@ export const ExpensesPage = () => {
                     <div className="flex justify-between items-center mb-1">
                       <span className="text-sm text-gray-600">Expense Ratio</span>
                       <span className="text-sm font-bold">
-                        {((financialMetrics.totalExpenses / (financialMetrics.totalRevenue || 1)) * 100).toFixed(1)}%
+                        {financialMetrics.totalRevenue > 0 
+                          ? ((financialMetrics.totalExpenses / financialMetrics.totalRevenue) * 100).toFixed(1)
+                          : '0.0'}%
                       </span>
                     </div>
                     <div className="w-full bg-gray-200 rounded-full h-2">
                       <div 
                         className="bg-red-600 h-2 rounded-full"
                         style={{ 
-                          width: `${Math.min((financialMetrics.totalExpenses / (financialMetrics.totalRevenue || 1)) * 100, 100)}%` 
+                          width: `${financialMetrics.totalRevenue > 0 
+                            ? Math.min((financialMetrics.totalExpenses / financialMetrics.totalRevenue) * 100, 100) 
+                            : 0}%` 
                         }}
                       />
                     </div>
                     <div className="text-xs text-gray-500 mt-1">
-                      {((financialMetrics.totalExpenses / (financialMetrics.totalRevenue || 1)) * 100) > 100 ? (
+                      {financialMetrics.totalRevenue > 0 && (financialMetrics.totalExpenses / financialMetrics.totalRevenue) * 100 > 100 ? (
                         <span className="text-red-600">⚠️ Expenses exceed revenue</span>
-                      ) : (
+                      ) : financialMetrics.totalRevenue > 0 ? (
                         <span className="text-green-600">✓ Healthy expense ratio</span>
+                      ) : (
+                        <span className="text-yellow-600">No revenue data</span>
                       )}
                     </div>
                   </div>
@@ -628,7 +659,7 @@ export const ExpensesPage = () => {
                 <div className="flex justify-between items-center">
                   <div className="flex items-center gap-2">
                     <Receipt className="h-4 w-4 text-gray-500" />
-                    <span className="text-sm text-gray-600">Total Sales</span>
+                    <span className="text-sm text-gray-600">Approved Sales</span>
                   </div>
                   <span className="font-bold">{financialMetrics.totalSales}</span>
                 </div>
@@ -673,7 +704,9 @@ export const ExpensesPage = () => {
                 {Object.entries(financialMetrics.categoryTotals)
                   .sort(([, a], [, b]) => b - a)
                   .map(([category, amount]) => {
-                    const percentage = (amount / (financialMetrics.totalExpenses || 1)) * 100;
+                    const percentage = financialMetrics.totalExpenses > 0 
+                      ? (amount / financialMetrics.totalExpenses) * 100 
+                      : 0;
                     return (
                       <div key={category} className="bg-gray-50 rounded-lg p-4 hover:bg-gray-100 transition-colors">
                         <div className="flex items-center justify-between mb-2">
@@ -774,7 +807,7 @@ export const ExpensesPage = () => {
                     {filteredExpenses.map((expense) => (
                       <TableRow key={expense?.id || Math.random()} className="hover:bg-gray-50">
                         <TableCell className="font-medium">
-                          {expense?.expense_date ? formatDate(expense.expense_date) : 'N/A'}
+                          {expense?.expenseDate ? formatDate(expense.expenseDate) : 'N/A'}
                         </TableCell>
                         <TableCell>
                           <Badge 

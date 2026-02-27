@@ -4,12 +4,12 @@ import api from './api';
 const superAdminService = {
   // Dashboard Metrics
   getMetrics: async () => {
-    return await api.get('/super-admin/metrics');
+    return await api.get('/super-admin/metrics/');
   },
 
   // Tenants Management
   listTenants: async (params = {}) => {
-    return await api.get('/super-admin/tenants', { params });
+    return await api.get('/super-admin/tenants/', { params });
   },
 
   getTenant: async (id) => {
@@ -34,7 +34,7 @@ const superAdminService = {
   },
 
   extendTrial: async (id, data) => {
-    return await api.patch(`/subscriptions/${id}/extend-trial`, data);
+    return await api.post(`/subscriptions/${id}/extend-trial/`, data);
   },
  getAllUsers: async () => {
     return await api.get('/super-admin/users')

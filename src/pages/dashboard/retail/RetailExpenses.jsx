@@ -158,6 +158,8 @@ const RetailExpenses = () => {
                     <TableHead>Description</TableHead>
                     <TableHead>Category</TableHead>
                     <TableHead>Amount</TableHead>
+                    <TableHead>Payment Method</TableHead>
+                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -178,6 +180,16 @@ const RetailExpenses = () => {
                       <TableCell className="font-semibold">
                         {formatCurrency(expense.amount)}
                       </TableCell>
+                      <TableCell className="font-semibold">
+                        <Badge variant="outline" className="capitalize">
+                        {expense.paymentMethod || 'CASH'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge>
+                          {expense.status || 'PAID'}
+                        </Badge>
+                        </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button

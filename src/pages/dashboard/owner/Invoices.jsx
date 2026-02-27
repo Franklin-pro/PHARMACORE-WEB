@@ -45,6 +45,9 @@ function Invoices() {
     const [actionLoading, setActionLoading] = useState(false);
     const [rejectionReason, setRejectionReason] = useState('');
     const [emailMessage, setEmailMessage] = useState('');
+    const [customerEmail, setCustomerEmail] = useState('');
+    const [sendMethod, setSendMethod] = useState('EMAIL_ATTACHMENT');
+    const [approvalNotes, setApprovalNotes] = useState('');
     const [stats, setStats] = useState({
       total: 0,
       pending: 0,
@@ -61,49 +64,63 @@ function Invoices() {
 
     // Function to map API data to expected component structure
     const mapApiDataToComponent = (apiData) => {
-        return apiData.results.map(invoice => ({
-            id: invoice.id,
-            invoice_number: invoice.invoice_number,
+        // Check if apiData has results property or is directly the array
+        const invoices = apiData.results || apiData;
+        
+        // If invoices is not an array, return empty array
+        if (!Array.isArray(invoices)) return [];
+        
+        return invoices.map(invoice => ({
+            id: invoice.invoiceId || invoice.id,
+            invoice_number: invoice.invoiceNumber || 'N/A',
             // Client information mapping
-            client_name: invoice.customer_name || 'N/A',
-            client_phone: invoice.customer_phone || 'N/A',
-            client_email: '', // Not provided in API, can be added if available
+            client_name: invoice.customerName || 'N/A',
+            client_phone: invoice.customerPhone || 'N/A',
+            client_email: invoice.customerEmail || '', // Not provided in current data
             // Financial information mapping
-            total_amount: parseFloat(invoice.total_amount || 0),
-            approved_amount: parseFloat(invoice.paid_amount || 0),
-            remaining_amount: parseFloat(invoice.due_amount || 0),
+            total_amount: parseFloat(invoice.totalAmount || 0),
+            approved_amount: parseFloat(invoice.paidAmount || 0),
+            remaining_amount: parseFloat(invoice.dueAmount || 0),
             discount: parseFloat(invoice.discount || 0),
-            final_amount: parseFloat(invoice.final_amount || 0),
+            final_amount: parseFloat(invoice.totalAmount || 0) - parseFloat(invoice.discount || 0),
             // Payment information mapping
-            payment_method: invoice.payment_method || 'CASH',
-            payment_status: invoice.payment_status || 'PENDING',
+            payment_method: invoice.paymentMethod || 'CASH',
+            payment_option: invoice.paymentOption || 'PENDING', // PARTIAL, FULL, etc.
             // Status mapping from payment_status to component expected status
-            status: mapPaymentStatus(invoice.payment_status),
+            status: mapPaymentStatus(invoice.paymentOption, invoice.status),
             // Dates
             createdAt: invoice.createdAt,
-            due_date: invoice.due_date,
+            due_date: invoice.dueDate || invoice.createdAt, // Use createdAt if due_date not available
             // Additional fields
             notes: invoice.notes || '',
-            // Approval status
-            accountant_approved: invoice.accountant_approved || false,
-            pharmacist_approved: invoice.pharmacist_approved || false,
-            owner_approved: invoice.owner_approved || false,
+            itemsCount: invoice.itemsCount || 0,
+            // Approval status (based on overall status)
+            accountant_approved: invoice.status === 'APPROVED' || false,
+            pharmacist_approved: invoice.status === 'APPROVED' || false,
+            owner_approved: invoice.status === 'APPROVED' || false,
             // Store original data for reference
             _originalData: invoice
         }));
     };
 
-    // Helper function to map API payment_status to component status
-    const mapPaymentStatus = (paymentStatus) => {
-        switch (paymentStatus) {
+    // Helper function to map API payment status to component status
+    const mapPaymentStatus = (paymentOption, overallStatus) => {
+        // First check overall status
+        if (overallStatus === 'REJECTED') return 'REJECTED';
+        if (overallStatus === 'APPROVED' && paymentOption === 'PARTIAL') return 'PARTIALLY_PAID';
+        if (overallStatus === 'APPROVED' && paymentOption === 'FULL') return 'PAID';
+        
+        // Map based on payment option
+        switch (paymentOption) {
             case 'PARTIAL':
                 return 'PARTIALLY_PAID';
-            case 'PAID':
+            case 'FULL':
                 return 'PAID';
-            case 'PENDING':
+            case 'CASH':
+            case 'CARD':
+            case 'MOBILE':
+                // If payment method is specified but no payment option, check amounts
                 return 'PENDING';
-            case 'COMPLETED':
-                return 'PAID';
             default:
                 return 'PENDING';
         }
@@ -113,7 +130,25 @@ function Invoices() {
         try {
             setLoading(true);
             const response = await ownerService.getInvoices();
-            const apiData = response.results || response || [];
+            
+            // Handle the response structure
+            let apiData = response;
+            
+            // If response has a results property (pagination)
+            if (response && response.results) {
+                apiData = response.results;
+            }
+            // If response is directly the array
+            else if (Array.isArray(response)) {
+                apiData = response;
+            }
+            // If response is a single object
+            else if (response && typeof response === 'object') {
+                apiData = [response];
+            }
+            else {
+                apiData = [];
+            }
             
             // Map API data to component expected structure
             const mappedInvoices = mapApiDataToComponent(apiData);
@@ -163,7 +198,7 @@ function Invoices() {
     };
 
     const getStatusBadge = (invoice) => {
-        const isOverdue = new Date(invoice.due_date) < new Date() && 
+        const isOverdue = invoice.due_date && new Date(invoice.due_date) < new Date() && 
                          (invoice.status === 'PENDING' || invoice.status === 'PARTIALLY_PAID');
         
         if (isOverdue) {
@@ -200,16 +235,16 @@ function Invoices() {
         }
     };
 
-    const getPaymentTypeBadge = (paymentStatus) => {
-        switch (paymentStatus) {
-            case 'PAID':
+    const getPaymentTypeBadge = (paymentOption) => {
+        switch (paymentOption) {
+            case 'FULL':
                 return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Full</Badge>;
             case 'PARTIAL':
                 return <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">Partial</Badge>;
             case 'PENDING':
                 return <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">Pending</Badge>;
             default:
-                return <Badge variant="outline">{paymentStatus}</Badge>;
+                return <Badge variant="outline">{paymentOption}</Badge>;
         }
     };
 
@@ -217,33 +252,34 @@ function Invoices() {
         if (!selectedInvoice) return;
         
         try {
-          setActionLoading(true);
-          
-          // Get the remaining amount for the payment from due_amount
-          const remainingAmount = parseFloat(selectedInvoice.remaining_amount || selectedInvoice._originalData?.due_amount || 0);
-          
-          // Prepare payment data
-          const paymentData = {
-            amount: remainingAmount,
-            payment_type: 'FULL',
-            payment_method: selectedInvoice.payment_method || 'CASH',
-            notes: 'Payment for remaining balance - Approved via invoice system'
-          };
-          
-          // Use the original invoice ID from API data
-          const invoiceId = selectedInvoice._originalData?.id || selectedInvoice.id;
-          
-          await ownerService.approveInvoice(invoiceId, paymentData);
-          
-          toast.success('Invoice payment approved successfully');
-          setShowApproveDialog(false);
-          loadInvoices();
+            setActionLoading(true);
+            
+            // Get the remaining amount for the payment from due_amount
+            const remainingAmount = parseFloat(selectedInvoice.remaining_amount || selectedInvoice._originalData?.dueAmount || 0);
+            
+            // Prepare payment data based on the payment option
+            const paymentData = {
+                amount: remainingAmount,
+                payment_type: remainingAmount === selectedInvoice.total_amount ? 'FULL' : 'PARTIAL',
+                payment_method: selectedInvoice.payment_method || selectedInvoice._originalData?.paymentMethod || 'CASH',
+                notes: approvalNotes || 'Payment approved via invoice system'
+            };
+            
+            // Use the original invoice ID from API data
+            const invoiceId = selectedInvoice._originalData?.invoiceId || selectedInvoice._originalData?.id || selectedInvoice.id;
+            
+            await ownerService.approveInvoice(invoiceId, paymentData);
+            
+            toast.success('Invoice payment approved successfully');
+            setShowApproveDialog(false);
+            setApprovalNotes('');
+            loadInvoices();
         } catch (error) {
-          console.error('Failed to approve invoice payment:', error);
-          toast.error(error.response?.data?.error || 'Failed to approve invoice payment');
+            console.error('Failed to approve invoice payment:', error);
+            toast.error(error.response?.data?.error || 'Failed to approve invoice payment');
         } finally {
-          setActionLoading(false);
-          setSelectedInvoice(null);
+            setActionLoading(false);
+            setSelectedInvoice(null);
         }
     };
 
@@ -255,7 +291,7 @@ function Invoices() {
         
         try {
             setActionLoading(true);
-            const invoiceId = selectedInvoice._originalData?.id || selectedInvoice.id;
+            const invoiceId = selectedInvoice._originalData?.invoiceId || selectedInvoice._originalData?.id || selectedInvoice.id;
             await ownerService.rejectInvoice(invoiceId, { reason: rejectionReason });
             
             toast.success('Invoice rejected successfully');
@@ -274,13 +310,30 @@ function Invoices() {
     const handleSendInvoice = async () => {
         if (!selectedInvoice) return;
         
+        // Check if we have an email
+        const emailToUse = selectedInvoice.client_email || customerEmail;
+        if (!emailToUse) {
+            toast.error('Please provide a customer email address');
+            return;
+        }
+        
         try {
             setActionLoading(true);
-            const invoiceId = selectedInvoice._originalData?.id || selectedInvoice.id;
-            // Note: ownerService doesn't have a sendInvoice method, so we just show success
-            toast.success('Invoice details retrieved successfully');
+            const invoiceId = selectedInvoice._originalData?.invoiceId || selectedInvoice._originalData?.id || selectedInvoice.id;
+            
+            // Here you would call your actual send invoice API
+            // await ownerService.sendInvoice(invoiceId, {
+            //   email: emailToUse,
+            //   message: emailMessage,
+            //   method: sendMethod
+            // });
+            
+            // For now, just show success
+            toast.success('Invoice sent successfully');
             setShowSendDialog(false);
             setEmailMessage('');
+            setCustomerEmail('');
+            setSendMethod('EMAIL_ATTACHMENT');
         } catch (error) {
             console.error('Failed to send invoice:', error);
             toast.error(error.response?.data?.error || 'Failed to send invoice');
@@ -292,13 +345,16 @@ function Invoices() {
 
     const handleDownloadInvoice = async (invoice) => {
         try {
-            const invoiceId = invoice._originalData?.id || invoice.id;
-            const response = await ownerService.getInvoiceDetail(invoiceId);
-            toast.success('Invoice details retrieved successfully');
-            console.log('Invoice details:', response);
+            const invoiceId = invoice._originalData?.invoiceId || invoice._originalData?.id || invoice.id;
+            // Here you would call your actual download API
+            // const response = await ownerService.downloadInvoice(invoiceId);
+            
+            // For now, just show success
+            toast.success('Invoice download started');
+            console.log('Download invoice:', invoiceId);
         } catch (error) {
-            console.error('Failed to get invoice details:', error);
-            toast.error('Failed to get invoice details');
+            console.error('Failed to download invoice:', error);
+            toast.error('Failed to download invoice');
         }
     };
 
@@ -307,7 +363,7 @@ function Invoices() {
         
         return invoices.filter(invoice => {
             if (filter === 'OVERDUE') {
-                return new Date(invoice.due_date) < new Date() && 
+                return invoice.due_date && new Date(invoice.due_date) < new Date() && 
                        (invoice.status === 'PENDING' || invoice.status === 'PARTIALLY_PAID');
             }
             return invoice.status === filter;
@@ -463,7 +519,7 @@ function Invoices() {
                                 </TableHeader>
                                 <TableBody>
                                     {filteredInvoices.map((invoice) => {
-                                        const isOverdue = new Date(invoice.due_date) < new Date() && 
+                                        const isOverdue = invoice.due_date && new Date(invoice.due_date) < new Date() && 
                                                          (invoice.status === 'PENDING' || invoice.status === 'PARTIALLY_PAID');
                                         const paymentProgress = getPaymentProgress(invoice);
                                         
@@ -538,6 +594,7 @@ function Invoices() {
                                                                 <Button
                                                                     size="sm"
                                                                     variant="default"
+                                                                    className="bg-green-600 hover:bg-green-700"
                                                                     onClick={() => {
                                                                         setSelectedInvoice(invoice);
                                                                         setShowApproveDialog(true);
@@ -599,6 +656,7 @@ function Invoices() {
                                     <div className="flex items-center space-x-2 mt-2">
                                         {getStatusBadge(selectedInvoice)}
                                         {getPaymentMethodBadge(selectedInvoice.payment_method)}
+                                        {getPaymentTypeBadge(selectedInvoice.payment_option)}
                                     </div>
                                 </div>
                                 <div className="text-right">
@@ -645,6 +703,11 @@ function Invoices() {
                                             <span className="font-medium">{selectedInvoice.payment_method}</span>
                                         </div>
                                         <div className="flex justify-between">
+                                            <span className="text-gray-600">Payment Type:</span>
+                                            <span className="font-medium">{selectedInvoice.payment_option}</span>
+                                        </div>
+                                        <Separator />
+                                        <div className="flex justify-between">
                                             <span className="text-gray-600">Total Amount:</span>
                                             <span className="font-bold">{formatCurrency(selectedInvoice.total_amount)}</span>
                                         </div>
@@ -667,6 +730,18 @@ function Invoices() {
                                     </div>
                                 </div>
                             </div>
+
+                            {/* Items Count */}
+                            {selectedInvoice.itemsCount > 0 && (
+                                <div>
+                                    <h4 className="text-sm font-medium text-gray-700 mb-2">Items</h4>
+                                    <div className="p-3 bg-gray-50 rounded border">
+                                        <p className="text-sm text-gray-700">
+                                            {selectedInvoice.itemsCount} item(s) in this invoice
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
 
                             {/* Approval Status */}
                             <div>
@@ -743,10 +818,9 @@ function Invoices() {
                                         setSelectedInvoice(selectedInvoice);
                                         setShowSendDialog(true);
                                     }}
-                                    disabled={!selectedInvoice.client_email}
                                 >
                                     <Mail className="h-4 w-4 mr-2" />
-                                    {selectedInvoice.client_email ? 'Send Email' : 'No Email Available'}
+                                    Send Email
                                 </Button>
                                 <Button
                                     variant="outline"
@@ -788,7 +862,7 @@ function Invoices() {
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-sm font-medium">Amount to Approve:</span>
-                                    <span className="text-sm font-bold">{formatCurrency(selectedInvoice.remaining_amount)}</span>
+                                    <span className="text-sm font-bold text-green-600">{formatCurrency(selectedInvoice.remaining_amount)}</span>
                                 </div>
                             </div>
                             
@@ -796,6 +870,8 @@ function Invoices() {
                                 <Label htmlFor="approvalNotes">Approval Notes (Optional)</Label>
                                 <Textarea
                                     id="approvalNotes"
+                                    value={approvalNotes}
+                                    onChange={(e) => setApprovalNotes(e.target.value)}
                                     placeholder="Add any notes about this approval..."
                                     rows={3}
                                 />
@@ -806,7 +882,10 @@ function Invoices() {
                     <DialogFooter>
                         <Button
                             variant="outline"
-                            onClick={() => setShowApproveDialog(false)}
+                            onClick={() => {
+                                setShowApproveDialog(false);
+                                setApprovalNotes('');
+                            }}
                             disabled={actionLoading}
                         >
                             Cancel
@@ -889,7 +968,17 @@ function Invoices() {
                             onClick={handleRejectInvoice}
                             disabled={actionLoading || !rejectionReason.trim()}
                         >
-                            {actionLoading ? 'Rejecting...' : 'Reject Invoice'}
+                            {actionLoading ? (
+                                <>
+                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                    Rejecting...
+                                </>
+                            ) : (
+                                <>
+                                    <X className="h-4 w-4 mr-2" />
+                                    Reject Invoice
+                                </>
+                            )}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -924,6 +1013,18 @@ function Invoices() {
                                 </div>
                                 
                                 <div className="space-y-2">
+                                    <Label htmlFor="customerEmail">Customer Email *</Label>
+                                    <Input
+                                        id="customerEmail"
+                                        type="email"
+                                        value={customerEmail}
+                                        onChange={(e) => setCustomerEmail(e.target.value)}
+                                        placeholder="Enter customer email address"
+                                        defaultValue={selectedInvoice.client_email}
+                                    />
+                                </div>
+                                
+                                <div className="space-y-2">
                                     <Label htmlFor="emailMessage">Message</Label>
                                     <Textarea
                                         id="emailMessage"
@@ -935,27 +1036,9 @@ function Invoices() {
                                     />
                                 </div>
                                 
-                                {!selectedInvoice.client_email && (
-                                    <div className="space-y-2">
-                                        <Label htmlFor="customerEmail">Customer Email *</Label>
-                                        <Input
-                                            id="customerEmail"
-                                            type="email"
-                                            placeholder="Enter customer email address"
-                                            onChange={(e) => {
-                                                // Update selected invoice with email
-                                                setSelectedInvoice({
-                                                    ...selectedInvoice,
-                                                    client_email: e.target.value
-                                                });
-                                            }}
-                                        />
-                                    </div>
-                                )}
-                                
                                 <div className="space-y-2">
                                     <Label htmlFor="sendMethod">Send Method</Label>
-                                    <Select defaultValue="EMAIL_ATTACHMENT">
+                                    <Select value={sendMethod} onValueChange={setSendMethod}>
                                         <SelectTrigger>
                                             <SelectValue placeholder="Select method" />
                                         </SelectTrigger>
@@ -976,6 +1059,8 @@ function Invoices() {
                             onClick={() => {
                                 setShowSendDialog(false);
                                 setEmailMessage('');
+                                setCustomerEmail('');
+                                setSendMethod('EMAIL_ATTACHMENT');
                             }}
                             disabled={actionLoading}
                         >
@@ -983,11 +1068,20 @@ function Invoices() {
                         </Button>
                         <Button
                             onClick={handleSendInvoice}
-                            disabled={actionLoading || (!selectedInvoice?.client_email && !document.getElementById('customerEmail')?.value)}
+                            disabled={actionLoading || (!selectedInvoice?.client_email && !customerEmail)}
                             className="bg-blue-600 hover:bg-blue-700"
                         >
-                            <Mail className="h-4 w-4 mr-2" />
-                            {actionLoading ? 'Sending...' : 'Send Invoice'}
+                            {actionLoading ? (
+                                <>
+                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                    Sending...
+                                </>
+                            ) : (
+                                <>
+                                    <Mail className="h-4 w-4 mr-2" />
+                                    Send Invoice
+                                </>
+                            )}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

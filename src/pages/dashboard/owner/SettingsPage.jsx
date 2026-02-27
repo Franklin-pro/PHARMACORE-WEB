@@ -36,11 +36,13 @@ import {
   Globe
 } from 'lucide-react';
 import { toast } from 'sonner';
-import useAuthStore from '../../../store/auth.store';
+import { useAuth } from '../../../hooks/useAuth';
 import { ownerService } from '../../../services/owner.service';
+import { useNavigate } from 'react-router-dom';
 
 export const SettingsPage = () => {
-  const { user } = useAuthStore();
+  const { user, tenantId, setAuth, switchTenant } = useAuth();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('pharmacy');
   const [settingsOverview, setSettingsOverview] = useState(null);
   const [selectedTenant, setSelectedTenant] = useState(null);
@@ -64,6 +66,7 @@ export const SettingsPage = () => {
     address: '',
     phone: '',
     email: '',
+    licenseNumber: '',
     currency: 'RWF',
     country: 'Rwanda'
   });
@@ -111,37 +114,6 @@ export const SettingsPage = () => {
     loadSettingsOverview();
   }, []);
 
-  // Set selected tenant from overview data
-  useEffect(() => {
-    if (settingsOverview?.pharmacy?.selectedPharmacy && !selectedTenant) {
-      const selected = settingsOverview.pharmacy.selectedPharmacy;
-      setSelectedTenant({
-        id: selected.id,
-        name: selected.name,
-        email: selected.email,
-        phone: selected.phone,
-        address: selected.address,
-        currency: selected.currency,
-        country: selected.country,
-        licenseNumber: selected.licenseNumber,
-        taxRate: selected.taxRate,
-        isActive: selected.isActive
-      });
-
-      // Set pharmacy settings from selected pharmacy
-      setPharmacySettings({
-        name: selected.name || '',
-        address: selected.address || '',
-        phone: selected.phone || '',
-        email: selected.email || '',
-        taxRate: selected.taxRate || '',
-        currency: selected.currency || 'RWF',
-        licenseNumber: selected.licenseNumber || '',
-        country: selected.country || ''
-      });
-    }
-  }, [settingsOverview]);
-
   // Load users when tenant is selected
   useEffect(() => {
     if (selectedTenant?.id && settingsOverview?.users?.results) {
@@ -161,7 +133,6 @@ export const SettingsPage = () => {
   const loadSettingsOverview = async () => {
     setLoading(prev => ({ ...prev, overview: true }));
     try {
-      console.log('Fetching settings overview...');
       const response = await ownerService.getSettingsConsolidated();
       setSettingsOverview(response);
     } catch (error) {
@@ -172,9 +143,44 @@ export const SettingsPage = () => {
     }
   };
 
-  const handleTenantSelect = (tenant) => {
+  const handleTenantSelect = async (tenant) => {
+    const targetTenantId = tenant.tenantId || tenant.id;
+    
+    // If selecting a different tenant, switch to it
+    if (String(targetTenantId) !== String(tenantId)) {
+      try {
+        const response = await ownerService.switchTenant({ tenantId: targetTenantId });
+        const responseData = response?.data || response || {};
+        const payload = responseData?.data || responseData;
+
+        const switchedTenant = payload?.tenant || tenant;
+        const switchedTenantId = switchedTenant?.id || targetTenantId;
+        const switchedTenantName = switchedTenant?.name || tenant.tenantName || tenant.name;
+        const switchedCurrency = switchedTenant?.currency || tenant.currency || 'RWF';
+        const accessToken = payload?.token?.access;
+
+        const updatedUser = {
+          ...(user || {}),
+          tenant_id: switchedTenantId,
+          tenant_name: switchedTenantName,
+          currency: switchedCurrency
+        };
+
+        if (accessToken) {
+          await setAuth(accessToken, updatedUser, switchedCurrency);
+        }
+
+        switchTenant(switchedTenantId, switchedTenantName, switchedCurrency);
+        toast.success(`Switched to ${switchedTenantName}`);
+        navigate(0);
+      } catch (error) {
+        console.error('Failed to switch tenant:', error);
+        toast.error('Failed to switch pharmacy');
+      }
+    }
+
     setSelectedTenant({
-      id: tenant.tenantId || tenant.id,
+      id: targetTenantId,
       name: tenant.tenantName || tenant.name,
       email: tenant.email,
       phone: tenant.phone,
@@ -198,6 +204,25 @@ export const SettingsPage = () => {
     });
   };
 
+  // Keep selected tenant in sync with tenant switch in header
+  useEffect(() => {
+    const pharmacies = settingsOverview?.pharmacy?.pharmacies;
+    if (!Array.isArray(pharmacies) || pharmacies.length === 0) return;
+
+    const matchedByAuthTenant = pharmacies.find(
+      (tenant) => String(tenant.tenantId || tenant.id) === String(tenantId || '')
+    );
+
+    const fallbackSelected = settingsOverview?.pharmacy?.selectedPharmacy;
+    const targetTenant = matchedByAuthTenant || fallbackSelected || pharmacies[0];
+    if (!targetTenant) return;
+
+    const targetTenantId = targetTenant.tenantId || targetTenant.id;
+    if (String(selectedTenant?.id || '') !== String(targetTenantId || '')) {
+      handleTenantSelect(targetTenant);
+    }
+  }, [settingsOverview, tenantId]);
+
   const handleCreateTenant = async (e) => {
     e.preventDefault();
     setLoading(prev => ({ ...prev, createTenant: true }));
@@ -208,10 +233,11 @@ export const SettingsPage = () => {
       }
 
       console.log('Creating tenant:', newTenant);
-      const response = await ownerService.createTenant({
+      const response = await ownerService.createPharmacy({
         name: newTenant.name,
         address: newTenant.address,
         phone: newTenant.phone,
+        licenseNumber: newTenant.licenseNumber,
         email: newTenant.email,
         currency: newTenant.currency,
         country: newTenant.country,
@@ -220,7 +246,7 @@ export const SettingsPage = () => {
 
       if (response.data || response) {
         toast.success('Pharmacy created successfully');
-        setNewTenant({ name: '', address: '', phone: '', email: '', currency: 'RWF', country: 'Rwanda' });
+        setNewTenant({ name: '', address: '',licenseNumber:'', phone: '', email: '', currency: 'RWF', country: 'Rwanda' });
         setShowCreateTenant(false);
         await loadSettingsOverview(); // Refresh overview
       }
@@ -248,8 +274,6 @@ export const SettingsPage = () => {
         role: newUser.role,
         tenantId: selectedTenant.id
       });
-
-      console.log('Create user response:', response);
       
       // Handle response structure: { data: {...}, temporaryPassword: "..." }
       if (response) {
@@ -598,6 +622,16 @@ export const SettingsPage = () => {
                               placeholder="Enter email address"
                               required
                             />
+                          </div> <div className="space-y-2">
+                            <Label htmlFor="license">License Number *</Label>
+                            <Input
+                              id="license"
+                              type="text"
+                              value={newTenant.licenseNumber}
+                              onChange={(e) => setNewTenant({ ...newTenant, licenseNumber: e.target.value })}
+                              placeholder="Enter License Number"
+                              required
+                            />
                           </div>
                           <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
@@ -669,19 +703,23 @@ export const SettingsPage = () => {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {settingsOverview.pharmacy.pharmacies.map((tenant) => (
+                    {settingsOverview.pharmacy.pharmacies.map((tenant) => {
+                      const pharmacyId = tenant.tenantId || tenant.id;
+                      const isSelected = String(selectedTenant?.id || '') === String(pharmacyId || '');
+
+                      return (
                       <Card
-                        key={tenant.tenantId}
+                        key={pharmacyId}
                         className={`cursor-pointer transition-all hover:shadow-md ${
-                          selectedTenant?.id === tenant.tenantId ? 'border-primary border-2' : ''
+                          isSelected ? 'border-primary border-2' : ''
                         }`}
                         onClick={() => handleTenantSelect(tenant)}
                       >
                         <CardHeader className="pb-3">
                           <div className="flex justify-between items-start">
                             <CardTitle className="text-lg">{tenant.tenantName}</CardTitle>
-                            <Badge variant={tenant.isSelected ? 'default' : 'outline'}>
-                              {tenant.isSelected ? 'Selected' : tenant.role || 'Active'}
+                            <Badge variant={isSelected ? 'default' : 'outline'}>
+                              {isSelected ? 'Selected' : tenant.role || 'Active'}
                             </Badge>
                           </div>
                         </CardHeader>
@@ -710,7 +748,8 @@ export const SettingsPage = () => {
                           </div>
                         </CardContent>
                       </Card>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>
@@ -890,7 +929,6 @@ export const SettingsPage = () => {
                                   </SelectTrigger>
                                   <SelectContent>
                                     <SelectItem value="OWNER">Owner</SelectItem>
-                                    <SelectItem value="ADMIN">Admin</SelectItem>
                                     <SelectItem value="PHARMACIST">Pharmacist</SelectItem>
                                     <SelectItem value="CASHIER">Cashier</SelectItem>
                                     <SelectItem value="ACCOUNTANT">Accountant</SelectItem>
@@ -942,7 +980,9 @@ export const SettingsPage = () => {
                                 <TableCell>
                                   <Badge variant={
                                     user.role === 'OWNER' ? 'default' :
-                                    user.role === 'ADMIN' ? 'secondary' : 
+                                    user.role === 'CASHIER' ? 'secondary' : 
+                                    user.role === 'ACCOUNTANT' ? 'outline' :
+                                    user.role === 'STORE_KEEPER' ? 'outline' :
                                     user.role === 'PHARMACIST' ? 'outline' : 'default'
                                   }>
                                     {user.role}

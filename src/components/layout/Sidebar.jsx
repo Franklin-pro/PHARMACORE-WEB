@@ -46,6 +46,7 @@ const roleNavigation = {
     { name: 'Reports', path: '/dashboard/owner/reports', icon: FileText },
     { name: 'Expiry Alerts', path: '/dashboard/owner/expiry', icon: AlertCircle },
     { name: 'Users', path: '/dashboard/owner/users', icon: Users },
+    { name: 'Subscription', path: '/dashboard/owner/subscriptions', icon: WalletCards },
     { name: 'Notifications', path: '/dashboard/owner/notifications', icon: Bell },
     { name: 'Settings', path: '/dashboard/owner/settings', icon: Settings },
   ],
@@ -57,6 +58,7 @@ const roleNavigation = {
     { name: 'Reports', path: '/dashboard/accountant/reports', icon: FileText },
     { name: 'History', path: '/dashboard/accountant/history', icon: History },
     { name: 'Analytics', path: '/dashboard/accountant/analytics', icon: BarChart3 },
+    // { name: 'Billing', path: '/dashboard/accountant/billing', icon: WalletCards },
   ],
   CASHIER: [
     { name: 'Dashboard', path: '/dashboard/cashier', icon: LayoutDashboard },
@@ -76,15 +78,15 @@ const roleNavigation = {
     { name: 'Dashboard', path: '/dashboard/storekeeper', icon: LayoutDashboard },
     { name: 'Inventory', path: '/dashboard/storekeeper/inventory', icon: Package },
     { name: 'Add Stock', path: '/dashboard/storekeeper/add-stock', icon: Package },
-    { name: 'History', path: '/dashboard/storekeeper/history', icon: History },
+    { name: 'Request', path: '/dashboard/storekeeper/request', icon: History },
     { name: 'Expiry Alerts', path: '/dashboard/storekeeper/expiry', icon: AlertCircle },
   ],
   PHARMACIST: [
     { name: 'Dashboard', path: '/dashboard/pharmacist', icon: LayoutDashboard },
-    { name: 'Dispensing', path: '/dashboard/pharmacist/dispensing', icon: Pill },
+    { name: 'Partial Payments', path: '/dashboard/pharmacist/partial', icon: Pill },
     { name: 'History', path: '/dashboard/pharmacist/history', icon: History },
-    { name: 'Approval-Pending', path: '/dashboard/pharmacist/approvals', icon: FileCheck },
-    { name: 'Invoices', path: '/dashboard/pharmacist/prescriptions', icon: FileText },
+    { name: 'Expiring Medicine', path: '/dashboard/pharmacist/expiry', icon: AlertCircle },
+    { name: 'Invoices', path: '/dashboard/pharmacist/invoices', icon: FileText },
   ],
   RETAIL: [
     { name: 'Dashboard', path: '/retail', icon: LayoutDashboard },
@@ -104,30 +106,17 @@ const roleNavigation = {
 };
 
 export const Sidebar = () => {
-  const { role, logout, user } = useAuth();
+  const { role, logout, user, tenantId } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [openMenus, setOpenMenus] = useState({});
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [quickStats, setQuickStats] = useState({
-    totalSales: 0,
-    lowStockItems: 0,
-    expiringMedicines: 0,
-    pendingInvoices: 0,
-    totalMedicines: 0,
-    unreadNotifications: 0,
-    pendingApprovals: 0,
-    expiringAlerts: 0,
-    pendingRefunds: 0
-  });
-  const [loadingStats, setLoadingStats] = useState(true);
-  const [error, setError] = useState(null);
 
   // Determine navigation based on business type for PHARMACIST role
   const getNavigationForRole = () => {
-    if (role === 'PHARMACIST' && user?.business_type === 'RETAIL') {
+    if (role === 'PHARMACIST' && user?.pharmacyType === 'RETAIL') {
       return roleNavigation['RETAIL'] || [];
     }
     return roleNavigation[role] || [];
@@ -139,13 +128,13 @@ export const Sidebar = () => {
     
     return baseNavigation.map(item => {
       // ONLY add badge for Notifications menu item with unread notification count
-      if (item.name === 'Notifications' && quickStats.unreadNotifications > 0) {
-        return { ...item, badge: quickStats.unreadNotifications };
+      if (item.name === 'Notifications') {
+        return { ...item };
       }
       // Return item without badge for all other menu items
       return item;
     });
-  }, [role, user?.business_type, quickStats.unreadNotifications]); // Added business_type dependency
+  }, [role, user?.pharmacyType]); // Added pharmacyType dependency
 
   useEffect(() => {
     const checkMobile = () => {
@@ -162,57 +151,7 @@ export const Sidebar = () => {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  useEffect(() => {
-    // Only fetch stats if not SUPER_ADMIN
-    if (role !== 'SUPER_ADMIN') {
-      fetchQuickStats();
-      
-      // Refresh stats every 5 minutes
-      const interval = setInterval(fetchQuickStats, 5 * 60 * 1000);
-      
-      return () => clearInterval(interval);
-    }
-  }, [role]);
 
-  const fetchQuickStats = async () => {
-    // Skip fetching stats for SUPER_ADMIN
-    if (role === 'SUPER_ADMIN') {
-      setLoadingStats(false);
-      return;
-    }
-
-    // For OWNER role, use ownerService
-    if (role === 'OWNER') {
-      try {
-        setLoadingStats(true);
-        setError(null);
-        
-        const dashboardData = await ownerService.getDashboard();
-        const data = dashboardData?.data || dashboardData || {};
-        
-        setQuickStats({
-          totalSales: data.totalSales || 0,
-          lowStockItems: data.lowStock || 0,
-          expiringMedicines: data.expiring || 0,
-          pendingInvoices: data.partiallyPaidInvoices?.length || 0,
-          totalMedicines: data.totalMedicines || 0,
-          unreadNotifications: 0,
-          pendingApprovals: 0,
-          expiringAlerts: data.expiring || 0,
-          pendingRefunds: 0
-        });
-      } catch (err) {
-        console.error('Error fetching quick stats:', err);
-        setError('Failed to load statistics');
-      } finally {
-        setLoadingStats(false);
-      }
-      return;
-    }
-
-    // For other roles, skip for now
-    setLoadingStats(false);
-  };
 
 
   const handleLogout = () => {
@@ -250,97 +189,6 @@ export const Sidebar = () => {
     }
     return ` ${amount}`;
   };
-
-
-  const getRoleSpecificStats = () => {
-    // Hide quick stats for CASHIER and STORE_KEEPER
-    if (role === 'CASHIER' || role === 'STORE_KEEPER' || role=== 'SUPER_ADMIN') {
-      return [];
-    }
-    
-    const stats = [];
-    
-    // Today's Sales (for relevant roles)
-    if (['OWNER', 'ACCOUNTANT'].includes(role)) {
-      stats.push({
-        label: "Today's Sales",
-        value: formatAmount(quickStats.totalSales),
-        icon: DollarSign,
-        color: "text-green-600",
-        bgColor: "bg-green-50",
-        borderColor: "border-green-200",
-      });
-    }
-    
-    // Low Stock (for relevant roles)
-    if (['OWNER', 'PHARMACIST'].includes(role)) {
-      stats.push({
-        label: "Low Stock",
-        value: quickStats.lowStockItems,
-        icon: AlertTriangle,
-        color: "text-amber-600",
-        bgColor: "bg-amber-50",
-        borderColor: "border-amber-200",
-        unit: "items",
-      });
-    }
-    
-    // Expiring Soon (for relevant roles)
-    if (['OWNER', 'PHARMACIST'].includes(role)) {
-      stats.push({
-        label: "Expiring Soon",
-        value: quickStats.expiringMedicines,
-        icon: Clock,
-        color: "text-red-600",
-        bgColor: "bg-red-50",
-        borderColor: "border-red-200",
-        unit: "items",
-      });
-    }
-    
-    // Pending Invoices (for ACCOUNTANT and OWNER)
-    if (role === 'ACCOUNTANT' || role === 'OWNER') {
-      stats.push({
-        label: "Pending Invoices",
-        value: quickStats.pendingInvoices,
-        icon: TrendingDown,
-        color: "text-blue-600",
-        bgColor: "bg-blue-50",
-        borderColor: "border-blue-200",
-        unit: "invoices",
-      });
-    }
-    
-    // Total Medicines (for OWNER only - removed from STORE_KEEPER)
-    if (role === 'OWNER') {
-      stats.push({
-        label: "Total Medicines",
-        value: quickStats.totalMedicines,
-        icon: PackageCheck,
-        color: "text-purple-600",
-        bgColor: "bg-purple-50",
-        borderColor: "border-purple-200",
-        unit: "types",
-      });
-    }
-    
-    // Pending Approvals (for PHARMACIST and OWNER)
-    if (role === 'PHARMACIST' || role === 'OWNER') {
-      stats.push({
-        label: "Pending Approvals",
-        value: quickStats.pendingApprovals,
-        icon: FileCheck,
-        color: "text-indigo-600",
-        bgColor: "bg-indigo-50",
-        borderColor: "border-indigo-200",
-        unit: "items",
-      });
-    }
-
-    return stats.slice(0, isCollapsed ? 2 : 3);
-  };
-
-  const shouldShowQuickStats = !isCollapsed && role !== 'CASHIER' && role !== 'STORE_KEEPER';
 
   const sidebarContent = (
     <>
@@ -525,90 +373,6 @@ export const Sidebar = () => {
         </ul>
       </nav>
 
-      {/* Quick Stats Section (Hidden for cashiers and storekeepers) */}
-      {shouldShowQuickStats && (
-        <div className="p-4 border-t">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between mb-2">
-              <p className="text-sm font-semibold text-foreground">Quick Stats</p>
-              <button
-                onClick={fetchQuickStats}
-                disabled={loadingStats}
-                className="text-xs text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
-                aria-label="Refresh statistics"
-              >
-                {loadingStats ? 'Refreshing...' : 'Refresh'}
-              </button>
-            </div>
-            
-            {error ? (
-              <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
-                <p className="text-xs text-destructive flex items-center gap-1">
-                  <AlertTriangle size={12} />
-                  {error}
-                </p>
-              </div>
-            ) : loadingStats ? (
-              <div className="space-y-2">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-12 rounded-lg bg-muted animate-pulse" />
-                ))}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-2">
-                {getRoleSpecificStats().map((stat, index) => {
-                  const Icon = stat.icon;
-                  return (
-                    <div
-                      key={index}
-                      className={cn(
-                        "p-3 rounded-lg border dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 transition-all duration-200 hover:shadow-sm",
-                        stat.bgColor,
-                        stat.borderColor
-
-                      )}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <div className={cn("p-1.5 rounded-md", stat.bgColor)}>
-                            <Icon size={16} className={stat.color} />
-                          </div>
-                          <span className="text-xs font-medium text-muted-foreground">
-                            {stat.label}
-                          </span>
-                        </div>
-                        <div className="text-right">
-                          <p className={cn("text-sm font-bold", stat.color)}>
-                            {stat.value}
-                          </p>
-                          {stat.unit && (
-                            <p className="text-xs text-muted-foreground">
-                              {stat.unit}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-          
-          {/* Logout Button */}
-          <div className="mt-4 pt-4 border-t">
-            <Button
-              variant="ghost"
-              className="w-full justify-start gap-3 hover:bg-destructive/10 hover:text-destructive"
-              onClick={handleLogout}
-            >
-              <LogOut size={20} />
-              <span>Logout</span>
-            </Button>
-          </div>
-        </div>
-      )}
-
       {/* Logout only for cashiers and storekeepers when sidebar is not collapsed but quick stats are hidden */}
       {(role === 'CASHIER' || role === 'STORE_KEEPER') && !isCollapsed && (
         <div className="p-4 border-t">
@@ -620,40 +384,6 @@ export const Sidebar = () => {
             <LogOut size={20} />
             <span>Logout</span>
           </Button>
-        </div>
-      )}
-
-      {/* Collapsed Sidebar Footer */}
-      {isCollapsed && (
-        <div className="p-4 border-t">
-          <div className="flex flex-col items-center gap-2">
-            {/* Don't show quick stats for cashiers and storekeepers even in collapsed mode */}
-            {!['CASHIER', 'STORE_KEEPER'].includes(role) && !loadingStats && quickStats && (
-              <>
-                <div className="relative group">
-                  <DollarSign size={20} className="text-green-600" />
-                  <div className="absolute left-full ml-2 px-2 py-1 bg-popover text-popover-foreground text-sm rounded-md shadow-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50">
-                    Sales: {formatCurrency(quickStats.totalSales)}
-                  </div>
-                </div>
-                <div className="relative group">
-                  <AlertTriangle size={20} className="text-amber-600" />
-                  <div className="absolute left-full ml-2 px-2 py-1 bg-popover text-popover-foreground text-sm rounded-md shadow-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50">
-                    Low Stock: {quickStats.lowStockItems}
-                  </div>
-                </div>
-              </>
-            )}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="hover:bg-destructive/10 hover:text-destructive"
-              onClick={handleLogout}
-              title="Logout"
-            >
-              <LogOut size={20} />
-            </Button>
-          </div>
         </div>
       )}
     </>

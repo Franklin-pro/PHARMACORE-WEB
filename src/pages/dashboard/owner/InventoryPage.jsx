@@ -12,6 +12,7 @@ import { EmptyState } from '../../../components/ui/empty-state';
 import { Package, AlertCircle, Plus, Search, Edit, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCurrency } from '../../../hooks/useCurrency';
+import { useTenantData } from '../../../hooks/useTenantData';
 
 export const InventoryPage = () => {
   const [medicines, setMedicines] = useState([]);
@@ -36,26 +37,25 @@ export const InventoryPage = () => {
 
   const { formatCurrency } = useCurrency();
 
-  useEffect(() => {
-    loadMedicines();
-  }, []);
 
   const loadMedicines = async () => {
     try {
       setLoading(true);
       const response = await ownerService.getInventory();
-      
-      // The API returns {success: true, data: [...]} or just data
       const medicinesArray = response?.medicineList.results || response || [];
-      console.log('Medicines data:', medicinesArray);
       setMedicines(Array.isArray(medicinesArray) ? medicinesArray : []);
     } catch (error) {
-      console.error('Failed to load medicines:', error);
-      toast.error('Failed to load inventory');
+      if (error.code !== 'ECONNABORTED' && error.code !== 'ERR_CANCELED') {
+        console.error('Failed to load medicines:', error);
+        toast.error('Failed to load inventory');
+      }
     } finally {
       setLoading(false);
     }
   };
+    // Auto-refetch when tenant switches
+  useTenantData(loadMedicines);
+
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -110,8 +110,8 @@ export const InventoryPage = () => {
     med.category?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const lowStockCount = medicines.filter(m => (m.quantity || 0) < 10).length;
-  const totalValue = medicines.reduce((sum, m) => sum + ((m.selling_price || 0) * (m.quantity || 0)), 0);
+  const lowStockCount = medicines.filter(m => (m.stock || 0) < 10).length;
+  const totalValue = medicines.reduce((sum, m) => sum + ((m.selling_price || 0) * (m.stock || 0)), 0);
 
   return (
     <DashboardLayout>
@@ -236,13 +236,13 @@ export const InventoryPage = () => {
                   {filteredMedicines.map((medicine) => (
                     <TableRow key={medicine.id}>
                       <TableCell className="font-medium">{medicine.name}</TableCell>
-                      <TableCell>{medicine.generic_name}</TableCell>
+                      <TableCell>{medicine.genericName}</TableCell>
                       <TableCell>{medicine.category}</TableCell>
                       <TableCell>{medicine.manufacturer}</TableCell>
                       <TableCell>{medicine.unit}</TableCell>
                       <TableCell>
-                        <span className={(medicine.quantity || 0) < 10 ? 'text-destructive font-medium' : ''}>
-                          {medicine.quantity || 0}
+                        <span className={(medicine.stock || 0) < 10 ? 'text-destructive font-medium' : ''}>
+                          {medicine.stock || 0}
                         </span>
                       </TableCell>
                       <TableCell className="text-right">

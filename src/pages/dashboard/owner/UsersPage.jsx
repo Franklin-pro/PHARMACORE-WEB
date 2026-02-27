@@ -241,7 +241,7 @@ export const UsersPage = () => {
                   <TableRow>
                     <TableHead>Name</TableHead>
                     <TableHead>Email</TableHead>
-                    <TableHead>Country</TableHead>
+                    <TableHead>User Role</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -253,7 +253,7 @@ export const UsersPage = () => {
                       <TableCell>{user.email}</TableCell>
                       <TableCell>
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                          {user.country}
+                          {user.role}
                         </span>
                       </TableCell>
                       <TableCell>

@@ -11,6 +11,8 @@ function Notifications() {
 
   useEffect(() => {
     fetchNotifications()
+    const intervalId = setInterval(fetchNotifications, 30000)
+    return () => clearInterval(intervalId)
   }, [])
 
   const fetchNotifications = async () => {

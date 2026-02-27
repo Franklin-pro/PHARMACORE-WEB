@@ -12,6 +12,7 @@ import { salesService } from '../../../services/sales.service';
 import { paymentService } from '../../../services/payment.service';
 import { FileText, Eye, Search, Calendar, DollarSign, User, Download, Printer, Filter, ExternalLink, CheckCircle, XCircle, AlertCircle, Clock } from 'lucide-react';
 import { toast } from 'sonner';
+import { pharmacistService } from '../../../services/pharmacist.service';
 
 export const InvoicesPage = () => {
   const [invoices, setInvoices] = useState([]);
@@ -44,7 +45,7 @@ export const InvoicesPage = () => {
       setLoading(true);
       
       const [invoicesRes, customersRes] = await Promise.all([
-        salesService.getAll(),
+        pharmacistService.getInvoicesList()
       ]);
 
       const invoicesData = invoicesRes?.data || [];
@@ -102,7 +103,7 @@ export const InvoicesPage = () => {
   const loadPaymentRequests = async () => {
     try {
       setLoadingPaymentRequests(true);
-      const response = await paymentService.getPaymentRequests();
+      const response = await pharmacistService.getPendingInvoices();
       setPaymentRequests(response?.data || []);
     } catch (error) {
       console.error('Failed to load payment requests:', error);
@@ -175,8 +176,8 @@ export const InvoicesPage = () => {
         approved_at: new Date().toISOString()
       };
 
-      await paymentService.approvePayment(invoiceId, data);
-      
+      await pharmacistService.approveInvoice();
+  
       toast.success(`Payment ${isFullApproval ? 'fully approved' : 'approved'} successfully`);
       
       // Refresh data
@@ -195,7 +196,7 @@ export const InvoicesPage = () => {
     try {
       if (!window.confirm('Are you sure you want to approve ALL pending payments?')) return;
       
-      await paymentService.approveAllPayments();
+      await pharmacistService.approveInvoicePayment()
       
       toast.success('All payments approved successfully');
       

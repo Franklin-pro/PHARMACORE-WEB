@@ -56,6 +56,11 @@ export const pharmacistService = {
     const response = await api.get('/pharmacist/quick-stats/');
     return response.data;
   },
+  getNotifications:
+    async () => {
+      const response = await api.get('/pharmacist/notifications/');
+      return response.data;
+    },
 
   // Partial Payments
   getPartialPayments: async () => {

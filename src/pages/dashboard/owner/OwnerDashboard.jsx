@@ -9,11 +9,14 @@ import { Package, ShoppingCart, TrendingUp, AlertCircle, Check, FileText, Calend
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useCurrency } from '../../../hooks/useCurrency';
 import { useAuth } from '../../../hooks/useAuth';
+import { useTenantData } from '../../../hooks/useTenantData';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 
 export const OwnerDashboard = () => {
   const { formatCurrency } = useCurrency();
+  const userAuth = useAuth();
+  const navigate = useNavigate();
   const [stats, setStats] = useState({
     totalMedicines: 0,
     lowStock: 0,
@@ -27,31 +30,21 @@ export const OwnerDashboard = () => {
   const [showLowStockModal, setShowLowStockModal] = useState(false);
   const [lowStockMedicines, setLowStockMedicines] = useState([]);
   const [expiringMedicines, setExpiringMedicines] = useState([]);
-  const userAuth = useAuth();
-  const navigate = useNavigate();
 
   const greeting = new Date().getHours() < 12 ? 'Good Morning' : (new Date()).getHours() < 18 ? 'Good Afternoon' : 'Good Evening';
 
-  useEffect(() => {
+  // Auto-refetch data when tenant switches
+  useTenantData(() => {
     loadDashboardData();
-  }, []);
+    loadPartialPayment();
+  });
 
   const loadDashboardData = async () => {
     try {
       setLoading(true);
       
       const response = await ownerService.getDashboard();
-      
-      // Handle the response structure from your data
-      // The data is directly in response, not response.data
       const data = response || {};
-      
-      // Check if we have the ownerName property to verify data structure
-      if (data.ownerName) {
-        console.log('Dashboard data loaded for:', data.ownerName);
-      }
-      
-      // Extract summary data
       const summary = data.summary || {};
       
       setStats({
@@ -61,7 +54,6 @@ export const OwnerDashboard = () => {
         expiring: summary.expiringSoon || 0,
       });
 
-      // Format sales trend data for the chart
       const salesTrend = data.salesTrend || {};
       const formattedSalesData = (salesTrend.points || []).map(point => ({
         date: point.date,
@@ -70,55 +62,65 @@ export const OwnerDashboard = () => {
       
       setSalesData(formattedSalesData);
 
-      // Extract partially paid invoices
-      const invoices = data.partiallyPaidInvoices || {};
-      setPartiallyPaidInvoices(invoices.results || []);
+      // if (summary.lowStockItems > 0) {
+      //   fetchLowStockMedicines();
+      // }
 
-      // For low stock medicines, we need to fetch them separately
-      // or they might not be in this response
-      if (summary.lowStockItems > 0) {
-        fetchLowStockMedicines();
-      }
-
-      // For expiring medicines, we need to fetch them separately
-      // or they might not be in this response
       if (summary.expiringSoon > 0) {
         fetchExpiringMedicines();
       }
 
     } catch (error) {
-      console.error('Failed to load dashboard data:', error);
-      setError('Failed to load dashboard data: ' + error.message);
-      toast.error('Failed to load dashboard data');
+      if (error.code !== 'ECONNABORTED' && error.code !== 'ERR_CANCELED') {
+        console.error('Failed to load dashboard data:', error);
+        setError('Failed to load dashboard data: ' + error.message);
+        toast.error('Failed to load dashboard data');
+      }
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchLowStockMedicines = async () => {
+  const loadPartialPayment = async () => {
     try {
-      // You'll need to implement this endpoint or use an existing one
-      const response = await ownerService.getLowStockMedicines();
-      setLowStockMedicines(response || []);
+      setLoading(true);
+      const response = await ownerService.getDashboardPartialInvoices();
+      setPartiallyPaidInvoices(response.results);
     } catch (error) {
-      console.error('Failed to fetch low stock medicines:', error);
+      if (error.code !== 'ECONNABORTED' && error.code !== 'ERR_CANCELED') {
+        console.error('Failed to load partial payments:', error);
+      }
+    } finally {
+      setLoading(false);
     }
-  };
+  }
+
+  // const fetchLowStockMedicines = async () => {
+  //   try {
+  //     const response = await ownerService.getLowStockMedicines();
+  //     setLowStockMedicines(response || []);
+  //   } catch (error) {
+  //     if (error.code !== 'ECONNABORTED' && error.code !== 'ERR_CANCELED') {
+  //       console.error('Failed to fetch low stock medicines:', error);
+  //     }
+  //   }
+  // };
 
   const fetchExpiringMedicines = async () => {
     try {
-      // You'll need to implement this endpoint or use an existing one
-      const response = await ownerService.getExpiringMedicines();
+      const response = await ownerService.getInventory();
       setExpiringMedicines(response || []);
     } catch (error) {
-      console.error('Failed to fetch expiring medicines:', error);
+      if (error.code !== 'ECONNABORTED' && error.code !== 'ERR_CANCELED') {
+        console.error('Failed to fetch expiring medicines:', error);
+      }
     }
   };
 
   const handleApprovePartialPayment = async (invoiceId) => {
     try {
       // You'll need to implement this service method
-      // await invoiceService.approveInvoicePayment(invoiceId);
+      await ownerService.approvePartialPayment(invoiceId);
       toast.success('Partial payment approved successfully');
       loadDashboardData(); // Refresh data
     } catch (error) {
@@ -147,7 +149,7 @@ export const OwnerDashboard = () => {
   // Calculate summary values safely
   const pendingAmount = Array.isArray(partiallyPaidInvoices) 
     ? partiallyPaidInvoices.reduce((sum, invoice) => 
-        sum + parseFloat(invoice.due_amount || 0), 0
+        sum + parseFloat(invoice.remaining || 0), 0
       )
     : 0;
 
@@ -219,8 +221,8 @@ export const OwnerDashboard = () => {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {lowStockMedicines.map((medicine) => (
-                        <TableRow key={medicine.id}>
+                      {lowStockMedicines.map((medicine, index) => (
+                        <TableRow key={medicine.id ?? `${medicine.name ?? 'medicine'}-${index}`}>
                           <TableCell className="font-medium">{medicine.name}</TableCell>
                           <TableCell className="text-muted-foreground">{medicine.generic_name}</TableCell>
                           <TableCell>
@@ -340,13 +342,16 @@ export const OwnerDashboard = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {expiringMedicines.map((batch) => {
+                    {expiringMedicines.map((batch, index) => {
                       const daysLeft = getDaysUntilExpiry(batch.expiry_date);
                       const isUrgent = daysLeft <= 7;
                       const isWarning = daysLeft > 7 && daysLeft <= 30;
                       
                       return (
-                        <TableRow key={batch.id} className={isUrgent ? 'bg-red-50' : isWarning ? 'bg-orange-50' : ''}>
+                        <TableRow
+                          key={batch.id ?? `${batch.batch_number ?? 'batch'}-${batch.expiry_date ?? 'no-date'}-${index}`}
+                          className={isUrgent ? 'bg-red-50' : isWarning ? 'bg-orange-50' : ''}
+                        >
                           <TableCell className="font-medium">
                             {batch.Medicine?.name || 'Unknown'}
                           </TableCell>
@@ -441,29 +446,32 @@ export const OwnerDashboard = () => {
                       <TableHead>Total</TableHead>
                       <TableHead>Paid</TableHead>
                       <TableHead>Due</TableHead>
-                      <TableHead>Payment Method</TableHead>
+                      {/* <TableHead>Payment Method</TableHead> */}
                       <TableHead>Status</TableHead>
                       <TableHead>Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {partiallyPaidInvoices.map((invoice) => (
-                      <TableRow key={invoice.id} className="hover:bg-gray-50">
+                    {partiallyPaidInvoices.map((invoice, index) => (
+                      <TableRow
+                        key={invoice.id ?? invoice.invoiceId ?? invoice.invoiceNumber ?? `partial-invoice-${index}`}
+                        className="hover:bg-gray-50 dark:hover:bg-gray-800"
+                      >
                         <TableCell className="font-medium">
                           <div className="flex items-center gap-1">
                             <FileText className="h-3 w-3 text-gray-500" />
-                            {invoice.invoice_number}
+                            {invoice.invoiceNumber}
                           </div>
                         </TableCell>
                         <TableCell>
                           <div className="space-y-1">
                             <div className="font-medium">
-                              {invoice.customer_name || 'No Name'}
+                              {invoice.client || 'No Name'}
                             </div>
                             {invoice.customer_phone && (
                               <div className="flex items-center gap-1 text-sm text-muted-foreground">
                                 <Phone className="h-3 w-3" />
-                                {invoice.customer_phone}
+                                {invoice.clientPhone}
                               </div>
                             )}
                           </div>
@@ -475,29 +483,29 @@ export const OwnerDashboard = () => {
                           </div>
                         </TableCell>
                         <TableCell className="font-bold">
-                          {formatCurrency(invoice.final_amount || invoice.total_amount || 0)}
+                          {formatCurrency(invoice.totalAmount || 0)}
                         </TableCell>
                         <TableCell className="text-green-600 font-medium">
-                          {formatCurrency(invoice.paid_amount || 0)}
+                          {formatCurrency(invoice.paidAmount || 0)}
                         </TableCell>
                         <TableCell className="text-orange-600 font-medium">
-                          {formatCurrency(invoice.due_amount || 0)}
+                          {formatCurrency(invoice.remaining || 0)}
                         </TableCell>
-                        <TableCell>
+                        {/* <TableCell>
                           <Badge variant="outline" className="capitalize">
                             {invoice.payment_method?.toLowerCase().replace('_', ' ') || 'Unknown'}
                           </Badge>
-                        </TableCell>
+                        </TableCell> */}
                         <TableCell>
                           <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">
-                            Partial Payment
+                           {invoice.status}
                           </Badge>
                         </TableCell>
                         <TableCell>
                           <div className="flex gap-2">
                             <Button
                               size="sm"
-                              onClick={() => handleApprovePartialPayment(invoice.id)}
+                              onClick={() => handleApprovePartialPayment(invoice.invoiceId)}
                               className="bg-green-600 hover:bg-green-700"
                             >
                               <Check className="h-4 w-4 mr-1" />
@@ -507,7 +515,7 @@ export const OwnerDashboard = () => {
                               size="sm"
                               variant="outline"
                               onClick={() => {
-                                navigate(`/dashboard/owner/invoices/${invoice.id}`);
+                                navigate(`/dashboard/owner/invoices/${invoice.invoiceId}`);
                               }}
                             >
                               View
@@ -577,7 +585,7 @@ export const OwnerDashboard = () => {
               </div>
               <div className="flex justify-between">
                 <span className="text-sm text-muted-foreground">Stock Health:</span>
-                <span className={`font-medium ${(stats.lowStock / (stats.totalMedicines || 1)) < 0.1 ? 'text-green-600' : 'text-red-600'}`}>
+                <span className={`font-medium ${(stats.lowStockItems / (stats.totalMedicines || 1)) < 0.1 ? 'text-green-600' : 'text-red-600'}`}>
                   {stats.totalMedicines > 0 
                     ? `${((stats.lowStock / stats.totalMedicines) * 100).toFixed(1)}% low stock`
                     : 'N/A'}

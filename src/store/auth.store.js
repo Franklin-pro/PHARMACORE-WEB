@@ -7,17 +7,24 @@ const useAuthStore = create((set, get) => ({
   user: null,
   tenantId: null,
   currentTenantName: null,
+  tenantSwitchVersion: 0,
   pharmacyCurrency: 'RWF',
   role: null,
   isInitialized: false,
 
   // Set auth data (call this after successful login)
-  setAuth: async (token, userData) => {
+  /**
+   * Set auth data (call this after successful login)
+   * @param {string} token
+   * @param {object} userData
+   * @param {string} [fallbackCurrency] - currency from API root if not in user
+   */
+  setAuth: async (token, userData, fallbackCurrency) => {
     const decoded = decodeJwt(token);
     const user = userData || decoded;
-    
+
     let tenantName = user?.tenant_name || decoded?.tenant_name || decoded?.tenantName;
-    
+
     // If no tenant name, fetch from user profile
     if (!tenantName) {
       try {
@@ -35,25 +42,29 @@ const useAuthStore = create((set, get) => ({
         console.error('Failed to fetch user profile:', error);
       }
     }
-    
+
+    // Use user.currency, fallbackCurrency, or decoded token
+    const pharmacyCurrency = user?.currency || fallbackCurrency || decoded?.currency || 'RWF';
+
     const authData = {
       token,
       user,
       tenantId: user?.tenant_id || decoded?.tenant_id,
       currentTenantName: tenantName,
-      pharmacyCurrency: user?.currency || decoded?.currency || 'RWF',
+      pharmacyCurrency,
       role: user?.role || decoded?.role,
       isInitialized: true,
     };
-    
+
     set(authData);
-    
+
     // Store in sessionStorage
     sessionStorage.setItem('auth-data', JSON.stringify({
       token,
       user,
       tenantId: authData.tenantId,
       currentTenantName: authData.currentTenantName,
+      tenantSwitchVersion: authData.tenantSwitchVersion || 0,
       pharmacyCurrency: authData.pharmacyCurrency,
       role: authData.role
     }));
@@ -71,6 +82,7 @@ const useAuthStore = create((set, get) => ({
       user: null,
       tenantId: null,
       currentTenantName: null,
+      tenantSwitchVersion: 0,
       pharmacyCurrency: 'RWF',
       role: null,
       isInitialized: true,
@@ -107,6 +119,7 @@ const useAuthStore = create((set, get) => ({
         if (authData.token && !isTokenExpired(authData.token)) {
           set({
             ...authData,
+            tenantSwitchVersion: authData.tenantSwitchVersion || 0,
             isInitialized: true,
           });
           
@@ -136,6 +149,7 @@ const useAuthStore = create((set, get) => ({
             user: legacyUser,
             tenantId: legacyUser?.tenant_id || decoded?.tenant_id,
             currentTenantName: legacyUser?.tenant_name || decoded?.tenant_name || decoded?.tenantName,
+            tenantSwitchVersion: 0,
             pharmacyCurrency: legacyUser?.currency || decoded?.currency || 'RWF',
             role: legacyUser?.role || decoded?.role,
           };
@@ -199,11 +213,19 @@ const useAuthStore = create((set, get) => ({
 
   // Switch tenant (for owners)
   switchTenant: (newTenantId, tenantName, currency = 'RWF') => {
-    const { role, token, user } = get();
+    const { role, user, tenantSwitchVersion } = get();
     if (role === 'OWNER') {
+      const updatedUser = user ? {
+        ...user,
+        tenant_id: newTenantId,
+        tenant_name: tenantName
+      } : user;
+
       const updatedData = { 
         tenantId: newTenantId,
         currentTenantName: tenantName,
+        user: updatedUser,
+        tenantSwitchVersion: (tenantSwitchVersion || 0) + 1,
         pharmacyCurrency: currency || 'RWF'
       };
       
@@ -220,6 +242,20 @@ const useAuthStore = create((set, get) => ({
           }));
         } catch (error) {
           console.error('Error updating session data:', error);
+        }
+      }
+
+      // Keep legacy user in sync for screens that still read from localStorage.
+      const legacyUser = localStorage.getItem('user');
+      if (legacyUser) {
+        try {
+          localStorage.setItem('user', JSON.stringify({
+            ...JSON.parse(legacyUser),
+            tenant_id: newTenantId,
+            tenant_name: tenantName
+          }));
+        } catch (error) {
+          console.error('Error updating localStorage user:', error);
         }
       }
     }

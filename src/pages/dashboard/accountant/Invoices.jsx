@@ -61,7 +61,9 @@ import {
   ArrowUp,
   ArrowDown,
   Save,
-  Send as SendIcon
+  Send as SendIcon,
+  PackageCheck,
+  PackageX
 } from 'lucide-react';
 import { useCurrency } from '../../../hooks/useCurrency';
 import {
@@ -113,7 +115,7 @@ function AccountantInvoices() {
     total: 0,
     pending: 0,
     partiallyPaid: 0,
-    approvedForDelivery: 0,
+    approved: 0,
     paid: 0,
     overdue: 0,
     totalAmount: 0
@@ -171,9 +173,47 @@ function AccountantInvoices() {
     try {
       setLoading(true);
       const response = await accountantService.getInvoices();
+      // Handle the response structure - it has a 'results' array
       const invoiceData = response.results || [];
-      setInvoices(invoiceData);
-      calculateStats(invoiceData);
+      
+      // Transform the data to match our expected format
+      const transformedData = invoiceData.map(inv => ({
+        ...inv,
+        id: inv.id,
+        invoiceNumber: inv.invoiceNumber,
+        client_name: inv.customerName || 'Walk-in Customer',
+        client_phone: inv.customerPhone || 'N/A',
+        client_email: '', // Not in the API response
+        total_amount: inv.totalAmount,
+        approved_amount: inv.paidAmount,
+        remaining_amount: inv.dueAmount,
+        due_date: '', // Not in the API response
+        delivery_approved_at: inv.approvedAt,
+        delivery_notes: inv.notes || '',
+        payment_option: inv.paymentOption || 'FULL', // Add payment option from API
+        payment_method: inv.paymentMethod,
+        items: inv.items || [],
+        createdAt: inv.createdAt,
+        updatedAt: inv.updatedAt,
+        approvedAt: inv.approvedAt,
+        approvedBy: inv.approvedBy,
+        approvedByName: inv.approvedByName,
+        approvedByRole: inv.approvedByRole,
+        notes: inv.notes,
+        subtotal: inv.subtotal,
+        discountAmount: inv.discountAmount,
+        
+        // Keep the original status for display
+        display_status: inv.status,
+        
+        // Add computed status for internal logic based on payment amounts
+        computed_status: parseFloat(inv.dueAmount) === 0 ? 'PAID' : 
+                         parseFloat(inv.paidAmount) > 0 ? 'PARTIALLY_PAID' : 
+                         inv.status === 'APPROVED (Pending Payment)' ? 'APPROVED' : inv.status
+      }));
+      
+      setInvoices(transformedData);
+      calculateStats(transformedData);
     } catch (error) {
       console.error('Failed to load invoices:', error);
       toast.error('Failed to load invoices');
@@ -184,25 +224,45 @@ function AccountantInvoices() {
 
   const calculateStats = (invoiceData) => {
     const total = invoiceData.length;
-    const pending = invoiceData.filter(inv => inv.status === 'PENDING').length;
-    const paid = invoiceData.filter(inv => inv.status === 'PAID').length;
-    const partiallyPaid = invoiceData.filter(inv => inv.status === 'PARTIALLY_PAID').length;
-    const approvedForDelivery = invoiceData.filter(inv => inv.status === 'APPROVED_FOR_DELIVERY').length;
+    
+    // Count based on actual payment status (dueAmount)
+    const pending = invoiceData.filter(inv => 
+      parseFloat(inv.dueAmount || 0) > 0 && 
+      parseFloat(inv.paidAmount || 0) === 0 && 
+      inv.status !== 'PAID' && 
+      inv.status !== 'APPROVED (Pending Payment)'
+    ).length;
+    
+    const approved = invoiceData.filter(inv => 
+      inv.status === 'APPROVED (Pending Payment)' && 
+      parseFloat(inv.dueAmount || 0) > 0
+    ).length;
+    
+    const partiallyPaid = invoiceData.filter(inv => 
+      parseFloat(inv.paidAmount || 0) > 0 && 
+      parseFloat(inv.dueAmount || 0) > 0
+    ).length;
+    
+    const paid = invoiceData.filter(inv => 
+      parseFloat(inv.dueAmount || 0) === 0
+    ).length;
+    
+    // Calculate overdue based on due_date (if available)
     const overdue = invoiceData.filter(inv => {
-      if (inv.status === 'PENDING' || inv.status === 'PARTIALLY_PAID') {
+      if (parseFloat(inv.dueAmount || 0) > 0 && inv.due_date) {
         return new Date(inv.due_date) < new Date();
       }
       return false;
     }).length;
     
-    const totalAmount = invoiceData.reduce((sum, inv) => sum + parseFloat(inv.total_amount || 0), 0);
+    const totalAmount = invoiceData.reduce((sum, inv) => sum + parseFloat(inv.totalAmount || 0), 0);
 
     setStats({
       total,
       pending,
-      paid,
+      approved,
       partiallyPaid,
-      approvedForDelivery,
+      paid,
       overdue,
       totalAmount
     });
@@ -214,73 +274,93 @@ function AccountantInvoices() {
     return date.toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
-      day: 'numeric'
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
     });
   };
 
   const getStatusBadge = (invoice) => {
-    const isOverdue = new Date(invoice.due_date) < new Date() && 
-                    (invoice.status === 'PENDING' || invoice.status === 'PARTIALLY_PAID');
-    
-    if (isOverdue) {
+    // First check if fully paid based on dueAmount
+    if (parseFloat(invoice.dueAmount || 0) === 0) {
       return (
-        <Badge className="bg-red-100 text-red-800 hover:bg-red-100 text-xs sm:text-sm">
-          {isMobile ? 'Overdue' : 'Overdue'}
+        <Badge className="bg-green-100 text-green-800 hover:bg-green-100 text-xs sm:text-sm">
+          Paid
         </Badge>
       );
     }
 
+    // Check if overdue (if due_date exists)
+    const isOverdue = invoice.due_date && new Date(invoice.due_date) < new Date() && 
+                    parseFloat(invoice.dueAmount || 0) > 0;
+    
+    if (isOverdue) {
+      return (
+        <Badge className="bg-red-100 text-red-800 hover:bg-red-100 text-xs sm:text-sm">
+          Overdue
+        </Badge>
+      );
+    }
+
+    // If partially paid (paidAmount > 0 but dueAmount > 0)
+    if (parseFloat(invoice.paidAmount || 0) > 0 && parseFloat(invoice.dueAmount || 0) > 0) {
+      return (
+        <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100 text-xs sm:text-sm">
+          Partially Paid
+        </Badge>
+      );
+    }
+
+    // Use the original status from API
     switch (invoice.status) {
+      case 'APPROVED (Pending Payment)':
+        return (
+          <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100 text-xs sm:text-sm">
+            Approved
+          </Badge>
+        );
       case 'PAID':
         return (
           <Badge className="bg-green-100 text-green-800 hover:bg-green-100 text-xs sm:text-sm">
-            {isMobile ? 'Paid' : 'Paid'}
-          </Badge>
-        );
-      case 'PARTIALLY_PAID':
-        return (
-          <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100 text-xs sm:text-sm">
-            {isMobile ? 'Partial' : 'Partially'}
-          </Badge>
-        );
-      case 'APPROVED_FOR_DELIVERY':
-        return (
-          <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-100 text-xs sm:text-sm">
-            {isMobile ? (
-              <Package className="h-3 w-3" />
-            ) : (
-              <>
-                <Package className="h-3 w-3 mr-1" />
-                Approved for Delivery
-              </>
-            )}
+            Paid
           </Badge>
         );
       case 'PENDING':
         return (
           <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100 text-xs sm:text-sm">
-            {isMobile ? 'Pending' : 'Pending'}
+            Pending
           </Badge>
         );
       case 'REJECTED':
         return (
           <Badge className="bg-gray-100 text-gray-800 hover:bg-gray-100 text-xs sm:text-sm">
-            {isMobile ? 'Rejected' : 'Rejected'}
+            Rejected
           </Badge>
         );
       default:
-        return <Badge variant="outline" className="text-xs sm:text-sm">{invoice.status}</Badge>;
+        // For any other status
+        return (
+          <Badge variant="outline" className="text-xs sm:text-sm">
+            {invoice.status}
+          </Badge>
+        );
     }
   };
 
   // Initialize payment approval wizard
   const handleOpenApprovePayment = (invoice, type = 'FULL') => {
+    // Don't open if invoice is already paid
+    if (parseFloat(invoice.dueAmount || 0) <= 0) {
+      toast.error('This invoice is already paid');
+      return;
+    }
+    
     setSelectedInvoice(invoice);
     setPaymentType(type);
     setCurrentStep(1);
     setIsStickyVisible(true);
     
-    const remainingAmount = parseFloat(invoice.remaining_amount || 0);
+    const remainingAmount = parseFloat(invoice.dueAmount || 0);
     let initialAmount = '';
     
     if (type === 'FULL') {
@@ -293,7 +373,7 @@ function AccountantInvoices() {
       amount: initialAmount,
       paymentMethod: 'CASH',
       referenceNumber: `PAY-${Date.now()}`,
-      notes: `${type === 'FULL' ? 'Full' : 'Partial'} payment for invoice ${invoice.invoice_number}`,
+      notes: `${type === 'FULL' ? 'Full' : 'Partial'} payment for invoice ${invoice.invoiceNumber}`,
       confirmation: false
     });
     setShowApprovePaymentDialog(true);
@@ -316,7 +396,7 @@ function AccountantInvoices() {
         return;
       }
 
-      const remainingAmount = parseFloat(selectedInvoice.remaining_amount || 0);
+      const remainingAmount = parseFloat(selectedInvoice?.dueAmount || 0);
       if (paymentAmount > remainingAmount) {
         toast.error(`Payment amount cannot exceed remaining balance of ${formatCurrency(remainingAmount)}`);
         return;
@@ -352,7 +432,7 @@ function AccountantInvoices() {
   const handlePercentageClick = (percentage) => {
     if (!selectedInvoice) return;
     
-    const remainingAmount = parseFloat(selectedInvoice.remaining_amount || 0);
+    const remainingAmount = parseFloat(selectedInvoice.dueAmount || 0);
     const calculatedAmount = (remainingAmount * (percentage / 100)).toFixed(2);
     
     setPaymentDetails(prev => ({
@@ -371,13 +451,20 @@ function AccountantInvoices() {
   const handleSubmitPayment = async () => {
     if (!selectedInvoice) return;
     
+    // Double-check if invoice is already paid
+    if (parseFloat(selectedInvoice.dueAmount || 0) <= 0) {
+      toast.error('This invoice is already paid');
+      resetPaymentWizard();
+      return;
+    }
+    
     const paymentAmount = parseFloat(paymentDetails.amount);
     if (isNaN(paymentAmount) || paymentAmount <= 0) {
       toast.error('Please enter a valid payment amount');
       return;
     }
 
-    const remainingAmount = parseFloat(selectedInvoice.remaining_amount || 0);
+    const remainingAmount = parseFloat(selectedInvoice.dueAmount || 0);
     if (paymentAmount > remainingAmount) {
       toast.error(`Payment amount cannot exceed remaining balance of ${formatCurrency(remainingAmount)}`);
       return;
@@ -387,16 +474,16 @@ function AccountantInvoices() {
       setActionLoading(true);
       
       const paymentData = {
-        amount: paymentAmount,
-        payment_method: paymentDetails.paymentMethod,
+        paidAmount: paymentAmount,
+        paymentMethod: paymentDetails.paymentMethod,
         reference_number: paymentDetails.referenceNumber || `PAY-${Date.now()}`,
         notes: paymentDetails.notes,
-        status: 'APPROVED',
         invoice_id: selectedInvoice.id,
         is_partial: paymentType === 'PARTIAL'
       };
       
-      await invoiceService.addPartialPayment(selectedInvoice.id, paymentData);
+      // Call your API to process payment
+      await accountantService.recordPartialPayment(selectedInvoice.id, paymentData);
       
       const successMessage = paymentType === 'FULL' 
         ? 'Full payment approved successfully! Invoice marked as PAID.'
@@ -436,54 +523,36 @@ function AccountantInvoices() {
   const handleOpenReminder = (invoice) => {
     setSelectedInvoice(invoice);
     
-    const remainingAmount = parseFloat(invoice.remaining_amount || 0);
-    const totalAmount = parseFloat(invoice.total_amount || 1);
+    const remainingAmount = parseFloat(invoice.dueAmount || 0);
+    const totalAmount = parseFloat(invoice.totalAmount || 1);
     const paidPercentage = ((totalAmount - remainingAmount) / totalAmount * 100).toFixed(0);
-    const daysOverdue = Math.floor((new Date() - new Date(invoice.due_date)) / (1000 * 60 * 60 * 24));
     
-    let message = `URGENT: OUTSTANDING BALANCE REMINDER\n\n`;
+    let message = `OUTSTANDING BALANCE REMINDER\n\n`;
     message += `Dear ${invoice.client_name},\n\n`;
     
-    message += `📦 PRODUCT DELIVERY CONFIRMED\n`;
-    message += `We confirm that your order has been delivered as per invoice ${invoice.invoice_number}.\n\n`;
-    
-    message += `💰 PAYMENT STATUS: PARTIALLY PAID\n`;
+    message += `💰 PAYMENT STATUS\n`;
+    message += `• Invoice: ${invoice.invoiceNumber}\n`;
     message += `• Invoice Amount: ${formatCurrency(totalAmount)}\n`;
-    message += `• Amount Paid: ${formatCurrency(invoice.approved_amount)}\n`;
+    message += `• Amount Paid: ${formatCurrency(invoice.paidAmount)}\n`;
     message += `• Outstanding Balance: ${formatCurrency(remainingAmount)}\n`;
-    message += `• Payment Completion: ${paidPercentage}%\n`;
+    message += `• Payment Completion: ${paidPercentage}%\n\n`;
     
-    if (daysOverdue > 0) {
-      message += `• Days Overdue: ${daysOverdue} days\n`;
-    }
+    message += `⚠️ ATTENTION REQUIRED\n`;
+    message += `The outstanding balance of ${formatCurrency(remainingAmount)} requires immediate attention.\n\n`;
     
-    message += `\n⚠️ ATTENTION REQUIRED\n`;
-    message += `The outstanding balance of ${formatCurrency(remainingAmount)} is now overdue and requires immediate attention.\n\n`;
-    
-    message += `📅 IMPORTANT NOTES:\n`;
-    message += `1. Product delivery was completed on good faith based on your initial payment\n`;
-    message += `2. The remaining balance was expected to be settled within the agreed terms\n`;
-    message += `3. This outstanding amount is affecting our accounting records\n\n`;
-    
-    message += `💳 SETTLEMENT OPTIONS:\n`;
+    message += `💳 PAYMENT OPTIONS:\n`;
     message += `Please settle the balance using any of these methods:\n`;
     message += `• Mobile Money: 078X XXX XXX\n`;
-    message += `• Bank Transfer: [Your Bank Details]\n`;
-    message += `• Cash Payment: Visit our pharmacy\n`;
-    message += `• Online Payment: [Payment Link if available]\n\n`;
-    
-    message += `⏰ URGENT TIMELINE:\n`;
-    message += `To avoid further actions, please clear the outstanding balance within 24 hours.\n\n`;
+    message += `• Cash Payment: Visit our pharmacy\n\n`;
     
     message += `📞 CONTACT FOR PAYMENT CONFIRMATION:\n`;
     message += `Once payment is made, please send proof of payment to:\n`;
     message += `Email: accounting@yourpharmacy.com\n`;
     message += `Phone: 078X XXX XXX\n\n`;
     
-    message += `We appreciate your prompt attention to this matter.\n\n`;
+    message += `Thank you for your prompt attention to this matter.\n\n`;
     message += `Sincerely,\n`;
-    message += `Accounts Receivable Department\n`;
-    message += `Your Pharmacy Name`;
+    message += `Accounts Receivable Department`;
     
     setReminderMessage(message);
     setShowReminderDialog(true);
@@ -501,13 +570,12 @@ function AccountantInvoices() {
         invoice_id: selectedInvoice.id
       };
       
-      await invoiceService.sendReminder(selectedInvoice.id, reminderData);
+      await accountantService.sendReminder(selectedInvoice.id, reminderData);
       
       toast.success('Reminder sent successfully');
       setShowReminderDialog(false);
       setReminderMessage('');
       setReminderMethod('EMAIL');
-      loadInvoices();
     } catch (error) {
       console.error('Failed to send reminder:', error);
       toast.error(error.response?.data?.error || 'Failed to send reminder');
@@ -519,12 +587,12 @@ function AccountantInvoices() {
 
   const handleDownloadInvoice = async (invoice) => {
     try {
-      const response = await invoiceService.downloadInvoice(invoice.id);
+      const response = await accountantService.downloadInvoice(invoice.id);
       const blob = new Blob([response.data], { type: 'application/pdf' });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `invoice-${invoice.invoice_number}.pdf`;
+      link.download = `invoice-${invoice.invoiceNumber}.pdf`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -554,8 +622,8 @@ function AccountantInvoices() {
       const link = `${window.location.origin}/invoices/${invoice.id}`;
       if (navigator.share) {
         await navigator.share({
-          title: `Invoice ${invoice.invoice_number}`,
-          text: `Invoice ${invoice.invoice_number} for ${invoice.client_name}`,
+          title: `Invoice ${invoice.invoiceNumber}`,
+          text: `Invoice ${invoice.invoiceNumber} for ${invoice.client_name}`,
           url: link,
         });
       } else {
@@ -567,73 +635,121 @@ function AccountantInvoices() {
     }
   };
 
-  const handleDeleteInvoice = async (invoice) => {
-    if (!confirm(`Are you sure you want to delete invoice ${invoice.invoice_number}?`)) return;
-    
-    try {
-      setActionLoading(true);
-      await invoiceService.deleteInvoice(invoice.id);
-      toast.success('Invoice deleted successfully');
-      loadInvoices();
-    } catch (error) {
-      console.error('Failed to delete invoice:', error);
-      toast.error(error.response?.data?.error || 'Failed to delete invoice');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
   const getFilteredInvoices = () => {
     if (filter === 'ALL') return invoices;
     
     return invoices.filter(invoice => {
       if (filter === 'OVERDUE') {
-        return new Date(invoice.due_date) < new Date() && 
-              (invoice.status === 'PENDING' || invoice.status === 'PARTIALLY_PAID');
+        return invoice.due_date && new Date(invoice.due_date) < new Date() && 
+              parseFloat(invoice.dueAmount || 0) > 0;
       }
-      if (filter === 'READY_FOR_DELIVERY') {
-        return invoice.status === 'APPROVED_FOR_DELIVERY';
+      if (filter === 'APPROVED') {
+        return invoice.status === 'APPROVED (Pending Payment)';
+      }
+      if (filter === 'PAID') {
+        return parseFloat(invoice.dueAmount || 0) === 0;
+      }
+      if (filter === 'PARTIALLY_PAID') {
+        return parseFloat(invoice.paidAmount || 0) > 0 && 
+               parseFloat(invoice.dueAmount || 0) > 0;
       }
       return invoice.status === filter;
     });
   };
 
   const getPaymentProgress = (invoice) => {
-    const paid = parseFloat(invoice.approved_amount || 0);
-    const total = parseFloat(invoice.total_amount || 1);
+    const paid = parseFloat(invoice.paidAmount || 0);
+    const total = parseFloat(invoice.totalAmount || 1);
     return Math.round((paid / total) * 100);
   };
 
-  const getDeliveryActions = (invoice) => {
-    if (invoice.status !== 'APPROVED_FOR_DELIVERY') return null;
-
-    const deliveryInfo = invoice.delivery_approved_at ? 
-      `Approved on ${formatDate(invoice.delivery_approved_at)}` : 
-      'Pending delivery';
+  const getDeliveryInfo = (invoice) => {
+    if (invoice.status !== 'APPROVED (Pending Payment)') return null;
 
     return (
       <div className="mt-1">
-        <div className="text-xs text-purple-600 truncate">{deliveryInfo}</div>
-        {invoice.delivery_notes && (
+        <div className="text-xs text-blue-600 truncate">
+          Approved on {formatDate(invoice.approvedAt)}
+        </div>
+        {invoice.notes && (
           <div className="text-xs text-gray-500 truncate">
-            📝 {invoice.delivery_notes}
+            📝 {invoice.notes}
           </div>
         )}
       </div>
     );
   };
 
-  // Check if invoice can be marked as fully paid
+  // Check if invoice can be marked as paid (has remaining balance)
   const canMarkAsPaid = (invoice) => {
-    return invoice.status === 'APPROVED_FOR_DELIVERY' || 
-          invoice.status === 'PARTIALLY_PAID' ||
-          invoice.status === 'PENDING';
+    return parseFloat(invoice.dueAmount || 0) > 0;
+  };
+
+  // Check if payment button should be disabled (ALWAYS DISABLED WHEN FULLY PAID)
+  const isPaymentButtonDisabled = (invoice) => {
+    return parseFloat(invoice.dueAmount || 0) <= 0;
+  };
+
+  // Get available payment actions based on payment option
+  const getPaymentActions = (invoice) => {
+    const remainingAmount = parseFloat(invoice.dueAmount || 0);
+    const paidAmount = parseFloat(invoice.paidAmount || 0);
+    const paymentOption = invoice.paymentOption || 'FULL';
+    
+    // Return empty array if invoice is fully paid
+    if (remainingAmount <= 0) {
+      return [];
+    }
+    
+    const actions = [];
+    
+    // For FULL payment option - only allow full payment
+    if (paymentOption === 'FULL') {
+      actions.push({
+        type: 'FULL',
+        label: 'Mark as Fully Paid',
+        icon: CheckCircle,
+        color: 'green',
+        handler: () => handleOpenApprovePayment(invoice, 'FULL'),
+        disabled: remainingAmount <= 0
+      });
+    }
+    
+    // For PARTIAL payment option - allow both partial and full
+    if (paymentOption === 'PARTIAL') {
+      // Always allow full payment
+      actions.push({
+        type: 'FULL',
+        label: 'Mark as Fully Paid',
+        icon: CheckCircle,
+        color: 'green',
+        handler: () => handleOpenApprovePayment(invoice, 'FULL'),
+        disabled: remainingAmount <= 0
+      });
+      
+      // Allow partial payment if not fully paid and partial option is enabled
+      if (remainingAmount > 0) {
+        actions.push({
+          type: 'PARTIAL',
+          label: 'Add Partial Payment',
+          icon: TrendingUp,
+          color: 'blue',
+          handler: () => handleOpenApprovePayment(invoice, 'PARTIAL'),
+          disabled: false
+        });
+      }
+    }
+    
+    return actions;
   };
 
   // Invoice Actions Dropdown Component
   const InvoiceActionsDropdown = ({ invoice }) => {
-    const remainingAmount = parseFloat(invoice.remaining_amount || 0);
+    const remainingAmount = parseFloat(invoice.dueAmount || 0);
     const paymentProgress = getPaymentProgress(invoice);
+    const paymentOption = invoice.paymentOption || 'FULL';
+    const paymentActions = getPaymentActions(invoice);
+    const isPaid = parseFloat(invoice.dueAmount || 0) <= 0;
     
     return (
       <DropdownMenu>
@@ -653,12 +769,27 @@ function AccountantInvoices() {
         >
           <DropdownMenuLabel className="text-xs font-normal">
             <div className="flex flex-col space-y-1">
-              <span className="font-semibold text-sm">{invoice.invoice_number}</span>
+              <span className="font-semibold text-sm">{invoice.invoiceNumber}</span>
               <span className="text-gray-500">{invoice.client_name}</span>
               <div className="flex items-center justify-between pt-1">
                 <span className="text-xs">Status:</span>
                 {getStatusBadge(invoice)}
               </div>
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-xs">Payment Option:</span>
+                <Badge variant="outline" className={`text-xs ${
+                  paymentOption === 'PARTIAL' ? 'border-blue-500 text-blue-700' : 'border-green-500 text-green-700'
+                }`}>
+                  {paymentOption}
+                </Badge>
+              </div>
+              {isPaid && (
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-xs text-green-600 font-semibold" colSpan={2}>
+                    ✓ Fully Paid
+                  </span>
+                </div>
+              )}
             </div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
@@ -698,35 +829,56 @@ function AccountantInvoices() {
           
           <DropdownMenuSeparator />
           
-          {/* Payment Actions Group */}
-          <DropdownMenuLabel className="text-xs font-semibold text-gray-700">
-            Payment Actions
-          </DropdownMenuLabel>
-          
-          {remainingAmount > 0 && canMarkAsPaid(invoice) && (
+          {/* Payment Actions Group - Only show if there are payment actions */}
+          {paymentActions.length > 0 && (
             <>
-              <DropdownMenuItem 
-                onClick={() => handleOpenApprovePayment(invoice, 'FULL')}
-                className="text-green-600 hover:text-green-700 hover:bg-green-50"
-              >
-                <CheckCircle className="mr-2 h-4 w-4" />
-                Mark as Fully Paid
-                <div className="ml-auto text-xs font-semibold">
-                  {formatCurrency(remainingAmount)}
-                </div>
-              </DropdownMenuItem>
+              <DropdownMenuLabel className="text-xs font-semibold text-gray-700">
+                Payment Actions
+              </DropdownMenuLabel>
               
-              <DropdownMenuItem 
-                onClick={() => handleOpenApprovePayment(invoice, 'PARTIAL')}
-                className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-              >
-                <TrendingUp className="mr-2 h-4 w-4" />
-                Add Partial Payment
-              </DropdownMenuItem>
+              {paymentActions.map((action, index) => (
+                <DropdownMenuItem 
+                  key={index}
+                  onClick={!isPaid ? action.handler : undefined}
+                  className={cn(
+                    isPaid 
+                      ? "opacity-50 cursor-not-allowed text-gray-400" 
+                      : `text-${action.color}-600 hover:text-${action.color}-700 hover:bg-${action.color}-50`
+                  )}
+                  disabled={isPaid}
+                >
+                  <action.icon className={cn(
+                    "mr-2 h-4 w-4",
+                    isPaid ? "text-gray-400" : ""
+                  )} />
+                  {action.label}
+                  {action.type === 'FULL' && !isPaid && (
+                    <div className="ml-auto text-xs font-semibold">
+                      {formatCurrency(remainingAmount)}
+                    </div>
+                  )}
+                  {isPaid && (
+                    <div className="ml-auto text-xs text-gray-400">
+                      (Paid)
+                    </div>
+                  )}
+                </DropdownMenuItem>
+              ))}
             </>
           )}
           
-          {invoice.status === 'APPROVED_FOR_DELIVERY' && remainingAmount > 0 && (
+          {/* Show message when invoice is paid */}
+          {isPaid && paymentActions.length === 0 && (
+            <div className="px-2 py-3 text-xs text-center text-gray-500">
+              <CheckCircle2 className="h-4 w-4 mx-auto mb-1 text-green-500" />
+              Invoice is fully paid
+            </div>
+          )}
+          
+          {/* Reminder - Only for PARTIAL payment option with remaining amount and not paid */}
+          {!isPaid && paymentOption === 'PARTIAL' && 
+           invoice.status === 'APPROVED (Pending Payment)' && 
+           remainingAmount > 0 && (
             <DropdownMenuItem 
               onClick={() => handleOpenReminder(invoice)}
               className="text-red-600 hover:text-red-700 hover:bg-red-50"
@@ -739,8 +891,8 @@ function AccountantInvoices() {
             </DropdownMenuItem>
           )}
           
-          {/* Quick Payment Methods Submenu */}
-          {remainingAmount > 0 && (
+          {/* Quick Payment Methods Submenu - Only show if not paid and there are available payment actions */}
+          {!isPaid && remainingAmount > 0 && paymentActions.length > 0 && (
             <DropdownMenuSub>
               <DropdownMenuSubTrigger className="text-blue-600 hover:text-blue-700">
                 <CreditCardIcon className="mr-2 h-4 w-4" />
@@ -748,65 +900,56 @@ function AccountantInvoices() {
               </DropdownMenuSubTrigger>
               <DropdownMenuPortal>
                 <DropdownMenuSubContent>
-                  <DropdownMenuItem onClick={() => {
-                    handleOpenApprovePayment(invoice, 'FULL');
-                    setPaymentDetails(prev => ({
-                      ...prev,
-                      paymentMethod: 'CASH'
-                    }));
-                  }}>
+                  {/* Always show FULL cash payment option */}
+                  <DropdownMenuItem 
+                    onClick={() => {
+                      handleOpenApprovePayment(invoice, 'FULL');
+                      setPaymentDetails(prev => ({
+                        ...prev,
+                        paymentMethod: 'CASH'
+                      }));
+                    }}
+                  >
                     <DollarSign className="mr-2 h-4 w-4" />
                     Full Cash Payment
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => {
-                    handleOpenApprovePayment(invoice, 'PARTIAL');
-                    setPaymentDetails(prev => ({
-                      ...prev,
-                      paymentMethod: 'MOBILE_MONEY'
-                    }));
-                  }}>
-                    <SmartphoneIcon className="mr-2 h-4 w-4" />
-                    Partial Mobile Money
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => {
-                    handleOpenApprovePayment(invoice, 'FULL');
-                    setPaymentDetails(prev => ({
-                      ...prev,
-                      paymentMethod: 'BANK_TRANSFER'
-                    }));
-                  }}>
-                    <CreditCard className="mr-2 h-4 w-4" />
-                    Full Bank Transfer
-                  </DropdownMenuItem>
+                  
+                  {/* For PARTIAL payment option invoices, show partial quick payment options */}
+                  {paymentOption === 'PARTIAL' && (
+                    <>
+                      <DropdownMenuItem 
+                        onClick={() => {
+                          handleOpenApprovePayment(invoice, 'PARTIAL');
+                          setPaymentDetails(prev => ({
+                            ...prev,
+                            paymentMethod: 'MOBILE_MONEY'
+                          }));
+                        }}
+                      >
+                        <SmartphoneIcon className="mr-2 h-4 w-4" />
+                        Partial Mobile Money
+                      </DropdownMenuItem>
+                      
+                      <DropdownMenuItem 
+                        onClick={() => {
+                          handleOpenApprovePayment(invoice, 'PARTIAL');
+                          setPaymentDetails(prev => ({
+                            ...prev,
+                            paymentMethod: 'BANK_TRANSFER'
+                          }));
+                        }}
+                      >
+                        <CreditCard className="mr-2 h-4 w-4" />
+                        Partial Bank Transfer
+                      </DropdownMenuItem>
+                    </>
+                  )}
                 </DropdownMenuSubContent>
               </DropdownMenuPortal>
             </DropdownMenuSub>
           )}
           
-          {/* View Payment History */}
-          {invoice.Payments && invoice.Payments.length > 0 && (
-            <DropdownMenuItem onClick={() => {
-              setSelectedInvoice(invoice);
-              setShowViewDialog(true);
-            }}>
-              <Receipt className="mr-2 h-4 w-4" />
-              View Payment History
-              <div className="ml-auto text-xs">
-                {invoice.Payments.length} payment(s)
-              </div>
-            </DropdownMenuItem>
-          )}
-          
           <DropdownMenuSeparator />
-          
-          {/* Dangerous Actions */}
-          <DropdownMenuItem 
-            onClick={() => handleDeleteInvoice(invoice)}
-            className="text-red-600 hover:text-red-700 hover:bg-red-50"
-          >
-            <Trash2 className="mr-2 h-4 w-4" />
-            Delete Invoice
-          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     );
@@ -814,13 +957,16 @@ function AccountantInvoices() {
 
   // Mobile invoice card view with dropdown
   const renderMobileInvoiceCard = (invoice) => {
-    const isOverdue = new Date(invoice.due_date) < new Date() && 
-                    (invoice.status === 'PENDING' || invoice.status === 'PARTIALLY_PAID');
+    const isOverdue = invoice.due_date && new Date(invoice.due_date) < new Date() && 
+                    parseFloat(invoice.dueAmount || 0) > 0;
     const paymentProgress = getPaymentProgress(invoice);
-    const remainingAmount = parseFloat(invoice.remaining_amount || 0);
+    const remainingAmount = parseFloat(invoice.dueAmount || 0);
+    const paidAmount = parseFloat(invoice.paidAmount || 0);
+    const paymentOption = invoice.paymentOption || 'FULL';
+    const isPaid = remainingAmount <= 0;
     
     return (
-      <Card key={invoice.id} className={`mb-3 ${isOverdue ? 'border-red-200' : ''}`}>
+      <Card key={invoice.id} className={`mb-3 ${isOverdue ? 'border-red-200' : ''} ${isPaid ? 'border-green-200 bg-green-50/30' : ''}`}>
         <CardContent className="pt-4">
           <div className="space-y-3">
             {/* Header */}
@@ -828,7 +974,7 @@ function AccountantInvoices() {
               <div>
                 <div className="flex items-center space-x-2">
                   <FileText className="h-4 w-4 text-blue-500" />
-                  <div className="font-bold">{invoice.invoice_number}</div>
+                  <div className="font-bold">{invoice.invoiceNumber}</div>
                 </div>
                 <div className="text-sm text-gray-500">{invoice.client_name}</div>
               </div>
@@ -836,6 +982,15 @@ function AccountantInvoices() {
                 {getStatusBadge(invoice)}
                 <InvoiceActionsDropdown invoice={invoice} />
               </div>
+            </div>
+            
+            {/* Payment Option Badge */}
+            <div className="flex justify-end">
+              <Badge variant="outline" className={`text-xs ${
+                paymentOption === 'PARTIAL' ? 'border-blue-500 text-blue-700' : 'border-green-500 text-green-700'
+              }`}>
+                {paymentOption} Payment
+              </Badge>
             </div>
             
             {/* Client Info */}
@@ -848,24 +1003,26 @@ function AccountantInvoices() {
                 <span className="text-gray-600">Created:</span>
                 <span className="font-medium">{formatDate(invoice.createdAt)}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Due Date:</span>
-                <span className={`font-medium ${isOverdue ? 'text-red-600' : ''}`}>
-                  {formatDate(invoice.due_date)}
-                </span>
-              </div>
+              {invoice.due_date && (
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Due Date:</span>
+                  <span className={`font-medium ${isOverdue ? 'text-red-600' : ''}`}>
+                    {formatDate(invoice.due_date)}
+                  </span>
+                </div>
+              )}
             </div>
             
             {/* Amounts */}
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-gray-50 p-2 rounded">
                 <div className="text-xs text-gray-600">Total Amount</div>
-                <div className="font-bold text-lg">{formatCurrency(invoice.total_amount)}</div>
+                <div className="font-bold text-lg">{formatCurrency(invoice.totalAmount)}</div>
               </div>
-              <div className={`p-2 rounded ${remainingAmount > 0 ? 'bg-red-50' : 'bg-green-50'}`}>
+              <div className={`p-2 rounded ${isPaid ? 'bg-green-50' : (remainingAmount > 0 ? 'bg-red-50' : 'bg-green-50')}`}>
                 <div className="text-xs text-gray-600">Balance Due</div>
-                <div className={`font-bold text-lg ${remainingAmount > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                  {formatCurrency(remainingAmount)}
+                <div className={`font-bold text-lg ${isPaid ? 'text-green-600' : (remainingAmount > 0 ? 'text-red-600' : 'text-green-600')}`}>
+                  {isPaid ? '0' : formatCurrency(remainingAmount)}
                 </div>
               </div>
             </div>
@@ -874,34 +1031,45 @@ function AccountantInvoices() {
             <div className="space-y-1">
               <div className="flex justify-between text-sm">
                 <span>Payment Progress</span>
-                <span className="font-medium">{paymentProgress}%</span>
+                <span className="font-medium">{isPaid ? '100' : paymentProgress}%</span>
               </div>
               <div className="w-full bg-gray-200 rounded-full h-2">
                 <div 
                   className={`h-2 rounded-full ${
-                    paymentProgress === 100 ? 'bg-green-600' : 
-                    paymentProgress > 0 ? 'bg-blue-600' : 'bg-gray-300'
+                    isPaid ? 'bg-green-600' : 
+                    (paymentProgress === 100 ? 'bg-green-600' : 
+                    paymentProgress > 0 ? 'bg-blue-600' : 'bg-gray-300')
                   }`}
-                  style={{ width: `${paymentProgress}%` }}
+                  style={{ width: `${isPaid ? 100 : paymentProgress}%` }}
                 />
               </div>
               <div className="text-xs text-gray-500 text-center">
-                {formatCurrency(invoice.approved_amount)} of {formatCurrency(invoice.total_amount)}
+                {formatCurrency(paidAmount)} of {formatCurrency(invoice.totalAmount)}
               </div>
             </div>
             
-            {/* Delivery Info (if applicable) */}
-            {invoice.status === 'APPROVED_FOR_DELIVERY' && (
-              <div className="bg-purple-50 p-2 rounded border border-purple-100">
+            {/* Approval Info (if applicable) */}
+            {invoice.status === 'APPROVED (Pending Payment)' && (
+              <div className="bg-blue-50 p-2 rounded border border-blue-100">
                 <div className="flex items-center space-x-1">
-                  <Package className="h-3 w-3 text-purple-600" />
-                  <span className="text-xs font-medium text-purple-700">Ready for Delivery</span>
+                  <CheckCircle className="h-3 w-3 text-blue-600" />
+                  <span className="text-xs font-medium text-blue-700">Approved</span>
                 </div>
-                {invoice.delivery_approved_at && (
-                  <div className="text-xs text-purple-600 mt-1">
-                    Approved: {formatDate(invoice.delivery_approved_at)}
+                {invoice.approvedAt && (
+                  <div className="text-xs text-blue-600 mt-1">
+                    Approved: {formatDate(invoice.approvedAt)}
                   </div>
                 )}
+              </div>
+            )}
+            
+            {/* Paid indicator */}
+            {isPaid && (
+              <div className="bg-green-50 p-2 rounded border border-green-200">
+                <div className="flex items-center justify-center space-x-1">
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  <span className="text-sm font-medium text-green-700">Fully Paid</span>
+                </div>
               </div>
             )}
           </div>
@@ -912,7 +1080,7 @@ function AccountantInvoices() {
 
   // Step 1: Payment Type Selection
   const renderStep1 = () => (
-    <div className="space-y-6 pb-24"> {/* Added padding for sticky buttons */}
+    <div className="space-y-6 pb-24">
       <div className="text-center">
         <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-blue-100 mb-3">
           <Banknote className="h-6 w-6 text-blue-600" />
@@ -950,54 +1118,57 @@ function AccountantInvoices() {
               </p>
               {selectedInvoice && (
                 <div className="mt-2 text-sm font-medium text-green-600">
-                  Balance: {formatCurrency(selectedInvoice.remaining_amount)}
+                  Balance: {formatCurrency(selectedInvoice.dueAmount)}
                 </div>
               )}
             </div>
           </div>
         </button>
 
-        <button
-          type="button"
-          onClick={() => setPaymentType('PARTIAL')}
-          className={cn(
-            "p-4 rounded-lg border-2 transition-all duration-200 text-left",
-            paymentType === 'PARTIAL'
-              ? "border-blue-500 bg-blue-50"
-              : "border-gray-200 hover:border-blue-300 hover:bg-gray-50"
-          )}
-        >
-          <div className="flex items-start space-x-3">
-            <div className={cn(
-              "flex-shrink-0 w-6 h-6 rounded-full border flex items-center justify-center",
-              paymentType === 'PARTIAL' 
-                ? "border-blue-500 bg-blue-500" 
-                : "border-gray-300"
-            )}>
-              {paymentType === 'PARTIAL' && <Check className="h-4 w-4 text-white" />}
+        {/* Only show partial payment option if the invoice allows partial payments */}
+        {selectedInvoice?.paymentOption === 'PARTIAL' && (
+          <button
+            type="button"
+            onClick={() => setPaymentType('PARTIAL')}
+            className={cn(
+              "p-4 rounded-lg border-2 transition-all duration-200 text-left",
+              paymentType === 'PARTIAL'
+                ? "border-blue-500 bg-blue-50"
+                : "border-gray-200 hover:border-blue-300 hover:bg-gray-50"
+            )}
+          >
+            <div className="flex items-start space-x-3">
+              <div className={cn(
+                "flex-shrink-0 w-6 h-6 rounded-full border flex items-center justify-center",
+                paymentType === 'PARTIAL' 
+                  ? "border-blue-500 bg-blue-500" 
+                  : "border-gray-300"
+              )}>
+                {paymentType === 'PARTIAL' && <Check className="h-4 w-4 text-white" />}
+              </div>
+              <div>
+                <div className="font-semibold text-gray-900">Partial Payment</div>
+                <p className="text-sm text-gray-500 mt-1">
+                  Record a partial payment. Invoice will remain partially paid status.
+                </p>
+                {selectedInvoice && (
+                  <div className="mt-2 text-sm text-gray-600">
+                    Current paid: {formatCurrency(selectedInvoice.paidAmount)}
+                  </div>
+                )}
+              </div>
             </div>
-            <div>
-              <div className="font-semibold text-gray-900">Partial Payment</div>
-              <p className="text-sm text-gray-500 mt-1">
-                Record a partial payment. Invoice will remain partially paid status.
-              </p>
-              {selectedInvoice && (
-                <div className="mt-2 text-sm text-gray-600">
-                  Current paid: {formatCurrency(selectedInvoice.approved_amount)}
-                </div>
-              )}
-            </div>
-          </div>
-        </button>
+          </button>
+        )}
       </div>
 
       <div className="bg-gray-50 p-4 rounded-lg">
         <div className="flex items-center text-sm">
           <Info className="h-4 w-4 text-gray-400 mr-2" />
           <span className="text-gray-600">
-            {paymentType === 'FULL' 
-              ? 'Full payment will change invoice status to PAID.'
-              : 'Partial payment will keep the invoice as PARTIALLY_PAID.'}
+            {selectedInvoice?.paymentOption === 'PARTIAL' 
+              ? 'This invoice allows partial payments. You can choose either full or partial payment.'
+              : 'This invoice requires full payment. Only full payment option is available.'}
           </span>
         </div>
       </div>
@@ -1006,7 +1177,7 @@ function AccountantInvoices() {
 
   // Step 2: Amount & Method
   const renderStep2 = () => (
-    <div className="space-y-6 pb-24"> {/* Added padding for sticky buttons */}
+    <div className="space-y-6 pb-24">
       <div className="text-center">
         <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-blue-100 mb-3">
           <CreditCardIcon2 className="h-6 w-6 text-blue-600" />
@@ -1022,12 +1193,26 @@ function AccountantInvoices() {
         <div className="grid grid-cols-2 gap-4">
           <div>
             <div className="text-xs font-medium text-gray-600">Invoice</div>
-            <div className="font-bold">{selectedInvoice?.invoice_number}</div>
+            <div className="font-bold">{selectedInvoice?.invoiceNumber}</div>
           </div>
           <div>
             <div className="text-xs font-medium text-gray-600">Balance Due</div>
             <div className="font-bold text-red-600">
-              {formatCurrency(selectedInvoice?.remaining_amount || 0)}
+              {formatCurrency(selectedInvoice?.dueAmount || 0)}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs font-medium text-gray-600">Payment Option</div>
+            <Badge variant="outline" className={`text-xs ${
+              selectedInvoice?.paymentOption === 'PARTIAL' ? 'border-blue-500 text-blue-700' : 'border-green-500 text-green-700'
+            }`}>
+              {selectedInvoice?.paymentOption || 'FULL'}
+            </Badge>
+          </div>
+          <div>
+            <div className="text-xs font-medium text-gray-600">Amount Paid</div>
+            <div className="font-bold text-green-600">
+              {formatCurrency(selectedInvoice?.paidAmount || 0)}
             </div>
           </div>
         </div>
@@ -1050,7 +1235,7 @@ function AccountantInvoices() {
             })}
             className="pl-10"
             min="0.01"
-            max={selectedInvoice?.remaining_amount}
+            max={selectedInvoice?.dueAmount}
             step="0.01"
             placeholder="0.00"
           />
@@ -1079,7 +1264,7 @@ function AccountantInvoices() {
               if (selectedInvoice) {
                 setPaymentDetails(prev => ({
                   ...prev,
-                  amount: selectedInvoice.remaining_amount
+                  amount: selectedInvoice.dueAmount
                 }));
                 setPaymentType('FULL');
               }
@@ -1155,7 +1340,7 @@ function AccountantInvoices() {
 
   // Step 3: Review & Confirm
   const renderStep3 = () => (
-    <div className="space-y-6 pb-24"> {/* Added padding for sticky buttons */}
+    <div className="space-y-6 pb-24">
       <div className="text-center">
         <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-green-100 mb-3">
           <ShieldCheck className="h-6 w-6 text-green-600" />
@@ -1169,7 +1354,7 @@ function AccountantInvoices() {
       {/* Invoice Summary */}
       <div className="border rounded-lg p-4">
         <div className="flex items-center justify-between mb-4">
-          <div className="font-bold">{selectedInvoice?.invoice_number}</div>
+          <div className="font-bold">{selectedInvoice?.invoiceNumber}</div>
           <div className="text-sm text-gray-500">{selectedInvoice?.client_name}</div>
         </div>
         
@@ -1235,7 +1420,7 @@ function AccountantInvoices() {
             <span>
               {paymentType === 'FULL' 
                 ? 'Change invoice status to PAID'
-                : 'Update invoice balance and keep as PARTIALLY_PAID'}
+                : 'Update invoice balance and keep as partially paid'}
             </span>
           </li>
           <li className="flex items-start">
@@ -1415,17 +1600,12 @@ function AccountantInvoices() {
               <SelectContent>
                 <SelectItem value="ALL">All Invoices</SelectItem>
                 <SelectItem value="PENDING">Pending</SelectItem>
+                <SelectItem value="APPROVED">Approved</SelectItem>
                 <SelectItem value="PARTIALLY_PAID">Partially Paid</SelectItem>
-                <SelectItem value="APPROVED_FOR_DELIVERY">Ready for Delivery</SelectItem>
                 <SelectItem value="PAID">Paid</SelectItem>
                 <SelectItem value="OVERDUE">Overdue</SelectItem>
               </SelectContent>
             </Select>
-            <Button className="h-10">
-              <FileText className="h-4 w-4 mr-1 sm:mr-2" />
-              <span className="hidden sm:inline">Create Invoice</span>
-              <span className="sm:hidden">Create</span>
-            </Button>
           </div>
         </div>
 
@@ -1457,30 +1637,30 @@ function AccountantInvoices() {
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2 p-3 sm:p-4">
-              <CardTitle className="text-xs sm:text-sm font-medium">Part Paid</CardTitle>
-              <DollarSign className="h-4 w-4 text-blue-500" />
+              <CardTitle className="text-xs sm:text-sm font-medium">Approved</CardTitle>
+              <CheckCircle className="h-4 w-4 text-blue-500" />
             </CardHeader>
             <CardContent className="p-3 sm:p-4 pt-0">
-              <div className="text-xl sm:text-2xl font-bold text-blue-600">{stats.partiallyPaid}</div>
-              <p className="text-xs text-muted-foreground truncate">Partial payments</p>
+              <div className="text-xl sm:text-2xl font-bold text-blue-600">{stats.approved}</div>
+              <p className="text-xs text-muted-foreground truncate">Approved invoices</p>
             </CardContent>
           </Card>
 
           <Card className="hidden sm:block">
             <CardHeader className="flex flex-row items-center justify-between pb-2 p-3 sm:p-4">
-              <CardTitle className="text-xs sm:text-sm font-medium">For Delivery</CardTitle>
-              <Package className="h-4 w-4 text-purple-500" />
+              <CardTitle className="text-xs sm:text-sm font-medium">Part Paid</CardTitle>
+              <TrendingUp className="h-4 w-4 text-purple-500" />
             </CardHeader>
             <CardContent className="p-3 sm:p-4 pt-0">
-              <div className="text-xl sm:text-2xl font-bold text-purple-600">{stats.approvedForDelivery}</div>
-              <p className="text-xs text-muted-foreground">Pending delivery</p>
+              <div className="text-xl sm:text-2xl font-bold text-purple-600">{stats.partiallyPaid}</div>
+              <p className="text-xs text-muted-foreground">Partial payments</p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2 p-3 sm:p-4">
               <CardTitle className="text-xs sm:text-sm font-medium">Paid</CardTitle>
-              <CheckCircle className="h-4 w-4 text-green-500" />
+              <CheckCircle2 className="h-4 w-4 text-green-500" />
             </CardHeader>
             <CardContent className="p-3 sm:p-4 pt-0">
               <div className="text-xl sm:text-2xl font-bold text-green-600">{stats.paid}</div>
@@ -1521,20 +1701,6 @@ function AccountantInvoices() {
                   {filteredInvoices.length} invoice(s) found • {filter === 'ALL' ? 'All' : filter.replace('_', ' ')}
                 </CardDescription>
               </div>
-              <div className="flex items-center text-xs sm:text-sm text-gray-500">
-                <div className="flex items-center mr-4">
-                  <Smartphone className="h-3 w-3 mr-1" />
-                  <span className="hidden sm:inline">Mobile</span>
-                </div>
-                <div className="flex items-center mr-4">
-                  <Tablet className="h-3 w-3 mr-1" />
-                  <span className="hidden sm:inline">Tablet</span>
-                </div>
-                <div className="flex items-center">
-                  <Monitor className="h-3 w-3 mr-1" />
-                  <span className="hidden sm:inline">Desktop</span>
-                </div>
-              </div>
             </div>
           </CardHeader>
           <CardContent className="p-4 sm:p-6 pt-0">
@@ -1558,23 +1724,26 @@ function AccountantInvoices() {
                         <TableHead className="px-3 py-2">Invoice</TableHead>
                         <TableHead className="px-3 py-2">Client</TableHead>
                         <TableHead className="px-3 py-2">Amount</TableHead>
-                        <TableHead className="px-3 py-2">Status</TableHead>
+                        <TableHead className="px-3 py-2">Status/Payment</TableHead>
                         <TableHead className="px-3 py-2 text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {filteredInvoices.map((invoice) => {
-                        const isOverdue = new Date(invoice.due_date) < new Date() && 
-                                        (invoice.status === 'PENDING' || invoice.status === 'PARTIALLY_PAID');
-                        const remainingAmount = parseFloat(invoice.remaining_amount || 0);
+                        const isOverdue = invoice.due_date && new Date(invoice.due_date) < new Date() && 
+                                        parseFloat(invoice.dueAmount || 0) > 0;
+                        const remainingAmount = parseFloat(invoice.dueAmount || 0);
+                        const paidAmount = parseFloat(invoice.paidAmount || 0);
+                        const paymentOption = invoice.paymentOption || 'FULL';
+                        const isPaid = remainingAmount <= 0;
                         
                         return (
-                          <TableRow key={invoice.id} className={isOverdue ? 'bg-red-50' : ''}>
+                          <TableRow key={invoice.id} className={isOverdue ? 'bg-red-50' : isPaid ? 'bg-green-50' : ''}>
                             <TableCell className="px-3 py-3">
                               <div>
-                                <div className="font-medium text-sm">{invoice.invoice_number}</div>
+                                <div className="font-medium text-sm">{invoice.invoiceNumber}</div>
                                 <div className="text-xs text-gray-500">
-                                  Due: {formatDate(invoice.due_date)}
+                                  {formatDate(invoice.createdAt)}
                                 </div>
                               </div>
                             </TableCell>
@@ -1590,14 +1759,21 @@ function AccountantInvoices() {
                             </TableCell>
                             <TableCell className="px-3 py-3">
                               <div className="text-sm font-bold">
-                                {formatCurrency(invoice.total_amount)}
+                                {formatCurrency(invoice.totalAmount)}
                               </div>
-                              <div className={`text-xs ${remainingAmount > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                                Balance: {formatCurrency(remainingAmount)}
+                              <div className={`text-xs ${isPaid ? 'text-green-600' : (remainingAmount > 0 ? 'text-red-600' : 'text-green-600')}`}>
+                                {isPaid ? 'Paid' : `Balance: ${formatCurrency(remainingAmount)}`}
                               </div>
                             </TableCell>
                             <TableCell className="px-3 py-3">
-                              {getStatusBadge(invoice)}
+                              <div className="space-y-1">
+                                {getStatusBadge(invoice)}
+                                <Badge variant="outline" className={`text-xs ${
+                                  paymentOption === 'PARTIAL' ? 'border-blue-500 text-blue-700' : 'border-green-500 text-green-700'
+                                }`}>
+                                  {paymentOption}
+                                </Badge>
+                              </div>
                             </TableCell>
                             <TableCell className="px-3 py-3 text-right">
                               <InvoiceActionsDropdown invoice={invoice} />
@@ -1619,29 +1795,31 @@ function AccountantInvoices() {
                         <TableHead className="px-4 py-3">Invoice #</TableHead>
                         <TableHead className="px-4 py-3">Client</TableHead>
                         <TableHead className="px-4 py-3">Date</TableHead>
-                        <TableHead className="px-4 py-3">Due Date</TableHead>
                         <TableHead className="px-4 py-3">Amount</TableHead>
                         <TableHead className="px-4 py-3">Paid</TableHead>
-                        <TableHead className="px-4 py-3">Status</TableHead>
-                        <TableHead className="px-4 py-3">Delivery Info</TableHead>
+                        <TableHead className="px-4 py-3">Status/Payment</TableHead>
+                        <TableHead className="px-4 py-3">Approval Info</TableHead>
                         <TableHead className="px-4 py-3">Balance</TableHead>
                         <TableHead className="px-4 py-3 text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {filteredInvoices.map((invoice) => {
-                        const isOverdue = new Date(invoice.due_date) < new Date() && 
-                                        (invoice.status === 'PENDING' || invoice.status === 'PARTIALLY_PAID');
+                        const isOverdue = invoice.due_date && new Date(invoice.due_date) < new Date() && 
+                                        parseFloat(invoice.dueAmount || 0) > 0;
                         const paymentProgress = getPaymentProgress(invoice);
-                        const remainingAmount = parseFloat(invoice.remaining_amount || 0);
+                        const remainingAmount = parseFloat(invoice.dueAmount || 0);
+                        const paidAmount = parseFloat(invoice.paidAmount || 0);
+                        const paymentOption = invoice.paymentOption || 'FULL';
+                        const isPaid = remainingAmount <= 0;
                         
                         return (
-                          <TableRow key={invoice.id} className={isOverdue ? 'bg-red-50 hover:bg-red-100' : ''}>
+                          <TableRow key={invoice.id} className={isOverdue ? 'bg-red-50 hover:bg-red-100' : isPaid ? 'bg-green-50 hover:bg-green-100' : ''}>
                             <TableCell className="px-4 py-3">
                               <div className="flex items-center space-x-2">
                                 <FileText className="h-4 w-4 text-blue-500" />
                                 <div>
-                                  <div className="font-medium">{invoice.invoice_number}</div>
+                                  <div className="font-medium">{invoice.invoiceNumber}</div>
                                   {isOverdue && (
                                     <div className="text-xs text-red-500">Overdue!</div>
                                   )}
@@ -1651,49 +1829,51 @@ function AccountantInvoices() {
                             <TableCell className="px-4 py-3">
                               <div>
                                 <div className="font-medium">{invoice.client_name}</div>
-                                <div className="text-xs text-gray-500">{invoice.client_email}</div>
                                 <div className="text-xs text-gray-500">{invoice.client_phone}</div>
                               </div>
                             </TableCell>
                             <TableCell className="px-4 py-3">
                               {formatDate(invoice.createdAt)}
                             </TableCell>
-                            <TableCell className="px-4 py-3">
-                              <div className={isOverdue ? 'text-red-600 font-medium' : ''}>
-                                {formatDate(invoice.due_date)}
-                              </div>
-                            </TableCell>
                             <TableCell className="px-4 py-3 font-bold">
-                              {formatCurrency(invoice.total_amount)}
+                              {formatCurrency(invoice.totalAmount)}
                             </TableCell>
                             <TableCell className="px-4 py-3">
                               <div className="space-y-1">
                                 <div className="text-sm font-medium">
-                                  {formatCurrency(invoice.approved_amount)} / {formatCurrency(invoice.total_amount)}
+                                  {formatCurrency(paidAmount)} / {formatCurrency(invoice.totalAmount)}
                                 </div>
                                 <div className="w-full bg-gray-200 rounded-full h-2">
                                   <div 
                                     className={`h-2 rounded-full ${
-                                      paymentProgress === 100 ? 'bg-green-600' : 
-                                      paymentProgress > 0 ? 'bg-blue-600' : 'bg-gray-300'
+                                      isPaid ? 'bg-green-600' : 
+                                      (paymentProgress === 100 ? 'bg-green-600' : 
+                                      paymentProgress > 0 ? 'bg-blue-600' : 'bg-gray-300')
                                     }`}
-                                    style={{ width: `${paymentProgress}%` }}
+                                    style={{ width: `${isPaid ? 100 : paymentProgress}%` }}
                                   />
                                 </div>
                                 <div className="text-xs text-gray-500">
-                                  {paymentProgress}% paid
+                                  {isPaid ? '100% paid' : `${paymentProgress}% paid`}
                                 </div>
                               </div>
                             </TableCell>
                             <TableCell className="px-4 py-3">
-                              {getStatusBadge(invoice)}
+                              <div className="space-y-1">
+                                {getStatusBadge(invoice)}
+                                <Badge variant="outline" className={`text-xs ${
+                                  paymentOption === 'PARTIAL' ? 'border-blue-500 text-blue-700' : 'border-green-500 text-green-700'
+                                }`}>
+                                  {paymentOption}
+                                </Badge>
+                              </div>
                             </TableCell>
                             <TableCell className="px-4 py-3">
-                              {getDeliveryActions(invoice)}
+                              {getDeliveryInfo(invoice)}
                             </TableCell>
                             <TableCell className="px-4 py-3">
-                              <div className={remainingAmount > 0 ? 'text-red-600 font-bold' : 'text-green-600 font-bold'}>
-                                {formatCurrency(remainingAmount)}
+                              <div className={isPaid ? 'text-green-600 font-bold' : (remainingAmount > 0 ? 'text-red-600 font-bold' : 'text-green-600 font-bold')}>
+                                {isPaid ? 'Paid' : formatCurrency(remainingAmount)}
                               </div>
                             </TableCell>
                             <TableCell className="px-4 py-3 text-right">
@@ -1729,9 +1909,14 @@ function AccountantInvoices() {
               {/* Invoice Header */}
               <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start space-y-3 sm:space-y-0">
                 <div>
-                  <h3 className="text-xl sm:text-2xl font-bold">{selectedInvoice.invoice_number}</h3>
+                  <h3 className="text-xl sm:text-2xl font-bold">{selectedInvoice.invoiceNumber}</h3>
                   <div className="flex items-center space-x-2 mt-2">
                     {getStatusBadge(selectedInvoice)}
+                    <Badge variant="outline" className={`text-xs ${
+                      selectedInvoice.paymentOption === 'PARTIAL' ? 'border-blue-500 text-blue-700' : 'border-green-500 text-green-700'
+                    }`}>
+                      {selectedInvoice.paymentOption || 'FULL'} Payment
+                    </Badge>
                   </div>
                 </div>
                 <div className="text-right">
@@ -1754,21 +1939,12 @@ function AccountantInvoices() {
                         <div className="text-sm text-gray-600">Client Name</div>
                       </div>
                     </div>
-                    {selectedInvoice.client_phone && (
+                    {selectedInvoice.client_phone && selectedInvoice.client_phone !== 'N/A' && (
                       <div className="flex items-center space-x-2">
                         <Phone className="h-4 w-4 text-gray-400 flex-shrink-0" />
                         <div className="min-w-0">
                           <div className="font-medium truncate">{selectedInvoice.client_phone}</div>
                           <div className="text-sm text-gray-600">Phone Number</div>
-                        </div>
-                      </div>
-                    )}
-                    {selectedInvoice.client_email && (
-                      <div className="flex items-center space-x-2">
-                        <Mail className="h-4 w-4 text-gray-400 flex-shrink-0" />
-                        <div className="min-w-0">
-                          <div className="font-medium truncate">{selectedInvoice.client_email}</div>
-                          <div className="text-sm text-gray-600">Email Address</div>
                         </div>
                       </div>
                     )}
@@ -1779,96 +1955,99 @@ function AccountantInvoices() {
                   <h4 className="text-sm font-medium text-gray-700 mb-3">Invoice Details</h4>
                   <div className="space-y-2">
                     <div className="flex justify-between">
-                      <span className="text-gray-600">Due Date:</span>
-                      <span className="font-medium">{formatDate(selectedInvoice.due_date)}</span>
-                    </div>
-                    <div className="flex justify-between">
                       <span className="text-gray-600">Total Amount:</span>
-                      <span className="font-bold">{formatCurrency(selectedInvoice.total_amount)}</span>
+                      <span className="font-bold">{formatCurrency(selectedInvoice.totalAmount)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-gray-600">Approved Amount:</span>
-                      <span className="font-bold text-green-600">{formatCurrency(selectedInvoice.approved_amount)}</span>
+                      <span className="text-gray-600">Paid Amount:</span>
+                      <span className="font-bold text-green-600">{formatCurrency(selectedInvoice.paidAmount)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-gray-600">Remaining Amount:</span>
-                      <span className="font-bold text-red-600">{formatCurrency(selectedInvoice.remaining_amount)}</span>
+                      <span className="text-gray-600">Due Amount:</span>
+                      <span className="font-bold text-red-600">{formatCurrency(selectedInvoice.dueAmount)}</span>
                     </div>
-                    {selectedInvoice.status === 'APPROVED_FOR_DELIVERY' && (
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Payment Option:</span>
+                      <span className="font-medium">{selectedInvoice.paymentOption}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Payment Method:</span>
+                      <span className="font-medium">{selectedInvoice.paymentMethod}</span>
+                    </div>
+                    {selectedInvoice.status === 'APPROVED (Pending Payment)' && selectedInvoice.approvedAt && (
                       <>
                         <div className="flex justify-between">
-                          <span className="text-gray-600">Delivery Approved:</span>
-                          <span className="font-medium">{formatDate(selectedInvoice.delivery_approved_at)}</span>
+                          <span className="text-gray-600">Approved At:</span>
+                          <span className="font-medium">{formatDate(selectedInvoice.approvedAt)}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-gray-600">Approved By:</span>
-                          <span className="font-medium truncate">{selectedInvoice.approved_for_delivery_by || 'N/A'}</span>
+                          <span className="font-medium truncate">{selectedInvoice.approvedByName || 'N/A'}</span>
                         </div>
                       </>
+                    )}
+                    {parseFloat(selectedInvoice.dueAmount) === 0 && (
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Status:</span>
+                        <span className="font-medium text-green-600">Fully Paid</span>
+                      </div>
                     )}
                   </div>
                 </div>
               </div>
 
-              {/* Delivery Notes */}
-              {selectedInvoice.delivery_notes && (
+              {/* Items/Products */}
+              {selectedInvoice.items && selectedInvoice.items.length > 0 && (
                 <div>
-                  <h4 className="text-sm font-medium text-gray-700 mb-2">Delivery Notes</h4>
-                  <div className="p-3 bg-purple-50 rounded border border-purple-200">
-                    <p className="text-sm text-purple-700">{selectedInvoice.delivery_notes}</p>
-                  </div>
-                </div>
-              )}
-
-              {/* Associated Payments */}
-              {selectedInvoice.Payments && selectedInvoice.Payments.length > 0 && (
-                <div>
-                  <h4 className="text-sm font-medium text-gray-700 mb-3">Payment History</h4>
+                  <h4 className="text-sm font-medium text-gray-700 mb-3">Items</h4>
                   <div className="border rounded-lg overflow-hidden">
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[300px]">
                         <thead className="bg-gray-50">
                           <tr>
-                            <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">Date</th>
-                            <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">Amount</th>
-                            <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">Method</th>
-                            <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">Status</th>
-                            {!isMobile && (
-                              <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">Reference</th>
-                            )}
+                            <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">Item</th>
+                            <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">Batch</th>
+                            <th className="px-3 py-2 text-right text-xs font-medium text-gray-500">Qty</th>
+                            <th className="px-3 py-2 text-right text-xs font-medium text-gray-500">Unit Price</th>
+                            <th className="px-3 py-2 text-right text-xs font-medium text-gray-500">Subtotal</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200">
-                          {selectedInvoice.Payments.map((payment) => (
-                            <tr key={payment.id}>
+                          {selectedInvoice.items.map((item) => (
+                            <tr key={item.id}>
                               <td className="px-3 py-2 text-xs sm:text-sm">
-                                {formatDate(payment.approved_at || payment.createdAt)}
-                              </td>
-                              <td className="px-3 py-2 text-xs sm:text-sm font-medium">
-                                {formatCurrency(payment.amount)}
-                              </td>
-                              <td className="px-3 py-2 text-xs sm:text-sm">
-                                {payment.payment_method}
+                                <div>
+                                  <div className="font-medium">{item.medicineBrandName}</div>
+                                  <div className="text-xs text-gray-500">{item.medicineGenericName}</div>
+                                </div>
                               </td>
                               <td className="px-3 py-2 text-xs sm:text-sm">
-                                <Badge className={`text-xs ${
-                                  payment.status === 'APPROVED' ? 'bg-green-100 text-green-800' :
-                                  payment.status === 'PENDING' ? 'bg-yellow-100 text-yellow-800' :
-                                  'bg-gray-100 text-gray-800'
-                                }`}>
-                                  {isMobile ? payment.status.substring(0, 1) : payment.status}
-                                </Badge>
+                                {item.batchNumber}
                               </td>
-                              {!isMobile && (
-                                <td className="px-3 py-2 text-xs sm:text-sm">
-                                  {payment.reference_number || '-'}
-                                </td>
-                              )}
+                              <td className="px-3 py-2 text-xs sm:text-sm text-right">
+                                {item.quantity}
+                              </td>
+                              <td className="px-3 py-2 text-xs sm:text-sm text-right">
+                                {formatCurrency(item.unitPrice)}
+                              </td>
+                              <td className="px-3 py-2 text-xs sm:text-sm text-right font-medium">
+                                {formatCurrency(item.subtotal)}
+                              </td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
                     </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Notes */}
+              {selectedInvoice.notes && (
+                <div>
+                  <h4 className="text-sm font-medium text-gray-700 mb-2">Notes</h4>
+                  <div className="p-3 bg-blue-50 rounded border border-blue-200">
+                    <p className="text-sm text-blue-700">{selectedInvoice.notes}</p>
                   </div>
                 </div>
               )}
@@ -1885,9 +2064,10 @@ function AccountantInvoices() {
                   {isMobile ? 'Download' : 'Download PDF'}
                 </Button>
                 
-                {/* Mark as Paid button in view dialog */}
-                {selectedInvoice.remaining_amount > 0 && canMarkAsPaid(selectedInvoice) && (
+                {/* Payment action buttons - disabled when paid */}
+                {parseFloat(selectedInvoice.dueAmount) > 0 && (
                   <>
+                    {/* Full payment button */}
                     <Button
                       variant="outline"
                       size={isMobile ? "sm" : "default"}
@@ -1901,22 +2081,36 @@ function AccountantInvoices() {
                       {isMobile ? 'Full Pay' : 'Mark as Fully Paid'}
                     </Button>
                     
-                    <Button
-                      variant="outline"
-                      size={isMobile ? "sm" : "default"}
-                      className="w-full sm:w-auto bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
-                      onClick={() => {
-                        setShowViewDialog(false);
-                        handleOpenApprovePayment(selectedInvoice, 'PARTIAL');
-                      }}
-                    >
-                      <TrendingUp className="h-4 w-4 mr-2" />
-                      {isMobile ? 'Partial' : 'Add Partial Payment'}
-                    </Button>
+                    {/* Partial payment button - only for PARTIAL payment option */}
+                    {selectedInvoice.paymentOption === 'PARTIAL' && (
+                      <Button
+                        variant="outline"
+                        size={isMobile ? "sm" : "default"}
+                        className="w-full sm:w-auto bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
+                        onClick={() => {
+                          setShowViewDialog(false);
+                          handleOpenApprovePayment(selectedInvoice, 'PARTIAL');
+                        }}
+                      >
+                        <TrendingUp className="h-4 w-4 mr-2" />
+                        {isMobile ? 'Partial' : 'Add Partial Payment'}
+                      </Button>
+                    )}
                   </>
                 )}
                 
-                {selectedInvoice.status === 'APPROVED_FOR_DELIVERY' && selectedInvoice.remaining_amount > 0 && (
+                {/* Show disabled message when paid */}
+                {parseFloat(selectedInvoice.dueAmount) <= 0 && (
+                  <div className="flex items-center text-green-600">
+                    <CheckCircle2 className="h-4 w-4 mr-2" />
+                    <span className="text-sm font-medium">Invoice is fully paid</span>
+                  </div>
+                )}
+                
+                {/* Reminder button only for PARTIAL payment option */}
+                {selectedInvoice.paymentOption === 'PARTIAL' && 
+                 selectedInvoice.status === 'APPROVED (Pending Payment)' && 
+                 parseFloat(selectedInvoice.dueAmount) > 0 && (
                   <Button
                     variant="outline"
                     size={isMobile ? "sm" : "default"}
@@ -1954,7 +2148,7 @@ function AccountantInvoices() {
               Send Payment Reminder
             </DialogTitle>
             <DialogDescription className="text-sm">
-              Send a reminder about outstanding balance for delivered products
+              Send a reminder about outstanding balance
             </DialogDescription>
           </DialogHeader>
           
@@ -1962,12 +2156,14 @@ function AccountantInvoices() {
             <div className="space-y-4">
               <div className="p-3 bg-red-50 rounded-md border border-red-200">
                 <div className="flex items-start space-x-2">
-                  <Truck className="h-5 w-5 text-red-600 mt-0.5 flex-shrink-0" />
+                  <AlertCircle className="h-5 w-5 text-red-600 mt-0.5 flex-shrink-0" />
                   <div className="min-w-0">
-                    <div className="font-medium text-red-800">Product Delivered - Balance Due</div>
+                    <div className="font-medium text-red-800">Outstanding Balance Due</div>
                     <div className="text-sm text-red-600 mt-1">
-                      Invoice {selectedInvoice.invoice_number} products were delivered. 
-                      Client owes {formatCurrency(selectedInvoice.remaining_amount)}.
+                      Invoice {selectedInvoice.invoiceNumber} has an outstanding balance of {formatCurrency(selectedInvoice.dueAmount)}.
+                    </div>
+                    <div className="text-xs text-gray-600 mt-1">
+                      Payment Option: {selectedInvoice.paymentOption}
                     </div>
                   </div>
                 </div>
@@ -1978,19 +2174,19 @@ function AccountantInvoices() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <div className="text-xs sm:text-sm font-medium text-gray-600">To:</div>
-                      <div className="font-medium truncate">{selectedInvoice.client_email}</div>
-                    </div>
-                    <div>
-                      <div className="text-xs sm:text-sm font-medium text-gray-600">Invoice:</div>
-                      <div className="font-bold">{selectedInvoice.invoice_number}</div>
-                    </div>
-                    <div>
-                      <div className="text-xs sm:text-sm font-medium text-gray-600">Client:</div>
                       <div className="font-medium truncate">{selectedInvoice.client_name}</div>
                     </div>
                     <div>
+                      <div className="text-xs sm:text-sm font-medium text-gray-600">Invoice:</div>
+                      <div className="font-bold">{selectedInvoice.invoiceNumber}</div>
+                    </div>
+                    <div>
+                      <div className="text-xs sm:text-sm font-medium text-gray-600">Phone:</div>
+                      <div className="font-medium truncate">{selectedInvoice.client_phone}</div>
+                    </div>
+                    <div>
                       <div className="text-xs sm:text-sm font-medium text-gray-600">Balance Due:</div>
-                      <div className="font-bold text-red-600">{formatCurrency(selectedInvoice.remaining_amount)}</div>
+                      <div className="font-bold text-red-600">{formatCurrency(selectedInvoice.dueAmount)}</div>
                     </div>
                   </div>
                 </div>
@@ -2120,13 +2316,18 @@ function AccountantInvoices() {
             <div className="bg-gray-50 p-4 rounded-lg">
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="font-bold">{selectedInvoice?.invoice_number}</div>
+                  <div className="font-bold">{selectedInvoice?.invoiceNumber}</div>
                   <div className="text-sm text-gray-600">{selectedInvoice?.client_name}</div>
+                  <Badge variant="outline" className={`text-xs mt-1 ${
+                    selectedInvoice?.paymentOption === 'PARTIAL' ? 'border-blue-500 text-blue-700' : 'border-green-500 text-green-700'
+                  }`}>
+                    {selectedInvoice?.paymentOption || 'FULL'} Payment
+                  </Badge>
                 </div>
                 <div className="text-right">
                   <div className="text-sm text-gray-600">Remaining Balance</div>
                   <div className="font-bold text-lg text-red-600">
-                    {formatCurrency(selectedInvoice?.remaining_amount || 0)}
+                    {formatCurrency(selectedInvoice?.dueAmount || 0)}
                   </div>
                 </div>
               </div>

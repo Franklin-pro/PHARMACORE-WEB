@@ -90,10 +90,8 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
 
   // FIXED: Handle payment option changes without causing infinite loop
   const handlePaymentOptionChange = useCallback((newPaymentOption) => {
-    
     if (newPaymentOption === 'full') {
       setPaymentOption('full');
-      // Paid amount will be automatically calculated by effectivePaidAmount memo
     } else if (newPaymentOption === 'credit') {
       setPaymentOption('credit');
       setPaidAmount(0);
@@ -116,7 +114,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
         setDueDate(defaultDueDate.toISOString().split('T')[0]);
       }
     }
-  }, [calculateTotal, paidAmount, dueDate]); // FIXED: Removed setPaymentOption from dependencies
+  }, [calculateTotal, paidAmount, dueDate]);
 
   // FIXED: Initialize paid amount on mount
   useEffect(() => {
@@ -124,17 +122,8 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
       isInitialMount.current = false;
       // Initialize with full payment
       setPaymentOption('full');
-      // Don't set paidAmount here - let effectivePaidAmount handle it
     }
   }, []);
-
-  // FIXED: Update paid amount when switching to full payment
-  useEffect(() => {
-    if (paymentOption === 'full') {
-      // For full payment, we don't need to setPaidAmount here
-      // because effectivePaidAmount will return calculateTotal
-    }
-  }, [paymentOption, calculateTotal]);
 
   // Filter medicines based on search
   const filteredMedicines = useMemo(() => 
@@ -168,13 +157,15 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
       const batchesForMedicine = medicineBatches[medicine.id] || [];
       const firstBatch = batchesForMedicine[0];
       
+      const sellingPrice = medicine.selling_price || medicine.price || 0;
+      
       const selectedMedicine = {
         id: medicine.id,
         name: medicine.name,
         generic_name: medicine.generic_name,
-        selling_price: medicine.selling_price,
+        selling_price: sellingPrice,
         saleQuantity: 1,
-        subtotal: medicine.selling_price || 0,
+        subtotal: sellingPrice,
         batch_id: firstBatch?.id || null,
         batch_number: firstBatch?.batch_number || 'N/A',
         ...medicine
@@ -192,6 +183,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
       prev.map(m => {
         if (m.id === medicineId) {
           const totalStock = getMedicineStock(m.id);
+          const sellingPrice = m.selling_price || 0;
           
           let newQuantity = m.saleQuantity;
           
@@ -206,7 +198,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
           return { 
             ...m, 
             saleQuantity: newQuantity,
-            subtotal: newQuantity * (m.selling_price || 0)
+            subtotal: newQuantity * sellingPrice
           };
         }
         return m;
@@ -220,10 +212,14 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
       prev.map(m => {
         if (m.id === medicineId) {
           const batch = (medicineBatches[medicineId] || []).find(b => b.id === batchId);
+          const sellingPrice = batch?.selling_price || m.selling_price || 0;
+          
           return {
             ...m,
             batch_id: batchId,
-            batch_number: batch?.batch_number || 'N/A'
+            batch_number: batch?.batch_number || 'N/A',
+            selling_price: sellingPrice,
+            subtotal: m.saleQuantity * sellingPrice
           };
         }
         return m;
@@ -243,7 +239,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
     setPaymentOption('partial');
   }, [calculateTotal]);
 
-  // Handle form submission
+  // Handle form submission - FIXED VERSION
   const handleSubmit = async (e) => {
     e.preventDefault();
     
@@ -261,11 +257,14 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
     setLoading(true);
     
     try {
-      // Format items for backend
+      // Format items for backend - FIXED: Include unit_price and subtotal
       const items = selectedMedicines.map(medicine => ({
         medicine_id: medicine.id,
         quantity: medicine.saleQuantity,
         batch_id: medicine.batch_id,
+        unit_price: medicine.selling_price || 0,
+        subtotal: medicine.subtotal || (medicine.saleQuantity * (medicine.selling_price || 0)),
+        discount: 0
       }));
 
       // Determine actual payment option based on amounts
@@ -280,19 +279,24 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
 
       const saleData = {
         invoice_number: invoiceNumber,
-        customer_name: customerName,
-        customer_phone: customerPhone,
+        customerName: customerName || 'Walk-in Customer',
+        customerPhone: customerPhone,
         items: items,
         discount: parseFloat(discount) || 0,
         payment_method: paymentMethod,
-        paid_amount: effectivePaidAmount,
+        paidAmount: effectivePaidAmount,
         due_date: (actualPaymentOption === 'partial' || actualPaymentOption === 'credit') && dueDate ? dueDate : null,
         notes: notes || `Invoice: ${invoiceNumber}`,
         payment_option: actualPaymentOption,
         payment_details: {
           reference_number: referenceNumber || undefined
-        }
+        },
+        // Also include calculated totals to ensure backend has correct values
+        subtotal: calculateSubtotal,
+        totalAmount: calculateTotal,
+        dueAmount: calculateDueAmount
       };
+      console.log('Submitting sale data:', saleData);
       
       await onSubmit(saleData);
     } catch (error) {
@@ -475,8 +479,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                                     {batchesForMedicine.map(batch => (
                                       <SelectItem key={batch.id} value={batch.id}>
                                         Batch: {batch.batch_number} 
-                                        (Exp: {new Date(batch.expiry_date).toLocaleDateString()}) 
-                                        - Stock: {batch.quantity}
+                                        - Stock: {batch.quantity} - Price: {formatCurrency(batch.selling_price)}
                                       </SelectItem>
                                     ))}
                                   </SelectContent>

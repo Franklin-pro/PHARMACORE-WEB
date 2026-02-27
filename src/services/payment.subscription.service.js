@@ -4,8 +4,8 @@ export const subscriptionPaymentService = {
   // Initiate MTN Mobile Money payment
   initiatePayment: async (planId, billingCycle, phoneNumber, email) => {
     try {
-      const response = await api.post('/subscriptions/payment/initiate', {
-        plan_id: planId,
+      const response = await api.post('/subscriptions/payment/', {
+        planId: planId,
         billing_cycle: billingCycle,
         phone_number: phoneNumber,
         email: email
@@ -17,12 +17,9 @@ export const subscriptionPaymentService = {
   },
 
   // Verify payment status
-  verifyPayment: async (transactionId, planId) => {
+  verifyPayment: async (transactionId) => {
     try {
-      const response = await api.post('/subscriptions/payment/verify', {
-        transaction_id: transactionId,
-        plan_id: planId
-      });
+      const response = await api.get(`/subscriptions/payment-status/${transactionId}/`);
       return response.data;
     } catch (error) {
       throw error.response?.data || error.message;
@@ -32,7 +29,7 @@ export const subscriptionPaymentService = {
   // Get payment history
   getPaymentHistory: async () => {
     try {
-      const response = await api.get('/subscriptions/payment/history');
+      const response = await api.get('/subscriptions/history/');
       return response.data;
     } catch (error) {
       throw error.response?.data || error.message;

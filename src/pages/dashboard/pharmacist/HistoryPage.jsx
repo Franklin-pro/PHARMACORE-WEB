@@ -25,6 +25,7 @@ import { toast } from 'sonner';
 import { useCurrency } from '../../../hooks/useCurrency';
 import { paymentService } from '../../../services/payment.service';
 import { financeService } from '../../../services/finance.service';
+import { pharmacistService } from '../../../services/pharmacist.service';
 import { useNavigate } from 'react-router-dom';
 
 export const HistoryPage = () => {
@@ -50,8 +51,12 @@ export const HistoryPage = () => {
   const loadHistory = async () => {
     try {
       setLoading(true);
-      const response = await financeService.getHistory();
-      
+      const [approvalRes, historyRes] = await Promise.all([
+        pharmacistService.getApprovalHistory(),
+        pharmacistService.getApprovalHistorySummary()
+      ]);
+
+      const response = approvalRes ?? historyRes;
       console.log('API Response:', response); // Debug log
       
       // Based on your data structure, approved_sales is nested in data.data.approved_sales
