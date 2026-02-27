@@ -167,8 +167,25 @@ function History() {
     }
   }
 
+  const refreshNotifications = async () => {
+    try {
+      const notifications = await accountantService.getNotifications()
+      setHistoryData(prev => ({
+        ...prev,
+        notifications: notifications?.results || []
+      }))
+    } catch (error) {
+      console.error('Error refreshing notifications:', error)
+    }
+  }
+
   useEffect(() => {
     getHistory()
+  }, [])
+
+  useEffect(() => {
+    const intervalId = setInterval(refreshNotifications, 30000)
+    return () => clearInterval(intervalId)
   }, [])
 
   // Helper function to check if sale is completed

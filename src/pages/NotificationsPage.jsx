@@ -1,23 +1,51 @@
 import React, { useState, useEffect } from 'react'
 import { Bell, Check, Trash2, CheckCheck, Filter, Sun, Moon } from 'lucide-react'
 import { ownerService } from '../services/owner.service'
+import { accountantService } from '../services/accountant.service'
+import { cashierService } from '../services/cashier.service'
+import { storekeeperService } from '../services/storekeeper.service'
+import { pharmacistService } from '../services/pharmacist.service'
 import { DashboardLayout } from '../components/layout/DashboardLayout'
+import { useAuth } from '../hooks/useAuth'
 
 function NotificationsPage() {
+  const { role } = useAuth()
   const [notifications, setNotifications] = useState([])
   const [filter, setFilter] = useState('all')
   const [loading, setLoading] = useState(true)
 
 
   useEffect(() => {
+    if (role === 'SUPER_ADMIN') {
+      setNotifications([])
+      setLoading(false)
+      return
+    }
+
     fetchNotifications()
-  }, [])
+    const intervalId = setInterval(fetchNotifications, 30000)
+    return () => clearInterval(intervalId)
+  }, [role])
 
   const fetchNotifications = async () => {
     try {
       setLoading(true)
-      const data = await ownerService.getNotifications()
-      setNotifications(data.results || data || [])
+      let data = null
+
+      if (role === 'OWNER') {
+        data = await ownerService.getNotifications()
+      } else if (role === 'ACCOUNTANT') {
+        data = await accountantService.getNotifications()
+      } else if (role === 'PHARMACIST') {
+        data = await pharmacistService.getNotifications()
+      } else if (role === 'CASHIER') {
+        data = await cashierService.getNotifications()
+      } else if (role === 'STORE_KEEPER') {
+        data = await storekeeperService.getNotifications()
+      }
+
+      const notificationsData = data?.results || data?.data || data || []
+      setNotifications(Array.isArray(notificationsData) ? notificationsData : [])
     } catch (error) {
       console.error('Failed to fetch notifications:', error)
       setNotifications([])

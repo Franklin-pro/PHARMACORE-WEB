@@ -1,7 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { ownerService } from '../../services/owner.service';
+import { accountantService } from '../../services/accountant.service';
+import { cashierService } from '../../services/cashier.service';
+import { storekeeperService } from '../../services/storekeeper.service';
+import { pharmacistService } from '../../services/pharmacist.service';
 import { 
   Bell, 
   ChevronDown, 
@@ -377,6 +381,8 @@ export const Header = () => {
   const [notifications, setNotifications] = useState([]);
   const [tenants, setTenants] = useState([]);
   const [currentTenant, setCurrentTenant] = useState(null);
+  const notificationsRequestInFlight = useRef(false);
+  const NOTIFICATION_POLL_INTERVAL_MS = 30000;
 
   const isOwner = role === 'OWNER';
   const isSuperAdmin = role === 'SUPER_ADMIN';
@@ -400,11 +406,16 @@ export const Header = () => {
   }, [tenants, tenantId]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    if (!isSuperAdmin) {
-      fetchNotifications();
+    if (isSuperAdmin) {
+      return;
     }
-    return () => controller.abort();
+
+    fetchNotifications();
+    const intervalId = setInterval(() => {
+      fetchNotifications();
+    }, NOTIFICATION_POLL_INTERVAL_MS);
+
+    return () => clearInterval(intervalId);
   }, [isSuperAdmin, role, tenantId]);
 
   // ============================================================================
@@ -432,19 +443,33 @@ export const Header = () => {
   };
 
   const fetchNotifications = async () => {
-    if (isSuperAdmin) return;
+    if (isSuperAdmin || notificationsRequestInFlight.current) return;
 
     try {
+      notificationsRequestInFlight.current = true;
+      let data = null;
+
       if (role === 'OWNER') {
-        const data = await ownerService.getNotifications();
-        const notificationsArray = data?.results || data?.data || [];
-        setNotifications(Array.isArray(notificationsArray) ? notificationsArray : []);
+        data = await ownerService.getNotifications();
+      } else if (role === 'ACCOUNTANT') {
+        data = await accountantService.getNotifications();
+      } else if (role === 'PHARMACIST') {
+        data = await pharmacistService.getNotifications();
+      } else if (role === 'CASHIER') {
+        data = await cashierService.getNotifications();
+      } else if (role === 'STORE_KEEPER') {
+        data = await storekeeperService.getNotifications();
       }
+
+      const notificationsArray = data?.results || data?.data || data || [];
+      setNotifications(Array.isArray(notificationsArray) ? notificationsArray : []);
     } catch (error) {
       if (error.code !== 'ECONNABORTED' && error.code !== 'ERR_CANCELED') {
         console.error('Failed to fetch notifications:', error);
       }
       setNotifications([]);
+    } finally {
+      notificationsRequestInFlight.current = false;
     }
   };
 

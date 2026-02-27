@@ -35,7 +35,6 @@ import { useSubscriptionInitialization } from './hooks/useSubscriptionInit';
 import { SubscriptionStatusGuard } from './components/ui/SubscriptionStatusGuard';
 import Invoices from './pages/dashboard/owner/invoices';
 import AccountantInvoices from './pages/dashboard/accountant/invoices';
-import { ApprovalRequest } from './pages/dashboard/pharmacist/ApprovalRequest';
 import History from './pages/dashboard/accountant/History';
 import HistoryCashier from './pages/dashboard/cashier/History';
 import ForgotPassword from './pages/ForgotPassword';
@@ -198,7 +197,8 @@ function App() {
           <Route path="history" element={<HistoryPage />} />
           <Route path="partial" element={<PartialPayments />} />
           <Route path="invoices" element={<InvoicesPage />} />
-          <Route path="approvals" element={<ApprovalRequest />} />
+          <Route path="expiry" element={<ExpiryAlertsPage />} />
+          <Route path="approvals" element={<Navigate to="/dashboard/pharmacist" replace />} />
         </Route>
 
         <Route path="/dashboard/retail" element={<ProtectedRoute requiredRole="PHARMACIST" />}>

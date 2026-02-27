@@ -26,12 +26,49 @@ import {
 
 export const AccountantDashboard = () => {
   const { formatCurrency } = useCurrency();
+  const toNumber = (value) => parseFloat(value ?? 0) || 0;
+  const getDueAmount = (payment) => toNumber(payment?.dueAmount ?? payment?.due_amount);
+  const getPaidAmount = (payment) => toNumber(payment?.paidAmount ?? payment?.paid_amount);
+  const getDueDate = (payment) =>
+    payment?.dueDate ??
+    payment?.due_date ??
+    payment?.scheduleDueDate ??
+    payment?.schedule_due_date ??
+    payment?.requestedAt ??
+    payment?.requested_at ??
+    payment?.createdAt ??
+    payment?.created_at;
+  const getPaymentOption = (payment) =>
+    payment?.paymentOption ?? payment?.payment_option ?? payment?.status ?? 'UNPAID';
+  const isAccountantApproved = (payment) =>
+    payment?.accountant_approved === true ||
+    payment?.approvedByRole === 'ACCOUNTANT' ||
+    payment?.approved_by_role === 'ACCOUNTANT';
+  const isPaymentOverdue = (payment) => {
+    const option = getPaymentOption(payment);
+    if (option !== 'PARTIAL' || isAccountantApproved(payment)) {
+      return false;
+    }
+
+    // If API already flags overdue state, trust it.
+    if ((payment?.status || '').toUpperCase().includes('OVERDUE')) {
+      return true;
+    }
+
+    const dueDate = getDueDate(payment);
+    if (!dueDate) {
+      return false;
+    }
+
+    return new Date(dueDate) < new Date();
+  };
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
     totalPending: 0,
     totalAmount: 0,
     overduePayments: 0,
+    overdueAmount: 0,
     partialPayments: 0,
     totalPaid: 0
   });
@@ -96,7 +133,9 @@ export const AccountantDashboard = () => {
 
   // Update select all checkbox
   useEffect(() => {
-    const pendingPayments = payments.filter(p => p.paymentOption === 'PARTIAL' && !p.accountant_approved);
+    const pendingPayments = payments.filter(
+      (p) => getPaymentOption(p) === 'PARTIAL' && !isAccountantApproved(p)
+    );
     setSelectAll(pendingPayments.length > 0 && selectedPayments.length === pendingPayments.length);
   }, [selectedPayments, payments]);
 
@@ -104,26 +143,34 @@ export const AccountantDashboard = () => {
     try {
       setLoading(true);
       const response = await accountantService.getInvoices();
-      const paymentData = response?.results || response || [];
+      const rawPaymentData = response?.results || response?.items || response?.data || response || [];
+      const paymentData = Array.isArray(rawPaymentData) ? rawPaymentData : [];
       
       // Calculate statistics
-      const partialPayments = paymentData.filter(p => p.paymentOption === 'PARTIAL' && !p.accountant_approved);
-      const overduePayments = paymentData.filter(p => 
-        p.paymentOption === 'PARTIAL' && new Date(p.due_date) < new Date() && !p.accountant_approved
+      const partialPayments = paymentData.filter(
+        (p) => getPaymentOption(p) === 'PARTIAL' && !isAccountantApproved(p)
       );
+      const overduePayments = paymentData.filter((p) => isPaymentOverdue(p));
       
       const totalPendingAmount = partialPayments.reduce(
-        (sum, p) => sum + parseFloat(p.due_amount || 0), 0
+        (sum, p) => sum + getDueAmount(p), 0
+      );
+
+      const overdueAmount = overduePayments.reduce(
+        (sum, p) => sum + getDueAmount(p), 0
       );
       
-      const totalPaidAmount = paymentData.filter(p => p.paymentOption === 'PAID' || p.accountant_approved)
-        .reduce((sum, p) => sum + parseFloat(p.paid_amount || 0), 0);
+      const totalPaidAmount = paymentData.filter(
+        (p) => getPaymentOption(p) === 'PAID' || isAccountantApproved(p) || getPaidAmount(p) > 0
+      )
+        .reduce((sum, p) => sum + getPaidAmount(p), 0);
 
       setPayments(paymentData);
       setStats({
         totalPending: partialPayments.length,
         totalAmount: totalPendingAmount,
         overduePayments: overduePayments.length,
+        overdueAmount,
         partialPayments: partialPayments.length,
         totalPaid: totalPaidAmount
       });
@@ -151,13 +198,13 @@ export const AccountantDashboard = () => {
   };
 
   const getStatusBadge = (payment) => {
-    const isOverdue = new Date(payment.due_date) < new Date() && payment.paymentOption === 'PARTIAL';
+    const isOverdue = getDueDate(payment) && new Date(getDueDate(payment)) < new Date() && getPaymentOption(payment) === 'PARTIAL';
     
-    if (payment.accountant_approved) {
+    if (isAccountantApproved(payment)) {
       return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Approved</Badge>;
     }
     
-    switch (payment.paymentOption) {
+    switch (getPaymentOption(payment)) {
       case 'PAID':
         return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Paid</Badge>;
       case 'PARTIAL':
@@ -188,7 +235,7 @@ export const AccountantDashboard = () => {
   const handlePaymentSelection = (paymentId, checked) => {
     const payment = payments.find(p => p.id === paymentId);
     // Only allow selection of PARTIAL payments that are not yet approved
-    if (payment && payment.paymentOption === 'PARTIAL' && !payment.accountant_approved) {
+    if (payment && getPaymentOption(payment) === 'PARTIAL' && !isAccountantApproved(payment)) {
       if (checked) {
         setSelectedPayments(prev => [...prev, paymentId]);
       } else {
@@ -198,7 +245,9 @@ export const AccountantDashboard = () => {
   };
 
   const handleSelectAll = (checked) => {
-    const partialPayments = payments.filter(p => p.paymentOption === 'PARTIAL' && !p.accountant_approved);
+    const partialPayments = payments.filter(
+      (p) => getPaymentOption(p) === 'PARTIAL' && !isAccountantApproved(p)
+    );
     if (checked) {
       setSelectedPayments(partialPayments.map(p => p.id));
     } else {
@@ -209,7 +258,7 @@ export const AccountantDashboard = () => {
   const calculateSelectedTotal = () => {
     return selectedPayments.reduce((total, paymentId) => {
       const payment = payments.find(p => p.id === paymentId);
-      return total + (payment ? parseFloat(payment.due_amount) : 0);
+      return total + (payment ? getDueAmount(payment) : 0);
     }, 0);
   };
 
@@ -308,11 +357,12 @@ export const AccountantDashboard = () => {
   };
 
   const isOverdue = (dueDate) => {
+    if (!dueDate) return false;
     return new Date(dueDate) < new Date();
   };
 
   const canSelectPayment = (payment) => {
-    return payment.paymentOption === 'PARTIAL' && !payment.accountant_approved;
+    return getPaymentOption(payment) === 'PARTIAL' && !isAccountantApproved(payment);
   };
 
   if (loading) {
@@ -326,7 +376,9 @@ export const AccountantDashboard = () => {
     );
   }
 
-  const partialPayments = payments.filter(p => p.paymentOption === 'PARTIAL' && !p.accountant_approved);
+  const partialPayments = payments.filter(
+    (p) => getPaymentOption(p) === 'PARTIAL' && !isAccountantApproved(p)
+  );
   const selectedTotal = calculateSelectedTotal();
 
   return (
@@ -361,7 +413,9 @@ export const AccountantDashboard = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-red-600">{stats.overduePayments}</div>
-              <p className="text-xs text-muted-foreground">Require immediate attention</p>
+              <p className="text-xs text-muted-foreground">
+                {formatCurrency(stats.overdueAmount)} overdue amount
+              </p>
             </CardContent>
           </Card>
 
@@ -481,25 +535,26 @@ export const AccountantDashboard = () => {
                           {formatCurrency(payment.dueAmount)}
                         </TableCell>
                         <TableCell>
-                          {getPaymentMethodBadge(payment.payment_method)}
+                          {getPaymentMethodBadge(payment.paymentMethod)}
                         </TableCell>
                          <TableCell>
                           <div>
-                            <span className='text-sm'>{payment.approvedBy}</span>
+                            <span className='text-sm'>{payment.approvedByName}</span>
+                            <p className='text-xs'>{ payment.approvedByRole }</p>
                             <p className='text-xs'>{ formatDate(payment.approvedAt) }</p>
                           </div>
                         </TableCell>
                         <TableCell>
-                          <div className={isOverdue(payment.due_date) && payment.paymentOption === 'PARTIAL' ? 'text-red-600 font-medium' : ''}>
-                            {formatDate(payment.due_date)}
-                            {isOverdue(payment.due_date) && payment.paymentOption === 'PARTIAL' && (
+                          <div className={isOverdue(getDueDate(payment)) && getPaymentOption(payment) === 'PARTIAL' ? 'text-red-600 font-medium' : ''}>
+                            {formatDate(getDueDate(payment))}
+                            {isOverdue(getDueDate(payment)) && getPaymentOption(payment) === 'PARTIAL' && (
                               <div className="text-xs text-red-500">Overdue!</div>
                             )}
                           </div>
                         </TableCell>
                         <TableCell>
                           {getStatusBadge(payment)}
-                          {payment.accountant_approved && (
+                          {isAccountantApproved(payment) && (
                             <div className="text-xs text-green-600 mt-1">Approved</div>
                           )}
                         </TableCell>
@@ -525,11 +580,11 @@ export const AccountantDashboard = () => {
                                   View Details
                                 </DropdownMenuItem>
                                 
-                                {!payment.accountant_approved && (
+                                {!isAccountantApproved(payment) && (
   <>
     <DropdownMenuSeparator />
     {(() => {
-      switch(payment.paymentOption) {
+      switch(getPaymentOption(payment)) {
         case 'PARTIAL':
           return (
             <>

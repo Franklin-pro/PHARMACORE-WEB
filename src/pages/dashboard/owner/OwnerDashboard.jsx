@@ -62,9 +62,9 @@ export const OwnerDashboard = () => {
       
       setSalesData(formattedSalesData);
 
-      if (summary.lowStockItems > 0) {
-        fetchLowStockMedicines();
-      }
+      // if (summary.lowStockItems > 0) {
+      //   fetchLowStockMedicines();
+      // }
 
       if (summary.expiringSoon > 0) {
         fetchExpiringMedicines();
@@ -95,16 +95,16 @@ export const OwnerDashboard = () => {
     }
   }
 
-  const fetchLowStockMedicines = async () => {
-    try {
-      const response = await ownerService.getLowStockMedicines();
-      setLowStockMedicines(response || []);
-    } catch (error) {
-      if (error.code !== 'ECONNABORTED' && error.code !== 'ERR_CANCELED') {
-        console.error('Failed to fetch low stock medicines:', error);
-      }
-    }
-  };
+  // const fetchLowStockMedicines = async () => {
+  //   try {
+  //     const response = await ownerService.getLowStockMedicines();
+  //     setLowStockMedicines(response || []);
+  //   } catch (error) {
+  //     if (error.code !== 'ECONNABORTED' && error.code !== 'ERR_CANCELED') {
+  //       console.error('Failed to fetch low stock medicines:', error);
+  //     }
+  //   }
+  // };
 
   const fetchExpiringMedicines = async () => {
     try {
@@ -221,8 +221,8 @@ export const OwnerDashboard = () => {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {lowStockMedicines.map((medicine) => (
-                        <TableRow key={medicine.id}>
+                      {lowStockMedicines.map((medicine, index) => (
+                        <TableRow key={medicine.id ?? `${medicine.name ?? 'medicine'}-${index}`}>
                           <TableCell className="font-medium">{medicine.name}</TableCell>
                           <TableCell className="text-muted-foreground">{medicine.generic_name}</TableCell>
                           <TableCell>
@@ -342,13 +342,16 @@ export const OwnerDashboard = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {expiringMedicines.map((batch) => {
+                    {expiringMedicines.map((batch, index) => {
                       const daysLeft = getDaysUntilExpiry(batch.expiry_date);
                       const isUrgent = daysLeft <= 7;
                       const isWarning = daysLeft > 7 && daysLeft <= 30;
                       
                       return (
-                        <TableRow key={batch.id} className={isUrgent ? 'bg-red-50' : isWarning ? 'bg-orange-50' : ''}>
+                        <TableRow
+                          key={batch.id ?? `${batch.batch_number ?? 'batch'}-${batch.expiry_date ?? 'no-date'}-${index}`}
+                          className={isUrgent ? 'bg-red-50' : isWarning ? 'bg-orange-50' : ''}
+                        >
                           <TableCell className="font-medium">
                             {batch.Medicine?.name || 'Unknown'}
                           </TableCell>
@@ -449,8 +452,11 @@ export const OwnerDashboard = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {partiallyPaidInvoices.map((invoice) => (
-                      <TableRow key={invoice.id} className="hover:bg-gray-50 dark:hover:bg-gray-800">
+                    {partiallyPaidInvoices.map((invoice, index) => (
+                      <TableRow
+                        key={invoice.id ?? invoice.invoiceId ?? invoice.invoiceNumber ?? `partial-invoice-${index}`}
+                        className="hover:bg-gray-50 dark:hover:bg-gray-800"
+                      >
                         <TableCell className="font-medium">
                           <div className="flex items-center gap-1">
                             <FileText className="h-3 w-3 text-gray-500" />

@@ -296,6 +296,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
         totalAmount: calculateTotal,
         dueAmount: calculateDueAmount
       };
+      console.log('Submitting sale data:', saleData);
       
       await onSubmit(saleData);
     } catch (error) {
@@ -478,7 +479,6 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                                     {batchesForMedicine.map(batch => (
                                       <SelectItem key={batch.id} value={batch.id}>
                                         Batch: {batch.batch_number} 
-                                        (Exp: {new Date(batch.expiry_date).toLocaleDateString()}) 
                                         - Stock: {batch.quantity} - Price: {formatCurrency(batch.selling_price)}
                                       </SelectItem>
                                     ))}

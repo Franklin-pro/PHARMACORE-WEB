@@ -1,5 +1,37 @@
 import api from './api';
 
+const toSnakeCasePayload = (payload = {}) => {
+  const normalized = { ...payload };
+
+  if (normalized.planId !== undefined && normalized.plan_id === undefined) {
+    normalized.plan_id = normalized.planId;
+  }
+  if (normalized.promoCode !== undefined && normalized.promo_code === undefined) {
+    normalized.promo_code = normalized.promoCode;
+  }
+  if (normalized.paymentMethod !== undefined && normalized.payment_method === undefined) {
+    normalized.payment_method = normalized.paymentMethod;
+  }
+  if (normalized.billingCycle !== undefined && normalized.billing_cycle === undefined) {
+    normalized.billing_cycle = normalized.billingCycle;
+  }
+  if (normalized.transactionId !== undefined && normalized.transaction_id === undefined) {
+    normalized.transaction_id = normalized.transactionId;
+  }
+  if (normalized.phoneNumber !== undefined && normalized.phone_number === undefined) {
+    normalized.phone_number = normalized.phoneNumber;
+  }
+
+  delete normalized.planId;
+  delete normalized.promoCode;
+  delete normalized.paymentMethod;
+  delete normalized.billingCycle;
+  delete normalized.transactionId;
+  delete normalized.phoneNumber;
+
+  return normalized;
+};
+
 export const planService = {
   // Fetch available plans - shows all plans regardless of tenant type
   getPlans: async (tenantType = 'retail', billingCycle = 'monthly') => {
@@ -64,7 +96,7 @@ export const planService = {
   // Get all plans
   getAllPlans: async () => {
     try {
-      const response = await api.get('/subscriptions/plans');
+      const response = await api.get('/subscriptions/plans/');
       return response.data;
     } catch (error) {
       console.error('Error fetching all plans:', error);
@@ -75,7 +107,7 @@ export const planService = {
   // Get single plan details
   getPlanDetails: async (planId) => {
     try {
-      const response = await api.get(`/subscriptions/plans/${planId}`);
+      const response = await api.get(`/subscriptions/plans/${planId}/`);
       return response.data;
     } catch (error) {
       console.error('Error fetching plan details:', error);
@@ -130,6 +162,7 @@ export const subscriptionService = {
   getSubscription: async () => {
     try {
       const response = await api.get('/subscriptions/plans/');
+      console.log("response:",response)
       return response.data;
     } catch (error) {
       throw error.response?.data || error.message;
@@ -147,11 +180,15 @@ export const subscriptionService = {
   },
 
   // Upgrade subscription
-  upgradeSubscription: async (planId, paymentMethod = 'card') => {
+  upgradeSubscription: async (planId, options = {}) => {
     try {
+      const payload = toSnakeCasePayload(
+        typeof options === 'string' ? { promo_code: options } : options
+      );
+
       const response = await api.post('/subscriptions/upgrade/', {
-        planId,
-        paymentMethod,
+        plan_id: planId,
+        ...payload,
       });
       return response.data;
     } catch (error) {
@@ -160,11 +197,12 @@ export const subscriptionService = {
   },
 
   // Downgrade subscription
-  downgradeSubscription: async (planId) => {
+  downgradeSubscription: async (planId, reason = '') => {
     try {
-      const response = await api.post('/subscriptions/downgrade/', {
-        planId,
-      });
+      const response = await api.post('/subscriptions/downgrade/', toSnakeCasePayload({
+        plan_id: planId,
+        reason,
+      }));
       return response.data;
     } catch (error) {
       throw error.response?.data || error.message;
@@ -194,7 +232,7 @@ export const subscriptionService = {
   // Extend trial period
   extendTrial: async (subscriptionId, days) => {
     try {
-      const response = await api.patch(`/subscriptions/${subscriptionId}/extend-trial/`, {
+      const response = await api.post(`/subscriptions/${subscriptionId}/extend-trial/`, {
         days
       });
       return response.data;
@@ -226,7 +264,7 @@ export const subscriptionService = {
   // Check feature availability
   hasFeature: async (featureName) => {
     try {
-      const response = await api.get(`/subscriptions/features/${featureName}/`);
+      const response = await api.get(`/subscriptions/features/${encodeURIComponent(featureName)}/`);
       return response.data;
     } catch (error) {
       throw error.response?.data || error.message;
@@ -246,10 +284,20 @@ export const subscriptionService = {
   // Process payment
   processPayment: async (planId, paymentDetails) => {
     try {
-      const response = await api.post('/subscriptions/payment/', {
-        planId,
+      const response = await api.post('/subscriptions/payment/', toSnakeCasePayload({
+        plan_id: planId,
         ...paymentDetails,
-      });
+      }));
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error.message;
+    }
+  },
+
+  // Check payment status
+  getPaymentStatus: async (transactionId) => {
+    try {
+      const response = await api.get(`/subscriptions/payment-status/${transactionId}/`);
       return response.data;
     } catch (error) {
       throw error.response?.data || error.message;

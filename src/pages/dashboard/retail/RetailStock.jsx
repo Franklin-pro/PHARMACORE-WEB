@@ -15,10 +15,12 @@ import {
   TableRow,
 } from '../../../components/ui/table';
 import MedicineForm from './MedicineForm';
+import { CURRENCIES } from '../../../utils/currency';
 
 const RetailStock = () => {
   const [medicines, setMedicines] = useState([]);
   const [lowStock, setLowStock] = useState([]);
+  const [currency,setCurrency] = useState([])
   const [expiringMedicines, setExpiringMedicines] = useState([]);
   const [loading, setLoading] = useState({
     medicines: false,
@@ -44,7 +46,7 @@ const RetailStock = () => {
 
       setMedicines(Array.isArray(medicinesData?.data) ? medicinesData.data : Array.isArray(medicinesData) ? medicinesData : []);
       setLowStock(Array.isArray(lowStockData?.data) ? lowStockData.data : Array.isArray(lowStockData) ? lowStockData : []);
-      
+      setCurrency(medicinesData.currency)
       // Handle expiring medicines from API response
       if (expiringData?.success && Array.isArray(expiringData.data)) {
         setExpiringMedicines(expiringData.data);
@@ -95,14 +97,7 @@ const RetailStock = () => {
     }
   };
 
-  // Function to format currency
-  const formatCurrency = (amount, currency = 'KES') => {
-    return new Intl.NumberFormat('en-KE', {
-      style: 'currency',
-      currency: currency,
-      minimumFractionDigits: 2
-    }).format(amount);
-  };
+
 
   return (
     <RetailDashboardLayout>
@@ -168,10 +163,10 @@ const RetailStock = () => {
                           <span className="font-semibold">{item.quantity}</span>
                         </TableCell>
                         <TableCell className="text-gray-600">
-                          {formatCurrency(item.purchase_price)}
+                         {currency} {item.purchase_price}
                         </TableCell>
                         <TableCell className="text-green-600 font-semibold">
-                          {formatCurrency(item.selling_price)}
+                         {currency} {item.selling_price}
                         </TableCell>
                         <TableCell>
                           {new Date(item.expiry_date).toLocaleDateString('en-KE', {
@@ -253,7 +248,7 @@ const RetailStock = () => {
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-gray-600">Currency:</span>
-                  <span className="font-mono font-bold">KES</span>
+                  <span className="font-mono font-bold">{currency}</span>
                 </div>
               </div>
             </CardContent>
@@ -300,7 +295,7 @@ const RetailStock = () => {
           </span>
         </TableCell>
         <TableCell>
-          {formatCurrency(stock.selling_price || 0)}
+         {currency} {stock.selling_price || 0}
         </TableCell>
         <TableCell>
           {stock.expiry_date 

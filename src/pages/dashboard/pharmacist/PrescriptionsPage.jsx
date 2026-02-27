@@ -45,7 +45,7 @@ export const InvoicesPage = () => {
       setLoading(true);
       
       const [invoicesRes, customersRes] = await Promise.all([
-        salesService.getAll(),
+        pharmacistService.getInvoicesList()
       ]);
 
       const invoicesData = invoicesRes?.data || [];

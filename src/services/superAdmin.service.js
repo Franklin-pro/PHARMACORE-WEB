@@ -34,7 +34,7 @@ const superAdminService = {
   },
 
   extendTrial: async (id, data) => {
-    return await api.patch(`/subscriptions/${id}/extend-trial`, data);
+    return await api.post(`/subscriptions/${id}/extend-trial/`, data);
   },
  getAllUsers: async () => {
     return await api.get('/super-admin/users')

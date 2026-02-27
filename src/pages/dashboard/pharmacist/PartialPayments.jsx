@@ -16,59 +16,72 @@ export const PartialPayments = () => {
   const [partialPayments, setPartialPayments] = useState([]);
   const [medicines, setMedicines] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('PENDING');
+  const [statusFilter, setStatusFilter] = useState('PARTIAL'); // Changed default to PARTIAL
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [showApprovalDialog, setShowApprovalDialog] = useState(false);
+  const [currency,setCurrency]= useState('')
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     loadPartialPayments();
   }, []);
 
+  const formatNumber = (num) => {
+    if (!num) return '0.00';
+    const number = parseFloat(num);
+    if (isNaN(number)) return '0.00';
+    return number.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  };
+
   const loadPartialPayments = async () => {
     try {
       setLoading(true);
       
-      // Get partial payments and medicines in parallel
-      const [partialPaymentsRes, medicinesRes] = await Promise.all([
-        pharmacistService.getPartialPayments(),
-        pharmacistService.getApprovalHistory()
-      ]);
-
-      // Handle different response structures
-      const paymentsData = partialPaymentsRes?.data || partialPaymentsRes || [];
+      // Get partial payments
+      const response = await pharmacistService.getPartialPayments();
+      setCurrency(response.currency || 'USD')
+      // Handle response structure - it has results array
+      const paymentsData = response?.results || response || [];
+      console.log("paymentsData:", response.currency);
       
       // Filter for partial payment type and format the data
       const formattedPayments = paymentsData
         .filter(payment => {
-          // Ensure it's a partial payment request
-          const paymentType = payment.PaymentRequest?.payment_type || payment.payment_type;
-          return paymentType === 'PARTIAL';
+          // Check payment option directly from the response
+          return payment.paymentOption === 'PARTIAL';
         })
         .map(payment => ({
-          id: payment.id,
-          paymentRequestId: payment.payment_request_id,
-          pharmacist: payment.PaymentRequest?.StockRequest?.Cashier?.name || 'Unknown',
-          medicine: payment.PaymentRequest?.StockRequest?.Medicine?.name || 'Unknown Medicine',
-          medicineId: payment.PaymentRequest?.StockRequest?.medicine_id,
-          quantity: payment.PaymentRequest?.StockRequest?.quantity || 0,
-          unitPrice: payment.PaymentRequest?.StockRequest?.unit_price || '0.00',
-          totalAmount: payment.PaymentRequest?.amount || '0.00',
-          paidAmount: payment.PaymentRequest?.paid_amount || '0.00',
-          remainingAmount: payment.PaymentRequest?.remaining_amount || 
-                          (parseFloat(payment.PaymentRequest?.amount || 0) - parseFloat(payment.PaymentRequest?.paid_amount || 0)),
-          paymentType: payment.PaymentRequest?.payment_type || 'PARTIAL',
-          dueDate: payment.PaymentRequest?.due_date,
-          requestDate: payment.createdAt,
-          notes: payment.notes,
-          status: payment.status || 'PENDING',
-          paymentStatus: payment.PaymentRequest?.payment_status || 'PARTIAL',
-          installmentPlan: payment.PaymentRequest?.installment_plan,
+          id: payment.invoiceId,
+          paymentRequestId: payment.invoiceId,
+          pharmacist: payment.customerName || 'Unknown',
+          medicine: 'Medicine Name', // You'll need to fetch this from medicine details if needed
+          medicineId: null,
+          quantity: 0,
+          unitPrice: '0.00',
+          totalAmount: payment.totalAmount || '0.00',
+          paidAmount: payment.paidAmount || '0.00',
+          dueAmount: payment.dueAmount || 
+                    (parseFloat(payment.totalAmount || 0) - parseFloat(payment.paidAmount || 0)),
+          paymentType: payment.paymentMethod || 'PARTIAL',
+          paymentOption: payment.paymentOption,
+          dueDate: payment.dueDate,
+          requestDate: payment.invoiceDate || payment.createdAt,
+          notes: '',
+          status: 'PENDING', // Set to PENDING since it's waiting for approval
+          paymentStatus: 'PARTIAL',
+          invoiceNumber: payment.invoiceNumber,
+          customerPhone: payment.customerPhone || 'N/A',
+          paymentMethod: payment.paymentMethod,
           original: payment
         }));
 
       setPartialPayments(formattedPayments);
-      setMedicines(medicinesRes?.data || []);
+      
+      // Load medicines if needed
+      // setMedicines(medicinesRes?.data || []);
     } catch (error) {
       console.error('Failed to load partial payments:', error);
       toast.error('Failed to load partial payment requests');
@@ -79,7 +92,7 @@ export const PartialPayments = () => {
 
   const handleApprovePartialPayment = async (request, comment) => {
     try {
-      await financeService.pharmacistApproval(request.original?.id, {
+      await pharmacistService.approvePartialPayment(request.id, {
         status: 'APPROVED',
         comment: comment || 'Partial payment approved',
         approved_by: localStorage.getItem('userId')
@@ -95,7 +108,7 @@ export const PartialPayments = () => {
 
   const handleRejectPartialPayment = async (request, comment) => {
     try {
-      await financeService.pharmacistApproval(request.original?.id, {
+      await financeService.pharmacistApproval(request.id, {
         status: 'REJECTED',
         comment: comment || 'Partial payment rejected',
         approved_by: localStorage.getItem('userId')
@@ -129,14 +142,16 @@ export const PartialPayments = () => {
   };
 
   const getPaymentProgress = (paid, total) => {
-    const percentage = (parseFloat(paid || 0) / parseFloat(total || 1)) * 100;
+    const paidNum = parseFloat(paid || 0);
+    const totalNum = parseFloat(total || 1);
+    const percentage = (paidNum / totalNum) * 100;
     return Math.min(percentage, 100);
   };
 
   const filteredPayments = partialPayments.filter(payment => {
-    const matchesSearch = payment.medicine.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         payment.pharmacist.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         payment.paymentRequestId?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = (payment.pharmacist || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         (payment.invoiceNumber || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         (payment.customerPhone || '').includes(searchTerm);
     const matchesStatus = statusFilter === 'ALL' || payment.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
@@ -148,10 +163,13 @@ export const PartialPayments = () => {
   };
 
   const formatCurrency = (amount) => {
+    const numAmount = parseFloat(amount || 0);
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD'
-    }).format(parseFloat(amount || 0));
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }).format(numAmount);
   };
 
   if (loading) {
@@ -172,8 +190,12 @@ export const PartialPayments = () => {
           <div className="flex items-center space-x-2">
             <Badge variant="outline" className="text-blue-600">
               <DollarSign className="h-3 w-3 mr-1" />
-              {filteredPayments.length} Pending Requests
+              {partialPayments.length} Total Requests
             </Badge>
+            <Button variant="outline" size="sm" onClick={loadPartialPayments}>
+              <Clock className="h-4 w-4 mr-2" />
+              Refresh
+            </Button>
           </div>
         </div>
 
@@ -186,6 +208,7 @@ export const PartialPayments = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{partialPayments.length}</div>
+              <p className="text-xs text-muted-foreground">Pending requests</p>
             </CardContent>
           </Card>
 
@@ -198,6 +221,7 @@ export const PartialPayments = () => {
               <div className="text-2xl font-bold text-yellow-600">
                 {partialPayments.filter(p => p.status === 'PENDING').length}
               </div>
+              <p className="text-xs text-muted-foreground">Awaiting review</p>
             </CardContent>
           </Card>
 
@@ -208,8 +232,9 @@ export const PartialPayments = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-green-600">
-                {formatCurrency(partialPayments.reduce((sum, p) => sum + parseFloat(p.totalAmount || 0), 0))}
+               {currency} {formatNumber( partialPayments.reduce((sum, p) => sum + parseFloat(p.totalAmount || 0), 0))}
               </div>
+              <p className="text-xs text-muted-foreground">Invoice total</p>
             </CardContent>
           </Card>
 
@@ -220,8 +245,9 @@ export const PartialPayments = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-orange-600">
-                {formatCurrency(partialPayments.reduce((sum, p) => sum + parseFloat(p.remainingAmount || 0), 0))}
+               {currency}  {formatNumber(partialPayments.reduce((sum, p) => sum + parseFloat(p.dueAmount || 0), 0))}
               </div>
+              <p className="text-xs text-muted-foreground">To be collected</p>
             </CardContent>
           </Card>
         </div>
@@ -235,7 +261,7 @@ export const PartialPayments = () => {
                 <div className="flex items-center space-x-2">
                   <Search className="h-4 w-4 text-muted-foreground" />
                   <Input
-                    placeholder="Search by medicine, pharmacist, or ID..."
+                    placeholder="Search by customer or invoice..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="w-64"
@@ -257,102 +283,102 @@ export const PartialPayments = () => {
               </div>
             </div>
             <p className="text-sm text-muted-foreground">
-              {filteredPayments.length} partial payment requests
+              {filteredPayments.length} partial payment request(s) found
             </p>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Request ID</TableHead>
-                  <TableHead>Medicine</TableHead>
-                  <TableHead>Pharmacist</TableHead>
-                  <TableHead>Quantity</TableHead>
-                  <TableHead>Total Amount</TableHead>
-                  <TableHead>Paid Amount</TableHead>
-                  <TableHead>Remaining</TableHead>
-                  <TableHead>Payment Progress</TableHead>
-                  <TableHead>Due Date</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredPayments.map((payment) => {
-                  const stockAvailable = getMedicineStock(payment.medicineId);
-                  const progress = getPaymentProgress(payment.paidAmount, payment.totalAmount);
-                  
-                  return (
-                    <TableRow key={payment.id}>
-                      <TableCell>
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(payment.status)}`}>
-                          {payment.status}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <div className="font-mono text-xs">
-                          {payment.paymentRequestId?.substring(0, 8)}...
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div>
-                          <div className="font-medium">{payment.medicine}</div>
+            {filteredPayments.length === 0 ? (
+              <div className="text-center py-8">
+                <DollarSign className="h-12 w-12 mx-auto text-muted-foreground" />
+                <p className="text-muted-foreground mt-2">No partial payment requests found</p>
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Invoice #</TableHead>
+                    <TableHead>Customer</TableHead>
+                    <TableHead>Phone</TableHead>
+                    <TableHead>Total Amount</TableHead>
+                    <TableHead>Paid Amount</TableHead>
+                    <TableHead>Remaining</TableHead>
+                    <TableHead>Payment Progress</TableHead>
+                    <TableHead>Payment Method</TableHead>
+                    <TableHead>Request Date</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredPayments.map((payment) => {
+                    const progress = getPaymentProgress(payment.paidAmount, payment.totalAmount);
+                    
+                    return (
+                      <TableRow key={payment.id}>
+                        <TableCell>
+                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(payment.status)}`}>
+                            {payment.status}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-mono text-xs font-medium">
+                            {payment.invoiceNumber}
+                          </div>
                           <div className="text-xs text-muted-foreground">
-                            <Pill className="h-3 w-3 inline mr-1" />
-                            Stock: {stockAvailable}
+                            ID: {payment.id.substring(0, 8)}...
                           </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>{payment.pharmacist}</TableCell>
-                      <TableCell>
-                        <span className="font-bold">{payment.quantity}</span>
-                      </TableCell>
-                      <TableCell className="font-bold">
-                        {formatCurrency(payment.totalAmount)}
-                      </TableCell>
-                      <TableCell className="text-green-600 font-medium">
-                        {formatCurrency(payment.paidAmount)}
-                      </TableCell>
-                      <TableCell className="text-orange-600 font-medium">
-                        {formatCurrency(payment.remainingAmount)}
-                      </TableCell>
-                      <TableCell>
-                        <div className="w-24">
-                          <div className="flex items-center justify-between text-xs mb-1">
-                            <span>{progress.toFixed(0)}%</span>
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-medium">{payment.pharmacist}</div>
+                        </TableCell>
+                        <TableCell>
+                          {payment.customerPhone || 'N/A'}
+                        </TableCell>
+                        <TableCell className="font-bold">
+                         {currency} {formatNumber(payment.totalAmount)}
+                        </TableCell>
+                        <TableCell className="text-green-600 font-medium">
+                         {currency} {formatNumber(payment.paidAmount)}
+                        </TableCell>
+                        <TableCell className="text-orange-600 font-medium">
+                         {currency} {formatNumber(payment.dueAmount)}
+                        </TableCell>
+                        <TableCell>
+                          <div className="w-24">
+                            <div className="flex items-center justify-between text-xs mb-1">
+                              <span>{progress.toFixed(0)}%</span>
+                            </div>
+                            <div className="w-full bg-gray-200 rounded-full h-2">
+                              <div 
+                                className="bg-blue-600 h-2 rounded-full" 
+                                style={{ width: `${progress}%` }}
+                              />
+                            </div>
                           </div>
-                          <div className="w-full bg-gray-200 rounded-full h-2">
-                            <div 
-                              className="bg-blue-600 h-2 rounded-full" 
-                              style={{ width: `${progress}%` }}
-                            />
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {payment.dueDate ? formatDate(payment.dueDate) : 'Not set'}
-                      </TableCell>
-                      <TableCell>
-                        {payment.status === 'PENDING' && (
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="bg-blue-50">
+                            {payment.paymentMethod || 'N/A'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {formatDate(payment.requestDate)}
+                        </TableCell>
+                        <TableCell>
                           <Button
                             size="sm"
                             onClick={() => openApprovalDialog(payment)}
-                            disabled={stockAvailable < payment.quantity}
+                            className="bg-blue-600 hover:bg-blue-700"
                           >
-                            {stockAvailable >= payment.quantity ? 'Review' : 'Out of Stock'}
+                            Review
                           </Button>
-                        )}
-                        {payment.status !== 'PENDING' && (
-                          <Badge variant="outline">
-                            {payment.status}
-                          </Badge>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            )}
           </CardContent>
         </Card>
 
@@ -362,10 +388,10 @@ export const PartialPayments = () => {
           onClose={() => setShowApprovalDialog(false)}
           onApprove={handleApprovePartialPayment}
           onReject={handleRejectPartialPayment}
-          title="Partial Payment Approval"
+          title="Review Partial Payment Request"
           description={
             selectedRequest 
-              ? `Review partial payment request for ${selectedRequest.medicine} by ${selectedRequest.pharmacist}. Total: ${formatCurrency(selectedRequest.totalAmount)}, Paid: ${formatCurrency(selectedRequest.paidAmount)}, Remaining: ${formatCurrency(selectedRequest.remainingAmount)}`
+              ? `Review partial payment request for ${selectedRequest.pharmacist}. Invoice: ${selectedRequest.invoiceNumber}. Total: ${formatCurrency(selectedRequest.totalAmount)}, Already Paid: ${formatCurrency(selectedRequest.paidAmount)}, Remaining: ${formatCurrency(selectedRequest.dueAmount)}`
               : ''
           }
           item={selectedRequest}

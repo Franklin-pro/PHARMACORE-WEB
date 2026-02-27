@@ -45,7 +45,6 @@ const useAuthStore = create((set, get) => ({
 
     // Use user.currency, fallbackCurrency, or decoded token
     const pharmacyCurrency = user?.currency || fallbackCurrency || decoded?.currency || 'RWF';
-    console.log('Currency from user:', user?.currency, 'fallback:', fallbackCurrency, 'decoded:', decoded?.currency, 'final:', pharmacyCurrency)
 
     const authData = {
       token,

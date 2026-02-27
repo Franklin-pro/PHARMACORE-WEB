@@ -66,15 +66,39 @@ export const PharmacistDashboard = () => {
   const loadDashboardData = async () => {
     try {
       setLoading(true);
-      const response = await pharmacistService.getDashboard();
+      const [dashboardResponse, approvalsResponse] = await Promise.all([
+        pharmacistService.getDashboard(),
+        pharmacistService.getPartialPayments()
+      ]);
       
       // Handle both response structures
-      const apiData = response?.data || response || {};
+      const apiData = dashboardResponse?.data || dashboardResponse || {};
+      const approvalRows = approvalsResponse?.results || approvalsResponse?.data || approvalsResponse || [];
+
+      const pendingFromApprovalPage = Array.isArray(approvalRows)
+        ? approvalRows.map((payment) => ({
+            id: payment.id,
+            invoice_number: payment.invoiceNumber || payment.invoice_number || '-',
+            customer_name: payment.customerName || payment.customer_name || 'Walk-in Customer',
+            customer_phone: payment.customerPhone || payment.customer_phone || '-',
+            total_amount: payment.totalAmount || payment.total_amount || payment.requestedAmount || 0,
+            paid_amount: payment.paidAmount || payment.paid_amount || 0,
+            due_amount: payment.dueAmount || payment.due_amount || payment.requestedAmount || 0,
+            payment_method: payment.paymentMethod || payment.payment_method || 'CASH',
+            payment_status:
+              payment.paymentOption === 'PARTIAL' || payment.status === 'APPROVED (Pending Payment)'
+                ? 'PARTIAL'
+                : (payment.payment_status || payment.status || 'PENDING'),
+            due_date: payment.dueDate || payment.due_date || payment.requestedAt || payment.createdAt || null,
+            notes: payment.notes || ''
+          }))
+        : [];
       
       // Filter invoices that need pharmacist approval (pharmacist_approved === false)
-      const pending = (apiData.pending || []).filter(invoice => 
+      const pendingFromDashboard = (apiData.pending || []).filter(invoice => 
         !invoice.pharmacist_approved && invoice.status !== 'REJECTED'
       );
+      const pending = pendingFromApprovalPage.length > 0 ? pendingFromApprovalPage : pendingFromDashboard;
       
       // Get recent invoices (last 3)
       const recent = (apiData.recent || [])
@@ -86,7 +110,7 @@ export const PharmacistDashboard = () => {
       setStats({
         pending: apiData.pendingCount || pending.length,
         approved: apiData.approvedToday || 0,
-        partial: apiData.partialCount || 0,
+        partial: apiData.partialCount || pending.filter((item) => item.payment_status === 'PARTIAL').length,
         totalAmount: apiData.totalAmount || 0
       });
 
@@ -100,17 +124,17 @@ export const PharmacistDashboard = () => {
     }
   };
 
-  const handleApproveInvoice = async () => {
+  const handleApproveInvoice = async (request, comment) => {
     if (!selectedInvoice) return;
     
     try {
       setApprovalLoading(true);
       
       // Call pharmacist approval API
-      await financeService.pharmacistApproval(selectedInvoice.original.id, {
+        await pharmacistService.approvePartialPayment(request.id, {
         status: 'APPROVED',
-        comment: 'Approved by pharmacist',
-        approved_by: localStorage.getItem('userId') || 'pharmacist_user'
+        comment: comment || 'Partial payment approved',
+        approved_by: localStorage.getItem('userId')
       });
       
       toast.success('Invoice approved successfully');
@@ -134,10 +158,9 @@ export const PharmacistDashboard = () => {
     try {
       setApprovalLoading(true);
       
-      await financeService.pharmacistApproval(selectedInvoice.original.id, {
-        status: 'REJECTED',
-        comment: rejectionReason,
-        approved_by: localStorage.getItem('userId') || 'pharmacist_user'
+      await pharmacistService.rejectPartialPayment(selectedInvoice.id, {
+        reason: rejectionReason,
+        invoice_number: selectedInvoice.invoice_number
       });
       
       toast.success('Invoice rejected');
@@ -297,7 +320,7 @@ export const PharmacistDashboard = () => {
           <div className="flex gap-2">
             <Button 
               variant="outline" 
-              onClick={() => window.location.href = '/dashboard/pharmacist/approvals'}
+              onClick={() => window.location.href = '/dashboard/pharmacist/invoices'}
             >
               <FileText className="h-4 w-4 mr-2" />
               All Invoices

@@ -129,7 +129,6 @@ export const ExpensesPage = () => {
       setApprovedInvoices(approved);
       
       if (approved.length === 0) {
-        console.log('No approved invoices found');
       }
     } catch (error) {
       console.error('Failed to load approved invoices:', error);
@@ -167,7 +166,6 @@ export const ExpensesPage = () => {
     const expensesArray = Array.isArray(expenses) ? expenses : [];
     const approvedInvoicesArray = Array.isArray(approvedInvoices) ? approvedInvoices : [];
 
-    console.log('Approved Invoices for calculation:', approvedInvoicesArray); // Debug log
 
     // Calculate total expenses from expenses data
     const totalExpenses = expensesArray.reduce((sum, expense) => {

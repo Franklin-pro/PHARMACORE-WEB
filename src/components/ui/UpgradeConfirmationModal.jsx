@@ -33,7 +33,7 @@ export const UpgradeConfirmationModal = ({
 
   const handlePaymentSuccess = (paymentData) => {
     setShowPayment(false);
-    onConfirm?.({ email, plan, paymentData });
+    onConfirm?.({ email, plan, paymentData, billingCycle });
   };
 
   const handleUpgradeClose = () => {

@@ -169,6 +169,7 @@ const handleSaleSubmit = async (saleData) => {
       customerName: saleData.customerName || 'Walk-in Customer',
       customerPhone: saleData.customerPhone || '',
       notes: saleData.notes || '',
+      due_date: saleData.due_date || null,
       
       subtotal: parseFloat(saleData.subtotal) || saleData.items.reduce((sum, item) => sum + (parseFloat(item.subtotal) || 0), 0),
       discount_amount: parseFloat(saleData.discount) || 0,
@@ -182,6 +183,7 @@ const handleSaleSubmit = async (saleData) => {
       
       status: 'PENDING',
     };
+    console.log("complete sale:",completeSaleData)
     
     const response = await cashierService.createSale(completeSaleData);
 

@@ -18,6 +18,11 @@ export const storekeeperService = {
     const response = await api.get('/storekeeper/expiry-alerts/');
     return response.data;
   },
+  getNotifications: async ()=>
+  {
+    const response = await api.get('/storekeeper/notifications/');
+    return response.data;
+  },
 
   getExpiryAlertsSummary: async () => {
     const response = await api.get('/storekeeper/expiry-alerts/summary/');
