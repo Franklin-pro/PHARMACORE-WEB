@@ -27,7 +27,7 @@ export const SaleDetailsModal = ({ sale, open, onClose }) => {
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex justify-between items-center">
-            <span>Sale Details - {sale.invoice_number || sale.id}</span>
+            <span>Sale Details - {sale.invoiceNumber || sale.id}</span>
             <Button variant="ghost" size="sm" onClick={onClose}>
               <X className="h-4 w-4" />
             </Button>

@@ -748,6 +748,7 @@ function AccountantInvoices() {
     const remainingAmount = parseFloat(invoice.dueAmount || 0);
     const paymentProgress = getPaymentProgress(invoice);
     const paymentOption = invoice.paymentOption || 'FULL';
+    const paymentStatus = invoice.status || 'PAID'
     const paymentActions = getPaymentActions(invoice);
     const isPaid = parseFloat(invoice.dueAmount || 0) <= 0;
     
@@ -877,7 +878,7 @@ function AccountantInvoices() {
           
           {/* Reminder - Only for PARTIAL payment option with remaining amount and not paid */}
           {!isPaid && paymentOption === 'PARTIAL' && 
-           invoice.status === 'APPROVED (Pending Payment)' && 
+           invoice.status === 'PARTIAL' && 
            remainingAmount > 0 && (
             <DropdownMenuItem 
               onClick={() => handleOpenReminder(invoice)}

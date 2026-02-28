@@ -524,7 +524,7 @@ function Invoices() {
                                         const paymentProgress = getPaymentProgress(invoice);
                                         
                                         return (
-                                            <TableRow key={invoice.id} className={isOverdue ? 'bg-red-50' : ''}>
+                                            <TableRow key={invoice.id} className={isOverdue ? 'hover:bg-gray-50' : ''}>
                                                 <TableCell className="font-medium">
                                                     <div className="flex items-center space-x-2">
                                                         <FileText className="h-4 w-4 text-blue-500" />
