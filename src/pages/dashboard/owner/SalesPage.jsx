@@ -88,7 +88,7 @@ const SaleDetailsModal = ({ sale, open, onClose }) => {
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6">
         <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-bold">Sale Details - {sale.invoice_number || sale.id}</h2>
+          <h2 className="text-xl font-bold">Sale Details - {sale.invoiceNumber || sale.id}</h2>
           <Button variant="ghost" size="sm" onClick={onClose}>✕</Button>
         </div>
         
@@ -97,7 +97,7 @@ const SaleDetailsModal = ({ sale, open, onClose }) => {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div>
               <p className="text-sm text-muted-foreground">Date</p>
-              <p className="font-medium">{formatDateTime(sale.created_at)}</p>
+              <p className="font-medium">{formatDateTime(sale.createdAt)}</p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Status</p>
@@ -121,7 +121,7 @@ const SaleDetailsModal = ({ sale, open, onClose }) => {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <p className="text-sm text-muted-foreground">Name</p>
-                <p className="font-medium">{sale.customer_name || 'Walk-in Customer'}</p>
+                <p className="font-medium">{sale.customerName || 'Walk-in Customer'}</p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Phone</p>

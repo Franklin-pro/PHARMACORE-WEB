@@ -110,7 +110,7 @@ export const ExpiryPage = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-red-600">
-                {filteredMedicines.filter(m => getExpiryStatus(m.expiry_date).status === 'expired').length}
+                {filteredMedicines.filter(m => getExpiryStatus(m.expiryDate).status === 'expired').length}
               </div>
             </CardContent>
           </Card>
@@ -120,7 +120,7 @@ export const ExpiryPage = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-red-500">
-                {filteredMedicines.filter(m => getExpiryStatus(m.expiry_date).status === 'critical').length}
+                {filteredMedicines.filter(m => getExpiryStatus(m.expiryDate).status === 'critical').length}
               </div>
             </CardContent>
           </Card>

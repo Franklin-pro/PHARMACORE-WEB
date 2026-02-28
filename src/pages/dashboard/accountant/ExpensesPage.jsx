@@ -90,7 +90,7 @@ export const ExpensesPage = () => {
       setLoading(true);
       await Promise.all([
         loadExpenses(),
-        loadApprovedInvoices() // Changed from loadRevenueData to loadApprovedInvoices
+        loadApprovedInvoices()
       ]);
     } catch (error) {
       console.error('Failed to load data:', error);
@@ -113,37 +113,56 @@ export const ExpensesPage = () => {
     }
   };
 
-  // Fixed: Load approved invoices from getInvoices() and filter by APPROVED status
-  const loadApprovedInvoices = async () => {
-    try {
-      setRevenueLoading(true);
-      const response = await accountantService.getInvoices();
-      // Handle paginated response structure {results: [], pagination: {}}
-      const invoicesData = response?.results || (Array.isArray(response) ? response : []);
-      
-      // Filter invoices with status APPROVED (from your API response)
-      const approved = Array.isArray(invoicesData) 
-        ? invoicesData.filter(invoice => invoice.status === 'APPROVED')
-        : [];
-      
-      setApprovedInvoices(approved);
-      
-      if (approved.length === 0) {
-      }
-    } catch (error) {
-      console.error('Failed to load approved invoices:', error);
-      setApprovedInvoices([]);
-    } finally {
-      setRevenueLoading(false);
+  // Fixed: Load approved invoices from getInvoices() and properly parse the response
+// Fixed: Load invoices with APPROVED or PARTIAL status
+const loadApprovedInvoices = async () => {
+  try {
+    setRevenueLoading(true);
+    const response = await accountantService.getInvoices();
+    
+    // Handle the response structure from your data: { results: [...], currency: "RWF", pagination: {...} }
+    let invoicesData = [];
+    
+    if (response?.results && Array.isArray(response.results)) {
+      // If response has results array (paginated response)
+      invoicesData = response.results;
+    } else if (Array.isArray(response)) {
+      // If response is directly an array
+      invoicesData = response;
     }
-  };
+    
+    console.log('Invoices data:', invoicesData);
+    
+    // Filter invoices with status APPROVED OR PARTIAL (or any status that represents completed/paid sales)
+    const revenueInvoices = invoicesData.filter(invoice => {
+      const status = invoice?.status?.toUpperCase();
+      // Include both APPROVED and PARTIAL statuses
+      return status === 'APPROVED' || status === 'PARTIAL';
+    });
+    
+    console.log('Revenue invoices (APPROVED + PARTIAL):', revenueInvoices);
+    console.log('Total revenue count:', revenueInvoices.length);
+    
+    setApprovedInvoices(revenueInvoices);
+    
+    if (revenueInvoices.length === 0) {
+      console.log('No revenue invoices found');
+    }
+  } catch (error) {
+    console.error('Failed to load approved invoices:', error);
+    setApprovedInvoices([]);
+  } finally {
+    setRevenueLoading(false);
+  }
+};
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
       const expenseData = {
         ...formData,
-        tenantId
+        tenantId,
+        amount: parseFloat(formData.amount) // Ensure amount is number
       };
       await accountantService.createExpense(expenseData);
       toast.success('Expense recorded successfully');
@@ -156,6 +175,7 @@ export const ExpensesPage = () => {
       });
       await loadExpenses();
     } catch (error) {
+      console.error('Failed to record expense:', error);
       toast.error('Failed to record expense');
     }
   };
@@ -166,6 +186,8 @@ export const ExpensesPage = () => {
     const expensesArray = Array.isArray(expenses) ? expenses : [];
     const approvedInvoicesArray = Array.isArray(approvedInvoices) ? approvedInvoices : [];
 
+    console.log('Expenses array length:', expensesArray.length); // Debug log
+    console.log('Approved invoices array length:', approvedInvoicesArray.length); // Debug log
 
     // Calculate total expenses from expenses data
     const totalExpenses = expensesArray.reduce((sum, expense) => {
@@ -310,7 +332,7 @@ export const ExpensesPage = () => {
       setLoading(true);
       await Promise.all([
         loadExpenses(),
-        loadApprovedInvoices() // Changed from loadRevenueData to loadApprovedInvoices
+        loadApprovedInvoices()
       ]);
       toast.success('Data refreshed successfully');
     } catch (error) {
