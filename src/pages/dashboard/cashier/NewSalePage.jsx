@@ -168,8 +168,10 @@ const handleSaleSubmit = async (saleData) => {
       
       customerName: saleData.customerName || 'Walk-in Customer',
       customerPhone: saleData.customerPhone || '',
+
       notes: saleData.notes || '',
       due_date: saleData.due_date || null,
+      accountantNumber: saleData.accountantNumber,
       
       subtotal: parseFloat(saleData.subtotal) || saleData.items.reduce((sum, item) => sum + (parseFloat(item.subtotal) || 0), 0),
       discount_amount: parseFloat(saleData.discount) || 0,

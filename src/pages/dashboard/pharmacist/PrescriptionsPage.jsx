@@ -28,6 +28,7 @@ export const InvoicesPage = () => {
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
   const [approvalNotes, setApprovalNotes] = useState('');
   const [loading, setLoading] = useState(true);
+  const [currency,setCurrency] = useState('')
   const [loadingPaymentRequests, setLoadingPaymentRequests] = useState(false);
   const [activeTab, setActiveTab] = useState('invoices'); // 'invoices' or 'approvals'
   const [dateRange, setDateRange] = useState({
@@ -59,6 +60,7 @@ export const InvoicesPage = () => {
       ]);
 
       console.log('API Response:', invoicesRes);
+      setCurrency(invoicesRes.currency)
       
       // Extract invoices from the results array
       const invoicesData = invoicesRes?.results || [];

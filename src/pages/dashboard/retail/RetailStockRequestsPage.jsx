@@ -1,0 +1,361 @@
+import { useEffect, useMemo, useState } from 'react';
+import { RetailDashboardLayout } from '../../../components/layout/RetailDashboardLayout';
+import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/card';
+import { Button } from '../../../components/ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table';
+import { Badge } from '../../../components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
+import { RefreshCw } from 'lucide-react';
+import { toast } from 'sonner';
+import { stockService } from '../../../services/stock.service';
+import { MultiMedicineSale } from '../../../components/ui/MultiMedicineSale';
+
+/**
+ * Safely extract an array from any API response shape.
+ * Handles: plain array, { results }, { data }, { data: { results } }, nested Axios wrapper, etc.
+ */
+const toArray = (payload) => {
+  if (!payload) return [];
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.results)) return payload.results;
+  if (Array.isArray(payload?.data)) return payload.data;
+  if (Array.isArray(payload?.data?.results)) return payload.data.results;
+  if (payload?.data && typeof payload.data === 'object') return toArray(payload.data);
+  return [];
+};
+
+const getStatusVariant = (status) => {
+  const normalized = String(status || '').toUpperCase();
+  if (normalized === 'APPROVED') return 'default';
+  if (normalized === 'REJECTED') return 'destructive';
+  return 'secondary';
+};
+
+/**
+ * /cashier/medicines/ returns objects with brandName (camelCase).
+ * Support all known field name variants.
+ */
+const getMedicineName = (medicine) =>
+  medicine?.brand_name ||
+  medicine?.brandName ||
+  medicine?.name ||
+  medicine?.medicineName ||
+  `Medicine #${medicine?.id ?? '-'}`;
+
+/**
+ * /cashier/medicines/ returns totalStock (not quantity).
+ * Check totalStock first.
+ */
+const getStockCount = (medicine) => {
+  if (typeof medicine?.totalStock === 'number') return medicine.totalStock;
+  if (typeof medicine?.quantity === 'number') return medicine.quantity;
+  if (Array.isArray(medicine?.batches)) {
+    return medicine.batches.reduce((sum, b) => sum + (Number(b?.quantity) || 0), 0);
+  }
+  return 0;
+};
+
+const getUnitPrice = (item) =>
+  Number(item?.averagePrice || item?.selling_price || item?.sellingPrice || item?.price || 0);
+
+const RetailStockRequestsPage = () => {
+  const [wholesaleInventory, setWholesaleInventory] = useState([]);
+  const [requests, setRequests] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [showRequestForm, setShowRequestForm] = useState(false);
+  const [requestsUnavailable, setRequestsUnavailable] = useState(false);
+
+  // Normalize medicines for MultiMedicineSale
+  const normalizedAvailableMedicines = useMemo(
+    () =>
+      wholesaleInventory.map((item) => ({
+        id: item.id,
+        name: getMedicineName(item),
+        generic_name: item.generic_name || item.genericName || item.name || '',
+        quantity: getStockCount(item),
+        totalStock: getStockCount(item),
+        selling_price: getUnitPrice(item),
+        averagePrice: getUnitPrice(item),
+        unit: item.unit || 'piece',
+        category: item.category || '',
+        manufacturer: item.manufacturer || '',
+        batches: Array.isArray(item.batches) ? item.batches : []
+      })),
+    [wholesaleInventory]
+  );
+
+  // Normalize batches — /cashier/medicines/ batches use camelCase: expiryDate, manufactureDate
+  const normalizedBatches = useMemo(
+    () =>
+      wholesaleInventory.flatMap((item) => {
+        if (!Array.isArray(item.batches)) return [];
+        return item.batches.map((batch) => ({
+          id: batch.id,
+          batch_number: batch.batch_number || batch.batchNumber || 'N/A',
+          medicine_id: item.id,
+          medicine_name: getMedicineName(item),
+          quantity: Number(batch.quantity || 0),
+          selling_price: Number(batch.selling_price || batch.sellingPrice || item.averagePrice || 0),
+          price: Number(batch.selling_price || batch.sellingPrice || item.averagePrice || 0),
+          expiry_date: batch.expiryDate || batch.expiry_date || null,
+          manufactured_date: batch.manufactureDate || batch.manufactured_date || null
+        }));
+      }),
+    [wholesaleInventory]
+  );
+
+  const loadData = async () => {
+    setLoading(true);
+
+    // Load inventory — uses /cashier/medicines/ (with /cashier/inventory/ fallback in service)
+    try {
+      const inventoryRes = await stockService.getWholesaleInventory();
+      setWholesaleInventory(toArray(inventoryRes));
+    } catch (error) {
+      console.error('Failed to load wholesale inventory:', error);
+      toast.error('Failed to load wholesale inventory');
+    }
+
+    // Load requests separately so a 404 here doesn't break the whole page
+    try {
+      const requestsRes = await stockService.getRetailRequests();
+      setRequests(toArray(requestsRes));
+      setRequestsUnavailable(false);
+    } catch (error) {
+      const status = error?.response?.status || error?.status;
+      if (status === 404) {
+        // Backend endpoint not ready yet — show empty state silently
+        setRequests([]);
+        setRequestsUnavailable(true);
+      } else {
+        console.error('Failed to load requests:', error);
+        toast.error('Failed to load stock requests');
+      }
+    }
+
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const handleSubmit = async (saleData) => {
+    const items = Array.isArray(saleData?.items) ? saleData.items : [];
+    if (items.length === 0) {
+      toast.error('Select at least one medicine');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const requestPayload = {
+        medicines: items.map((item) => ({
+          medicineId: Number(item.medicine_id),
+          medicine_id: Number(item.medicine_id),
+          batch_id: item.batch_id ? Number(item.batch_id) : null,
+          quantity: Number(item.quantity || 0),
+          unitPrice: Number(item.unit_price || 0),
+          unit_price: Number(item.unit_price || 0)
+        })),
+        priority: 'MEDIUM',
+        notes: saleData?.notes?.trim() || `Invoice: ${saleData?.invoice_number || ''}`.trim(),
+        sourceDepartment: 'RETAIL',
+        source_department: 'RETAIL',
+        targetDepartment: 'WHOLESALE',
+        target_department: 'WHOLESALE',
+        requestType: 'RETAIL_TO_WHOLESALE',
+        request_type: 'RETAIL_TO_WHOLESALE'
+      };
+      await stockService.createTransferRequest(requestPayload);
+      toast.success('Stock request submitted successfully');
+      setShowRequestForm(false);
+      await loadData();
+    } catch (error) {
+      console.error('Failed to create stock request:', error);
+      toast.error(error?.response?.data?.error || 'Failed to create stock request');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <RetailDashboardLayout>
+      <div className="p-6 space-y-6">
+
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold">Retail Stock Requests</h1>
+            <p className="text-muted-foreground">
+              View wholesale inventory and request stock transfer to retail.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button onClick={() => setShowRequestForm(true)} disabled={loading || submitting}>
+              New Request
+            </Button>
+            <Button variant="outline" onClick={loadData} disabled={loading}>
+              <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+          </div>
+        </div>
+
+        {/* New Request Dialog */}
+        <Dialog open={showRequestForm} onOpenChange={setShowRequestForm}>
+          <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>New Stock Request</DialogTitle>
+            </DialogHeader>
+            <MultiMedicineSale
+              availableMedicines={normalizedAvailableMedicines}
+              batches={normalizedBatches}
+              onSubmit={handleSubmit}
+              onCancel={() => setShowRequestForm(false)}
+            />
+          </DialogContent>
+        </Dialog>
+
+        {/* Wholesale Inventory Table */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Wholesale Inventory (Read-Only)</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Medicine</TableHead>
+                    <TableHead>Generic Name</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Manufacturer</TableHead>
+                    <TableHead>Available Qty</TableHead>
+                    <TableHead>Unit Price</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loading ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                        Loading inventory...
+                      </TableCell>
+                    </TableRow>
+                  ) : wholesaleInventory.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                        No wholesale inventory available
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    wholesaleInventory.map((item) => (
+                      <TableRow key={item.id}>
+                        <TableCell className="font-medium">{getMedicineName(item)}</TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {item.genericName || item.generic_name || '-'}
+                        </TableCell>
+                        <TableCell>{item.category || '-'}</TableCell>
+                        <TableCell>{item.manufacturer || '-'}</TableCell>
+                        <TableCell>
+                          <span className={getStockCount(item) === 0 ? 'text-destructive font-semibold' : ''}>
+                            {getStockCount(item)} {item.unit || ''}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          {getUnitPrice(item).toLocaleString()}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* My Requests Table */}
+        <Card>
+          <CardHeader>
+            <CardTitle>My Requests</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {requestsUnavailable && (
+              <div className="mb-3 text-sm text-muted-foreground bg-muted px-4 py-2 rounded-md">
+                Request history is not yet available — the backend endpoint is under development.
+              </div>
+            )}
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Medicine(s)</TableHead>
+                    <TableHead>Total Qty</TableHead>
+                    <TableHead>Priority</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Notes</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loading ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                        Loading requests...
+                      </TableCell>
+                    </TableRow>
+                  ) : requests.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                        No requests yet
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    requests.map((request) => (
+                      <TableRow key={request.id}>
+                        <TableCell>
+                          {request.createdAt || request.created_at
+                            ? new Date(request.createdAt || request.created_at).toLocaleDateString()
+                            : '-'}
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          {Array.isArray(request.medicines) && request.medicines.length > 0
+                            ? `${request.medicines.length} medicine${request.medicines.length > 1 ? 's' : ''}`
+                            : request.medicine?.brand_name ||
+                              request.medicine?.name ||
+                              request.medicineName ||
+                              request.medicine_name ||
+                              `Medicine #${request.medicineId || request.medicine_id || '-'}`}
+                        </TableCell>
+                        <TableCell>
+                          {request.quantity ||
+                            request.requested_quantity ||
+                            (Array.isArray(request.medicines)
+                              ? request.medicines.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0)
+                              : 0)}
+                        </TableCell>
+                        <TableCell>{request.priority || 'NORMAL'}</TableCell>
+                        <TableCell>
+                          <Badge variant={getStatusVariant(request.status)}>
+                            {request.status || 'PENDING'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="max-w-[200px] truncate">
+                          {request.comment || request.notes || '-'}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+
+      </div>
+    </RetailDashboardLayout>
+  );
+};
+
+export default RetailStockRequestsPage;

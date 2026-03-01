@@ -20,7 +20,7 @@ export const UsersPage = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
   const [formData, setFormData] = useState({
-    name: '', email: '', password: '', role: 'CASHIER'
+    name: '', email: '', password: '', role: 'CASHIER', department: 'RETAIL'
   });
 
   useEffect(() => {
@@ -82,13 +82,19 @@ export const UsersPage = () => {
       name: user.name,
       email: user.email,
       password: '',
-      role: user.role
+      role: user.role,
+      department:
+        user.department ||
+        user.department_type ||
+        user.departmentType ||
+        user.pharmacyType ||
+        'RETAIL'
     });
     setDialogOpen(true);
   };
 
   const resetForm = () => {
-    setFormData({ name: '', email: '', password: '', role: 'CASHIER' });
+    setFormData({ name: '', email: '', password: '', role: 'CASHIER', department: 'RETAIL' });
     setEditingUser(null);
   };
 
@@ -156,6 +162,18 @@ export const UsersPage = () => {
                       <SelectItem value="ACCOUNTANT">Accountant</SelectItem>
                       <SelectItem value="CASHIER">Cashier</SelectItem>
                       <SelectItem value="STORE_KEEPER">Store Keeper</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Department</Label>
+                  <Select value={formData.department} onValueChange={(value) => setFormData({ ...formData, department: value })}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="WHOLESALE">Wholesale</SelectItem>
+                      <SelectItem value="RETAIL">Retail</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -242,6 +260,7 @@ export const UsersPage = () => {
                     <TableHead>Name</TableHead>
                     <TableHead>Email</TableHead>
                     <TableHead>User Role</TableHead>
+                    <TableHead>Department</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -255,6 +274,9 @@ export const UsersPage = () => {
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
                           {user.role}
                         </span>
+                      </TableCell>
+                      <TableCell>
+                        {user.department || user.department_type || user.departmentType || user.pharmacyType || '-'}
                       </TableCell>
                       <TableCell>
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">

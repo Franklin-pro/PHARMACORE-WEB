@@ -86,6 +86,7 @@ import { cn } from '../../../utils/cn';
 
 function AccountantInvoices() {
   const { formatCurrency } = useCurrency();
+  const [currency,setCurrency] = useState()
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
@@ -175,6 +176,7 @@ function AccountantInvoices() {
       const response = await accountantService.getInvoices();
       // Handle the response structure - it has a 'results' array
       const invoiceData = response.results || [];
+      setCurrency(response.currency)
       
       // Transform the data to match our expected format
       const transformedData = invoiceData.map(inv => ({
@@ -398,7 +400,7 @@ function AccountantInvoices() {
 
       const remainingAmount = parseFloat(selectedInvoice?.dueAmount || 0);
       if (paymentAmount > remainingAmount) {
-        toast.error(`Payment amount cannot exceed remaining balance of ${formatCurrency(remainingAmount)}`);
+        toast.error(`Payment amount cannot exceed remaining balance of ${currency} ${remainingAmount}`);
         return;
       }
 
@@ -466,7 +468,7 @@ function AccountantInvoices() {
 
     const remainingAmount = parseFloat(selectedInvoice.dueAmount || 0);
     if (paymentAmount > remainingAmount) {
-      toast.error(`Payment amount cannot exceed remaining balance of ${formatCurrency(remainingAmount)}`);
+      toast.error(`Payment amount cannot exceed remaining balance of ${currency} ${remainingAmount}`);
       return;
     }
 
@@ -487,7 +489,7 @@ function AccountantInvoices() {
       
       const successMessage = paymentType === 'FULL' 
         ? 'Full payment approved successfully! Invoice marked as PAID.'
-        : `Partial payment of ${formatCurrency(paymentAmount)} approved successfully!`;
+        : `Partial payment of ${currency} ${paymentAmount} approved successfully!`;
       
       toast.success(successMessage);
       
@@ -531,14 +533,14 @@ function AccountantInvoices() {
     message += `Dear ${invoice.client_name},\n\n`;
     
     message += `💰 PAYMENT STATUS\n`;
-    message += `• Invoice: ${invoice.invoiceNumber}\n`;
-    message += `• Invoice Amount: ${formatCurrency(totalAmount)}\n`;
-    message += `• Amount Paid: ${formatCurrency(invoice.paidAmount)}\n`;
-    message += `• Outstanding Balance: ${formatCurrency(remainingAmount)}\n`;
+    message += `• Invoice: ${currency} ${invoice.invoiceNumber}\n`;
+    message += `• Invoice Amount: ${currency} ${totalAmount}\n`;
+    message += `• Amount Paid: ${currency} ${invoice.paidAmount}\n`;
+    message += `• Outstanding Balance: ${currency} ${remainingAmount}\n`;
     message += `• Payment Completion: ${paidPercentage}%\n\n`;
     
     message += `⚠️ ATTENTION REQUIRED\n`;
-    message += `The outstanding balance of ${formatCurrency(remainingAmount)} requires immediate attention.\n\n`;
+    message += `The outstanding balance of ${currency} ${remainingAmount} requires immediate attention.\n\n`;
     
     message += `💳 PAYMENT OPTIONS:\n`;
     message += `Please settle the balance using any of these methods:\n`;
@@ -855,7 +857,7 @@ function AccountantInvoices() {
                   {action.label}
                   {action.type === 'FULL' && !isPaid && (
                     <div className="ml-auto text-xs font-semibold">
-                      {formatCurrency(remainingAmount)}
+                     ${currency} {remainingAmount}
                     </div>
                   )}
                   {isPaid && (
@@ -887,7 +889,7 @@ function AccountantInvoices() {
               <Bell className="mr-2 h-4 w-4" />
               Send Reminder
               <div className="ml-auto text-xs font-semibold">
-                {formatCurrency(remainingAmount)}
+               {currency} {remainingAmount}
               </div>
             </DropdownMenuItem>
           )}
@@ -1018,12 +1020,12 @@ function AccountantInvoices() {
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-gray-50 p-2 rounded">
                 <div className="text-xs text-gray-600">Total Amount</div>
-                <div className="font-bold text-lg">{formatCurrency(invoice.totalAmount)}</div>
+                <div className="font-bold text-lg">{currency} {invoice.totalAmount}</div>
               </div>
               <div className={`p-2 rounded ${isPaid ? 'bg-green-50' : (remainingAmount > 0 ? 'bg-red-50' : 'bg-green-50')}`}>
                 <div className="text-xs text-gray-600">Balance Due</div>
                 <div className={`font-bold text-lg ${isPaid ? 'text-green-600' : (remainingAmount > 0 ? 'text-red-600' : 'text-green-600')}`}>
-                  {isPaid ? '0' : formatCurrency(remainingAmount)}
+                  {isPaid ? '0' : {currency} (remainingAmount)}
                 </div>
               </div>
             </div>
@@ -1045,7 +1047,7 @@ function AccountantInvoices() {
                 />
               </div>
               <div className="text-xs text-gray-500 text-center">
-                {formatCurrency(paidAmount)} of {formatCurrency(invoice.totalAmount)}
+               {currency} {paidAmount} of {currency} {invoice.totalAmount}
               </div>
             </div>
             
@@ -1119,7 +1121,7 @@ function AccountantInvoices() {
               </p>
               {selectedInvoice && (
                 <div className="mt-2 text-sm font-medium text-green-600">
-                  Balance: {formatCurrency(selectedInvoice.dueAmount)}
+                  Balance: {currency} {selectedInvoice.dueAmount}
                 </div>
               )}
             </div>
@@ -1154,7 +1156,7 @@ function AccountantInvoices() {
                 </p>
                 {selectedInvoice && (
                   <div className="mt-2 text-sm text-gray-600">
-                    Current paid: {formatCurrency(selectedInvoice.paidAmount)}
+                    Current paid: {currency} {selectedInvoice.paidAmount}
                   </div>
                 )}
               </div>
@@ -1199,7 +1201,7 @@ function AccountantInvoices() {
           <div>
             <div className="text-xs font-medium text-gray-600">Balance Due</div>
             <div className="font-bold text-red-600">
-              {formatCurrency(selectedInvoice?.dueAmount || 0)}
+             {currency} {selectedInvoice?.dueAmount || 0}
             </div>
           </div>
           <div>
@@ -1213,7 +1215,7 @@ function AccountantInvoices() {
           <div>
             <div className="text-xs font-medium text-gray-600">Amount Paid</div>
             <div className="font-bold text-green-600">
-              {formatCurrency(selectedInvoice?.paidAmount || 0)}
+             {currency} {selectedInvoice?.paidAmount || 0}
             </div>
           </div>
         </div>
@@ -1374,7 +1376,7 @@ function AccountantInvoices() {
           <div className="flex justify-between items-center">
             <span className="text-gray-600">Amount:</span>
             <div className="font-bold text-lg">
-              {formatCurrency(paymentDetails.amount)}
+             {currency} {paymentDetails.amount}
             </div>
           </div>
           
@@ -1414,7 +1416,7 @@ function AccountantInvoices() {
         <ul className="space-y-2 text-sm">
           <li className="flex items-start">
             <CheckCircle2 className="h-4 w-4 text-green-500 mr-2 flex-shrink-0 mt-0.5" />
-            <span>Record a {paymentType === 'FULL' ? 'full' : 'partial'} payment of {formatCurrency(paymentDetails.amount)}</span>
+            <span>Record a {paymentType === 'FULL' ? 'full' : 'partial'} payment of {currency} {paymentDetails.amount}</span>
           </li>
           <li className="flex items-start">
             <CheckCircle2 className="h-4 w-4 text-green-500 mr-2 flex-shrink-0 mt-0.5" />
@@ -1489,7 +1491,7 @@ function AccountantInvoices() {
             </div>
             {paymentDetails.amount && (
               <div className="font-bold">
-                {formatCurrency(paymentDetails.amount)}
+               {currency} {paymentDetails.amount}
               </div>
             )}
           </div>
@@ -1620,7 +1622,7 @@ function AccountantInvoices() {
             <CardContent className="p-3 sm:p-4 pt-0">
               <div className="text-xl sm:text-2xl font-bold">{stats.total}</div>
               <p className="text-xs text-muted-foreground truncate">
-                {formatCurrency(stats.totalAmount)} total
+               {currency} {stats.totalAmount} total
               </p>
             </CardContent>
           </Card>
@@ -1686,7 +1688,7 @@ function AccountantInvoices() {
               <DollarSign className="h-4 w-4 text-purple-500" />
             </CardHeader>
             <CardContent className="p-3 sm:p-4 pt-0">
-              <div className="text-xl sm:text-2xl font-bold">{formatCurrency(stats.totalAmount)}</div>
+              <div className="text-xl sm:text-2xl font-bold">{currency} {stats.totalAmount}</div>
               <p className="text-xs text-muted-foreground">Total outstanding</p>
             </CardContent>
           </Card>
@@ -1760,10 +1762,10 @@ function AccountantInvoices() {
                             </TableCell>
                             <TableCell className="px-3 py-3">
                               <div className="text-sm font-bold">
-                                {formatCurrency(invoice.totalAmount)}
+                               {currency} {invoice.totalAmount}
                               </div>
                               <div className={`text-xs ${isPaid ? 'text-green-600' : (remainingAmount > 0 ? 'text-red-600' : 'text-green-600')}`}>
-                                {isPaid ? 'Paid' : `Balance: ${formatCurrency(remainingAmount)}`}
+                                {isPaid ? 'Paid' : `Balance: ${currency} ${remainingAmount}`}
                               </div>
                             </TableCell>
                             <TableCell className="px-3 py-3">
@@ -1837,12 +1839,12 @@ function AccountantInvoices() {
                               {formatDate(invoice.createdAt)}
                             </TableCell>
                             <TableCell className="px-4 py-3 font-bold">
-                              {formatCurrency(invoice.totalAmount)}
+                             {currency} {invoice.totalAmount}
                             </TableCell>
                             <TableCell className="px-4 py-3">
                               <div className="space-y-1">
                                 <div className="text-sm font-medium">
-                                  {formatCurrency(paidAmount)} / {formatCurrency(invoice.totalAmount)}
+                                 {currency} {paidAmount} / {currency} {invoice.totalAmount}
                                 </div>
                                 <div className="w-full bg-gray-200 rounded-full h-2">
                                   <div 
@@ -1874,7 +1876,7 @@ function AccountantInvoices() {
                             </TableCell>
                             <TableCell className="px-4 py-3">
                               <div className={isPaid ? 'text-green-600 font-bold' : (remainingAmount > 0 ? 'text-red-600 font-bold' : 'text-green-600 font-bold')}>
-                                {isPaid ? 'Paid' : formatCurrency(remainingAmount)}
+                                {isPaid ? 'Paid' : remainingAmount}
                               </div>
                             </TableCell>
                             <TableCell className="px-4 py-3 text-right">
@@ -1957,15 +1959,15 @@ function AccountantInvoices() {
                   <div className="space-y-2">
                     <div className="flex justify-between">
                       <span className="text-gray-600">Total Amount:</span>
-                      <span className="font-bold">{formatCurrency(selectedInvoice.totalAmount)}</span>
+                      <span className="font-bold">{currency} {selectedInvoice.totalAmount}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-600">Paid Amount:</span>
-                      <span className="font-bold text-green-600">{formatCurrency(selectedInvoice.paidAmount)}</span>
+                      <span className="font-bold text-green-600">{currency} {selectedInvoice.paidAmount}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-600">Due Amount:</span>
-                      <span className="font-bold text-red-600">{formatCurrency(selectedInvoice.dueAmount)}</span>
+                      <span className="font-bold text-red-600">{currency} {selectedInvoice.dueAmount}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-600">Payment Option:</span>
@@ -2029,10 +2031,10 @@ function AccountantInvoices() {
                                 {item.quantity}
                               </td>
                               <td className="px-3 py-2 text-xs sm:text-sm text-right">
-                                {formatCurrency(item.unitPrice)}
+                               {currency} {item.unitPrice}
                               </td>
                               <td className="px-3 py-2 text-xs sm:text-sm text-right font-medium">
-                                {formatCurrency(item.subtotal)}
+                               {currency} {item.subtotal}
                               </td>
                             </tr>
                           ))}
@@ -2161,7 +2163,7 @@ function AccountantInvoices() {
                   <div className="min-w-0">
                     <div className="font-medium text-red-800">Outstanding Balance Due</div>
                     <div className="text-sm text-red-600 mt-1">
-                      Invoice {selectedInvoice.invoiceNumber} has an outstanding balance of {formatCurrency(selectedInvoice.dueAmount)}.
+                      Invoice {selectedInvoice.invoiceNumber} has an outstanding balance of {currency} {selectedInvoice.dueAmount}.
                     </div>
                     <div className="text-xs text-gray-600 mt-1">
                       Payment Option: {selectedInvoice.paymentOption}
@@ -2187,7 +2189,7 @@ function AccountantInvoices() {
                     </div>
                     <div>
                       <div className="text-xs sm:text-sm font-medium text-gray-600">Balance Due:</div>
-                      <div className="font-bold text-red-600">{formatCurrency(selectedInvoice.dueAmount)}</div>
+                      <div className="font-bold text-red-600">{currency} {selectedInvoice.dueAmount}</div>
                     </div>
                   </div>
                 </div>
@@ -2328,7 +2330,7 @@ function AccountantInvoices() {
                 <div className="text-right">
                   <div className="text-sm text-gray-600">Remaining Balance</div>
                   <div className="font-bold text-lg text-red-600">
-                    {formatCurrency(selectedInvoice?.dueAmount || 0)}
+                   {currency} {selectedInvoice?.dueAmount || 0}
                   </div>
                 </div>
               </div>

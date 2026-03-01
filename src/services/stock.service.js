@@ -25,6 +25,68 @@ export const stockService = {
     return response.data;
   },
 
+  // Reject stock request (STORE_KEEPER / WHOLESALE)
+  rejectRequest: async (id, comment) => {
+    const response = await api.put(`/stock/requests/${id}/reject`, { comment });
+    return response.data;
+  },
+
+  // Retail -> Wholesale transfer features
+  getWholesaleInventory: async () => {
+    try {
+      const response = await api.get('/cashier/medicines/');
+      return response.data;
+    } catch (error) {
+      const fallback = await api.get('/cashier/inventory/');
+      return fallback.data;
+    }
+  },
+
+  getRetailRequests: async () => {
+    try {
+      const response = await api.get('/stock/requests/my');
+      return response.data;
+    } catch (error) {
+      const fallback = await api.get('/stock/requests');
+      return fallback.data;
+    }
+  },
+
+  getAllTransferRequests: async () => {
+    const response = await api.get('/stock/requests');
+    return response.data;
+  },
+
+  createTransferRequest: async (requestData) => {
+    try {
+      const response = await api.post('/stock/requests', requestData);
+      return response.data;
+    } catch (error) {
+      const fallback = await api.post('/stock/transfer-requests', requestData);
+      return fallback.data;
+    }
+  },
+
+  approveTransferRequest: async (id, payload = {}) => {
+    try {
+      const response = await api.put(`/stock/requests/${id}/approve`, payload);
+      return response.data;
+    } catch (error) {
+      const fallback = await api.post(`/stock/requests/${id}/approve`, payload);
+      return fallback.data;
+    }
+  },
+
+  rejectTransferRequest: async (id, payload = {}) => {
+    try {
+      const response = await api.put(`/stock/requests/${id}/reject`, payload);
+      return response.data;
+    } catch (error) {
+      const fallback = await api.post(`/stock/requests/${id}/reject`, payload);
+      return fallback.data;
+    }
+  },
+
   // Get batches
   getBatches: async () => {
     const response = await api.get('/stock/batches');

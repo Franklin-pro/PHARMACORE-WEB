@@ -45,12 +45,12 @@ import { cn } from '../../../utils/cn';
 import useAuthStore from '../../../store/auth.store';
 
 export const ExpensesPage = () => {
-  const { formatCurrency } = useCurrency();
   const [expenses, setExpenses] = useState([]);
   const tenantId = useAuthStore(state => state.tenantId);
   const [approvedInvoices, setApprovedInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [revenueLoading, setRevenueLoading] = useState(false);
+  const [currency,setCurrency]= useState()
   const [showAddForm, setShowAddForm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [isOwner, setIsOwner] = useState(false);
@@ -126,12 +126,11 @@ const loadApprovedInvoices = async () => {
     if (response?.results && Array.isArray(response.results)) {
       // If response has results array (paginated response)
       invoicesData = response.results;
+      setCurrency(response.currency)
     } else if (Array.isArray(response)) {
       // If response is directly an array
       invoicesData = response;
     }
-    
-    console.log('Invoices data:', invoicesData);
     
     // Filter invoices with status APPROVED OR PARTIAL (or any status that represents completed/paid sales)
     const revenueInvoices = invoicesData.filter(invoice => {
@@ -140,14 +139,7 @@ const loadApprovedInvoices = async () => {
       return status === 'APPROVED' || status === 'PARTIAL';
     });
     
-    console.log('Revenue invoices (APPROVED + PARTIAL):', revenueInvoices);
-    console.log('Total revenue count:', revenueInvoices.length);
-    
     setApprovedInvoices(revenueInvoices);
-    
-    if (revenueInvoices.length === 0) {
-      console.log('No revenue invoices found');
-    }
   } catch (error) {
     console.error('Failed to load approved invoices:', error);
     setApprovedInvoices([]);
@@ -185,9 +177,6 @@ const loadApprovedInvoices = async () => {
     // Safely ensure we're working with arrays
     const expensesArray = Array.isArray(expenses) ? expenses : [];
     const approvedInvoicesArray = Array.isArray(approvedInvoices) ? approvedInvoices : [];
-
-    console.log('Expenses array length:', expensesArray.length); // Debug log
-    console.log('Approved invoices array length:', approvedInvoicesArray.length); // Debug log
 
     // Calculate total expenses from expenses data
     const totalExpenses = expensesArray.reduce((sum, expense) => {
@@ -311,7 +300,7 @@ const loadApprovedInvoices = async () => {
         expense?.expenseDate ? formatDate(expense.expenseDate) : 'N/A',
         expense?.category || 'OTHER',
         expense?.description || '',
-        formatCurrency(expense?.amount || 0),
+       currency, expense?.amount || 0,
         expense?.createdAt ? formatDateTime(expense.createdAt) : 'N/A'
       ])
     ].map(row => row.join(',')).join('\n');
@@ -364,8 +353,8 @@ const loadApprovedInvoices = async () => {
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Expense Management</h1>
             <p className="text-gray-600 mt-1">
-              Total Expenses: {formatCurrency(financialMetrics.totalExpenses)} • 
-              Total Revenue: {formatCurrency(financialMetrics.totalRevenue)}
+              Total Expenses:{currency} {financialMetrics.totalExpenses} • 
+              Total Revenue:{currency} {financialMetrics.totalRevenue}
               {approvedInvoices.length > 0 && ` • ${approvedInvoices.length} approved invoices`}
             </p>
           </div>
@@ -487,9 +476,9 @@ const loadApprovedInvoices = async () => {
                 "text-2xl font-bold",
                 financialMetrics.isProfit ? "text-green-600" : "text-red-600"
               )}>
-                {formatCurrency(Math.abs(financialMetrics.netProfitLoss))}
+                {currency} {Math.abs(financialMetrics.netProfitLoss)}
                 <span className="text-sm font-normal ml-2">
-                  {financialMetrics.isProfit ? 'Profit' : 'Loss'}
+                 {currency} {financialMetrics.isProfit ? 'Profit' : 'Loss'}
                 </span>
               </div>
               <p className="text-xs text-muted-foreground mt-1">
@@ -508,12 +497,12 @@ const loadApprovedInvoices = async () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-green-600">
-                {formatCurrency(financialMetrics.totalRevenue)}
+                {currency} {financialMetrics.totalRevenue}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
                 {financialMetrics.totalSales} approved sales • 
-                Paid: {formatCurrency(financialMetrics.totalPaid)} • 
-                Due: {formatCurrency(financialMetrics.totalDue)}
+                Paid:{currency} {financialMetrics.totalPaid} • 
+                Due:{currency} {financialMetrics.totalDue}
               </p>
             </CardContent>
           </Card>
@@ -528,11 +517,11 @@ const loadApprovedInvoices = async () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-red-600">
-                {formatCurrency(financialMetrics.totalExpenses)}
+               {currency} {financialMetrics.totalExpenses}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
                 {Array.isArray(expenses) ? expenses.length : 0} expense{Array.isArray(expenses) && expenses.length !== 1 ? 's' : ''} • 
-                {formatCurrency(financialMetrics.monthlyExpenses)} this month
+               {currency} {financialMetrics.monthlyExpenses} this month
               </p>
             </CardContent>
           </Card>
@@ -552,7 +541,7 @@ const loadApprovedInvoices = async () => {
               <p className="text-xs text-muted-foreground mt-1">
                 {financialMetrics.totalRevenue > 0 ? (
                   <span>
-                    {formatCurrency(financialMetrics.totalExpenses)} / {formatCurrency(financialMetrics.totalRevenue)}
+                    {currency} {financialMetrics.totalExpenses} / {currency} {financialMetrics.totalRevenue}
                   </span>
                 ) : (
                   <span className="text-yellow-600">No revenue data</span>
@@ -579,10 +568,10 @@ const loadApprovedInvoices = async () => {
                     <span className="text-sm font-medium text-gray-700">Revenue vs Expenses</span>
                     <div className="flex gap-4">
                       <span className="text-sm text-green-600">
-                        Revenue: {formatCurrency(financialMetrics.totalRevenue)}
+                        Revenue: {currency} {financialMetrics.totalRevenue}
                       </span>
                       <span className="text-sm text-red-600">
-                        Expenses: {formatCurrency(financialMetrics.totalExpenses)}
+                        Expenses: {currency} {financialMetrics.totalExpenses}
                       </span>
                     </div>
                   </div>
@@ -698,7 +687,7 @@ const loadApprovedInvoices = async () => {
                     <span className="text-sm text-gray-600">Avg. Expense</span>
                   </div>
                   <span className="font-bold">
-                    {formatCurrency(Array.isArray(expenses) && expenses.length > 0 ? financialMetrics.totalExpenses / expenses.length : 0)}
+                    {currency} {Array.isArray(expenses) && expenses.length > 0 ? financialMetrics.totalExpenses / expenses.length : 0}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
@@ -742,7 +731,7 @@ const loadApprovedInvoices = async () => {
                             {percentage.toFixed(1)}%
                           </span>
                         </div>
-                        <div className="text-xl font-bold">{formatCurrency(amount)}</div>
+                        <div className="text-xl font-bold">{currency} {amount}</div>
                         <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
                           <div 
                             className="bg-red-600 h-2 rounded-full"
@@ -847,7 +836,7 @@ const loadApprovedInvoices = async () => {
                           </div>
                         </TableCell>
                         <TableCell className="text-right font-bold text-red-600">
-                          {formatCurrency(expense?.amount || 0)}
+                          {currency} {expense?.amount || 0}
                         </TableCell>
                         <TableCell>
                           {expense?.createdAt ? formatDateTime(expense.createdAt) : 'N/A'}
@@ -878,16 +867,16 @@ const loadApprovedInvoices = async () => {
                   <div className="text-center sm:text-right">
                     <div className="text-sm text-gray-600">Filtered Total</div>
                     <div className="text-xl font-bold text-red-600">
-                      {formatCurrency(filteredExpenses.reduce((sum, exp) => {
+                      {currency} {filteredExpenses.reduce((sum, exp) => {
                         const amount = exp?.amount ? parseFloat(exp.amount) : 0;
                         return sum + (isNaN(amount) ? 0 : amount);
-                      }, 0))}
+                      }, 0)}
                     </div>
                   </div>
                   <div className="text-center sm:text-right">
                     <div className="text-sm text-gray-600">All Expenses</div>
                     <div className="text-xl font-bold text-gray-900">
-                      {formatCurrency(financialMetrics.totalExpenses)}
+                     {currency} {financialMetrics.totalExpenses}
                     </div>
                   </div>
                   <div className="text-center sm:text-right">
@@ -896,7 +885,7 @@ const loadApprovedInvoices = async () => {
                       "text-xl font-bold",
                       financialMetrics.isProfit ? "text-green-600" : "text-red-600"
                     )}>
-                      {formatCurrency(Math.abs(financialMetrics.netProfitLoss))}
+                      {currency} {Math.abs(financialMetrics.netProfitLoss)}
                       <span className="text-sm font-normal ml-2">
                         {financialMetrics.isProfit ? 'Profit' : 'Loss'}
                       </span>

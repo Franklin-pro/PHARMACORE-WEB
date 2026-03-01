@@ -46,7 +46,6 @@ import useAuthStore from '../../../store/auth.store';
 import { Navigate, useNavigate } from 'react-router-dom';
 
 export const CashierDashboard = () => {
-  const { formatCurrency } = useCurrency();
   const { user, getCurrentUser } = useAuthStore();
   const [stats, setStats] = useState({
     todaySales: 0,
@@ -67,6 +66,7 @@ export const CashierDashboard = () => {
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
+  const [currency,setCurrency] = useState()
 
   const navigate = useNavigate()
 
@@ -89,6 +89,7 @@ const loadDashboardData = async () => {
       cashierService.getStockAlerts({ page: 1, limit: 100 })
     ]);
 
+    setCurrency(salesRes.results[0].currency)
     // Process requests
     let requests = [];
     if (requestsRes?.data && Array.isArray(requestsRes.data)) {
@@ -484,7 +485,7 @@ const loadDashboardData = async () => {
                 <div>
                   <p className="text-xs sm:text-sm font-medium text-muted-foreground">Today's Sales</p>
                   <h3 className="text-xl sm:text-2xl xl:text-3xl font-bold mt-1 sm:mt-2">
-                    {formatCurrency(stats.todaySales)}
+                   {currency} {stats.todaySales}
                   </h3>
                   <div className="flex items-center gap-1 sm:gap-2 mt-1">
                     <TrendingUp className="h-3 w-3 sm:h-4 sm:w-4 text-green-600" />
@@ -546,7 +547,7 @@ const loadDashboardData = async () => {
                 <div>
                   <p className="text-xs sm:text-sm font-medium text-muted-foreground">Average Sale</p>
                   <h3 className="text-lg sm:text-xl xl:text-2xl font-bold mt-1 sm:mt-2">
-                    {formatCurrency(stats.averageSale)}
+                   {currency} {stats.averageSale}
                   </h3>
                   <p className="text-xs sm:text-sm text-muted-foreground mt-1">Per transaction</p>
                 </div>
@@ -631,7 +632,7 @@ const loadDashboardData = async () => {
                                   {medicine.quantity} units left
                                 </Badge>
                                 <div className="text-xs sm:text-sm text-gray-600 mt-1">
-                                  {formatCurrency(medicine.selling_price)} each
+                                 {currency} {medicine.selling_price} each
                                 </div>
                               </div>
                             </div>
@@ -724,7 +725,7 @@ const loadDashboardData = async () => {
                                       </div>
                                     </TableCell>
                                     <TableCell className="font-semibold text-sm sm:text-base">
-                                      {formatCurrency(medicine.selling_price)}
+                                     {currency} {medicine.selling_price}
                                     </TableCell>
                                     <TableCell className="text-right">
                                       <Button
@@ -836,7 +837,7 @@ const loadDashboardData = async () => {
                                         </div>
                                         <div>
                                           <span className="text-gray-500">Value:</span>
-                                          <span className="font-medium ml-1 sm:ml-2">{formatCurrency(request.totalValue)}</span>
+                                          <span className="font-medium ml-1 sm:ml-2">{currency} {request.totalValue}</span>
                                         </div>
                                         <div>
                                           <span className="text-gray-500">Requested:</span>
@@ -993,7 +994,7 @@ const loadDashboardData = async () => {
                                 </div>
                               </div>
                               <div className="text-right">
-                                <div className="font-semibold text-sm">{formatCurrency(medicine.selling_price)}</div>
+                                <div className="font-semibold text-sm">{currency} {medicine.selling_price}</div>
                                 <Button
                                   size="sm"
                                   onClick={() => navigate(`/cashier/new-sale`)}
@@ -1084,7 +1085,7 @@ const loadDashboardData = async () => {
                                 </div>
                                 <div>
                                   <span>Value: </span>
-                                  <span className="font-medium">{formatCurrency(request.totalValue)}</span>
+                                  <span className="font-medium">{currency} {request.totalValue}</span>
                                 </div>
                                 <div className="col-span-2">
                                   <span>Requested: </span>

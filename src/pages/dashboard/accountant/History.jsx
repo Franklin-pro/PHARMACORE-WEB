@@ -3,7 +3,6 @@ import { DashboardLayout } from "../../../components/layout/DashboardLayout"
 import { accountantService } from '../../../services/accountant.service'
 import { cn } from "../../../utils/cn"
 import { format } from 'date-fns'
-import { formatCurrency } from '../../../utils/currency'
 import { 
   Table, 
   TableBody, 
@@ -109,6 +108,7 @@ function History() {
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('all')
   const [searchTerm, setSearchTerm] = useState('')
+  const [currency,setCurrency] = useState()
 
   const getHistory = async () => {
     try {
@@ -142,6 +142,8 @@ function History() {
         accountantService.getPaymentRequests(),
         accountantService.getQuickStats()
       ])
+
+setCurrency(paymentRequests.items[0].currency)
       
       setHistoryData({
         notifications: notifications?.results || [],
@@ -283,7 +285,7 @@ function History() {
               <div>
                 <p className="text-sm font-medium text-gray-600">Total Amount</p>
                 <p className="text-2xl font-bold text-gray-900 mt-2">
-                  {formatCurrency(stats.totalAmount)}
+                 {currency} {stats.totalAmount}
                 </p>
               </div>
               <div className="p-3 bg-green-50 rounded-lg">
@@ -297,7 +299,7 @@ function History() {
               <div>
                 <p className="text-sm font-medium text-gray-600">Pending Amount</p>
                 <p className="text-2xl font-bold text-gray-900 mt-2">
-                  {formatCurrency(stats.pendingAmount)}
+                 {currency} {stats.pendingAmount}
                 </p>
               </div>
               <div className="p-3 bg-yellow-50 rounded-lg">
@@ -396,13 +398,13 @@ function History() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          <div className="font-bold">{formatCurrency(parseFloat(sale.totalAmount) || 0)}</div>
+                          <div className="font-bold">{currency} {parseFloat(sale.totalAmount) || 0}</div>
                           <div className="text-sm text-gray-500">
-                            Paid: {formatCurrency(parseFloat(sale.paidAmount) || 0)}
+                            Paid:{currency} {parseFloat(sale.paidAmount) || 0}
                           </div>
                           {parseFloat(sale.dueAmount) > 0 && (
                             <div className="text-sm text-red-500">
-                              Due: {formatCurrency(parseFloat(sale.dueAmount) || 0)}
+                              Due:{currency} {parseFloat(sale.dueAmount) || 0}
                             </div>
                           )}
                         </TableCell>
@@ -489,7 +491,7 @@ function History() {
                         </div>
                         <div className="flex items-center gap-4">
                           <div className="text-right">
-                            <div className="font-bold">{formatCurrency(parseFloat(request.total_amount) || 0)}</div>
+                            <div className="font-bold">{currency} {parseFloat(request.total_amount) || 0}</div>
                             <div className="text-sm text-gray-500">Qty: {request.quantity || 0}</div>
                           </div>
                           <StatusBadge status={request.status} type="stock" />
