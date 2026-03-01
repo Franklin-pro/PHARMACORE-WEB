@@ -203,7 +203,6 @@ function RetailReports() {
       return (
         <div className="text-xs text-gray-500">
           <div>Insurance: {sale.insurance_company}</div>
-          <div>Coverage: {sale.insurance_coverage_percentage}%</div>
           <div>Paid by Insurance:{currency} {sale.insurance_amount}</div>
           <div>Paid by Customer: {currency} {sale.customer_amount}</div>
         </div>

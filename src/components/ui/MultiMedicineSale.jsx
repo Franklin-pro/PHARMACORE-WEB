@@ -45,6 +45,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
   const [paymentOption, setPaymentOption] = useState('full');
   const [paidAmount, setPaidAmount] = useState(0);
   const [dueDate, setDueDate] = useState('');
+  const [accountantNumber,setAccountantNumber] = useState('')
   const [referenceNumber, setReferenceNumber] = useState('');
 
   // Use ref to track if this is the initial render
@@ -286,6 +287,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
         payment_method: paymentMethod,
         paidAmount: effectivePaidAmount,
         due_date: (actualPaymentOption === 'partial' || actualPaymentOption === 'credit') && dueDate ? dueDate : null,
+        accountantNumber: accountantNumber,
         notes: notes || `Invoice: ${invoiceNumber}`,
         payment_option: actualPaymentOption,
         payment_details: {
@@ -724,6 +726,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                         </div>
                       )}
                     </div>
+                    
 
                     <div>
                       <Label className="text-sm font-medium mb-2 flex items-center gap-2">
@@ -736,6 +739,19 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                         onChange={(e) => setDueDate(e.target.value)}
                         min={new Date().toISOString().split('T')[0]}
                       />
+                    </div>
+                       <div>
+                      <Label className="text-sm font-medium mb-2 flex items-center gap-2">
+                        <Phone className="h-4 w-4" />
+                        Accountant Number
+                      </Label>
+                      <Input
+                        type="text"
+                        value={accountantNumber}
+                        onChange={(e) => setAccountantNumber(e.target.value)}
+                        placeholder="ex: 0790019543"
+                      />
+                      <p className='pt-2 text-xs '>this is accountant contact and payment received</p>
                     </div>
                   </>
                 )}

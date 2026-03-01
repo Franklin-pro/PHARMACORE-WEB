@@ -33,8 +33,8 @@ import { Toaster } from './components/ui/sonner';
 import PricingPage from './pages/PricingPage';
 import { useSubscriptionInitialization } from './hooks/useSubscriptionInit';
 import { SubscriptionStatusGuard } from './components/ui/SubscriptionStatusGuard';
-import Invoices from './pages/dashboard/owner/invoices';
-import AccountantInvoices from './pages/dashboard/accountant/invoices';
+import Invoices from './pages/dashboard/owner/Invoices';
+import AccountantInvoices from './pages/dashboard/accountant/Invoices';
 import History from './pages/dashboard/accountant/History';
 import HistoryCashier from './pages/dashboard/cashier/History';
 import ForgotPassword from './pages/ForgotPassword';
@@ -44,9 +44,11 @@ import RetailSales from './pages/dashboard/retail/RetailSales';
 import RetailStock from './pages/dashboard/retail/RetailStock';
 import RetailExpenses from './pages/dashboard/retail/RetailExpenses';
 import RetailReports from './pages/dashboard/retail/RetailReports';
+import RetailStockRequestsPage from './pages/dashboard/retail/RetailStockRequestsPage';
 import Users from './pages/dashboard/admin/Users';
 import CashierInventoryPage from './pages/dashboard/cashier/Inventory';
 import PendingRequest from './pages/dashboard/storekeeper/PendingRequest';
+import WholesaleStockRequestsPage from './pages/dashboard/storekeeper/WholesaleStockRequestsPage';
 import NotificationsPage from './pages/NotificationsPage';
 import { OwnerSubscriptionPage } from './pages/dashboard/owner/SubscriptionPage';
 import { PartialPayments } from './pages/dashboard/pharmacist/PartialPayments';
@@ -158,7 +160,7 @@ function App() {
           <Route path="inventory" element={<InventoryPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="invoices" element={<Invoices />} />
-          <Route path="subscription" element={<SubscriptionsPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
           <Route path="expenses" element={<ExpensesPage />} />
           <Route path="expiry" element={<ExpiryAlertsPage />} />
           <Route path="users" element={<UsersPage />} />
@@ -189,6 +191,7 @@ function App() {
           <Route path="inventory" element={<StoreKeeperInventoryPage />} />
           <Route path="add-stock" element={<AddStockPage />} />
           <Route path="request" element={<PendingRequest />} />
+          <Route path="stock-requests" element={<WholesaleStockRequestsPage />} />
           <Route path="expiry" element={<ExpiryAlertsPage />} />
         </Route>
         
@@ -206,6 +209,7 @@ function App() {
           <Route path="medicines" element={<RetailMedicines />} />
           <Route path="sales" element={<RetailSales />} />
           <Route path="expiring" element={<RetailStock />} />
+          <Route path="stock-requests" element={<RetailStockRequestsPage />} />
           <Route path="expenses" element={<RetailExpenses />} />
           <Route path="reports" element={<RetailReports />} />
         </Route>

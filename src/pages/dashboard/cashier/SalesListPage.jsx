@@ -13,6 +13,7 @@ import { formatCurrency } from '../../../utils/currency';
 
 export const SalesListPage = () => {
   const [sales, setSales] = useState([]);
+  const [currency,setCurrency] = useState()
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -27,6 +28,7 @@ export const SalesListPage = () => {
       // Check if response has results property or is directly an array
       const salesData = response?.results || response || [];
       console.log("Sales data:", salesData); // Debug log
+      setCurrency(salesData[0].currency)
       setSales(salesData);
     } catch (error) {
       console.error('Failed to load sales:', error);
@@ -101,7 +103,7 @@ export const SalesListPage = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                {formatCurrency(totalRevenue.toFixed(2))}
+               {currency} {totalRevenue.toFixed(2)}
               </div>
               <p className="text-xs text-muted-foreground">Total earnings</p>
             </CardContent>
@@ -114,7 +116,7 @@ export const SalesListPage = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                {formatCurrency(sales.length > 0 ? (totalRevenue / sales.length).toFixed(2) : '0.00')}
+               {currency} {sales.length > 0 ? (totalRevenue / sales.length).toFixed(2) : '0.00'}
               </div>
               <p className="text-xs text-muted-foreground">Per transaction</p>
             </CardContent>
@@ -188,13 +190,13 @@ export const SalesListPage = () => {
                         </span>
                       </TableCell>
                       <TableCell className="text-right font-medium">
-                        {formatCurrency(sale.totalAmount)}
+                       {currency} {sale.totalAmount}
                       </TableCell>
                       <TableCell className="text-right text-green-600">
-                        {formatCurrency(sale.paidAmount || '0')}
+                       {currency} {sale.paidAmount || '0'}
                       </TableCell>
                       <TableCell className="text-right text-orange-600">
-                        {formatCurrency(sale.dueAmount || '0')}
+                       {currency} {sale.dueAmount || '0'}
                       </TableCell>
                     </TableRow>
                   ))}

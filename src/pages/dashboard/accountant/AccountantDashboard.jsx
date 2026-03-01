@@ -26,6 +26,7 @@ import {
 
 export const AccountantDashboard = () => {
   const { formatCurrency } = useCurrency();
+  const [currency,setCurrency] = useState();
   const toNumber = (value) => parseFloat(value ?? 0) || 0;
   const getDueAmount = (payment) => toNumber(payment?.dueAmount ?? payment?.due_amount);
   const getPaidAmount = (payment) => toNumber(payment?.paidAmount ?? payment?.paid_amount);
@@ -145,6 +146,8 @@ export const AccountantDashboard = () => {
       const response = await accountantService.getInvoices();
       const rawPaymentData = response?.results || response?.items || response?.data || response || [];
       const paymentData = Array.isArray(rawPaymentData) ? rawPaymentData : [];
+      setCurrency(response.currency)
+      console.log("currency:",response.currency)
       
       // Calculate statistics
       const partialPayments = paymentData.filter(
@@ -401,7 +404,7 @@ export const AccountantDashboard = () => {
             <CardContent>
               <div className="text-2xl font-bold text-yellow-600">{stats.totalPending}</div>
               <p className="text-xs text-muted-foreground">
-                {formatCurrency(stats.totalAmount)} total due
+               {currency} {stats.totalAmount} total due
               </p>
             </CardContent>
           </Card>
@@ -414,7 +417,7 @@ export const AccountantDashboard = () => {
             <CardContent>
               <div className="text-2xl font-bold text-red-600">{stats.overduePayments}</div>
               <p className="text-xs text-muted-foreground">
-                {formatCurrency(stats.overdueAmount)} overdue amount
+               {currency} {stats.overdueAmount} overdue amount
               </p>
             </CardContent>
           </Card>
@@ -425,7 +428,7 @@ export const AccountantDashboard = () => {
               <DollarSign className="h-4 w-4 text-green-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-green-600">{formatCurrency(stats.totalPaid)}</div>
+              <div className="text-2xl font-bold text-green-600">{currency} {stats.totalPaid}</div>
               <p className="text-xs text-muted-foreground">Approved payments</p>
             </CardContent>
           </Card>
@@ -438,7 +441,7 @@ export const AccountantDashboard = () => {
             <CardContent>
               <div className="text-2xl font-bold text-blue-600">{selectedPayments.length}</div>
               <p className="text-xs text-muted-foreground">
-                {formatCurrency(selectedTotal)} total
+               {currency} {selectedTotal} total
               </p>
             </CardContent>
           </Card>
@@ -526,13 +529,13 @@ export const AccountantDashboard = () => {
                           </div>
                         </TableCell>
                         <TableCell className="font-bold">
-                          {formatCurrency(payment.totalAmount)}
+                         {currency} {payment.totalAmount}
                         </TableCell>
                         <TableCell className="text-green-600 font-bold">
-                          {formatCurrency(payment.paidAmount)}
+                         {currency} {payment.paidAmount}
                         </TableCell>
                         <TableCell className="text-amber-600 font-bold">
-                          {formatCurrency(payment.dueAmount)}
+                          {currency} {payment.dueAmount}
                         </TableCell>
                         <TableCell>
                           {getPaymentMethodBadge(payment.paymentMethod)}
@@ -706,15 +709,18 @@ export const AccountantDashboard = () => {
                 <div className="grid grid-cols-3 gap-4">
                   <div className="space-y-2">
                     <Label className="text-sm font-medium">Total Amount</Label>
-                    <p className="text-sm font-bold">{formatCurrency(selectedPayment.total_amount)}</p>
+                    <p className="text-sm font-bold">
+                     {currency} {selectedPayment.total_amount}</p>
                   </div>
                   <div className="space-y-2">
                     <Label className="text-sm font-medium">Paid Amount</Label>
-                    <p className="text-sm font-bold text-green-600">{formatCurrency(selectedPayment.paid_amount)}</p>
+                    <p className="text-sm font-bold text-green-600">
+                     {currency} {selectedPayment.paid_amount}</p>
                   </div>
                   <div className="space-y-2">
                     <Label className="text-sm font-medium">Due Amount</Label>
-                    <p className="text-sm font-bold text-amber-600">{formatCurrency(selectedPayment.due_amount)}</p>
+                    <p className="text-sm font-bold text-amber-600">
+                     {currency} {selectedPayment.due_amount}</p>
                   </div>
                 </div>
                 
@@ -776,11 +782,11 @@ export const AccountantDashboard = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label className="text-sm font-medium">Total Amount</Label>
-                  <p className="text-sm">{formatCurrency(selectedPayment.totalAmount)}</p>
+                  <p className="text-sm">{currency} {selectedPayment.totalAmount}</p>
                 </div>
                 <div className="space-y-2">
                   <Label className="text-sm font-medium">Already Paid</Label>
-                  <p className="text-sm text-green-600 font-bold">{formatCurrency(selectedPayment.paidAmount)}</p>
+                  <p className="text-sm text-green-600 font-bold">{currency} {selectedPayment.paidAmount}</p>
                 </div>
               </div>
               
@@ -789,7 +795,7 @@ export const AccountantDashboard = () => {
               <div className="space-y-3">
                 <div className="space-y-2">
                   <Label className="text-sm font-medium">Remaining Due Amount</Label>
-                  <p className="text-lg font-bold text-amber-600">{formatCurrency(selectedPayment.dueAmount)}</p>
+                  <p className="text-lg font-bold text-amber-600">{currency} {selectedPayment.dueAmount}</p>
                 </div>
                 
                 <div className="space-y-2">
@@ -799,7 +805,7 @@ export const AccountantDashboard = () => {
                       <SelectValue placeholder="Select approval type" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem  value="FULL">Full Payment ({formatCurrency(selectedPayment.dueAmount)})</SelectItem>
+                      <SelectItem  value="FULL">Full Payment ({currency} {selectedPayment.dueAmount})</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -866,7 +872,7 @@ export const AccountantDashboard = () => {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-sm font-medium">Due Amount:</span>
-                  <span className="text-sm font-bold text-amber-600">{formatCurrency(selectedPayment.due_amount)}</span>
+                  <span className="text-sm font-bold text-amber-600">{currency} {selectedPayment.due_amount}</span>
                 </div>
               </div>
             )}
@@ -942,7 +948,7 @@ export const AccountantDashboard = () => {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm font-medium">Amount Due:</span>
-                    <span className="text-sm font-bold text-red-600">{formatCurrency(selectedPayment.due_amount)}</span>
+                    <span className="text-sm font-bold text-red-600">{currency} {selectedPayment.due_amount}</span>
                   </div>
                 </div>
                 
@@ -954,7 +960,7 @@ export const AccountantDashboard = () => {
                     onChange={(e) => setReminderMessage(e.target.value)}
                     placeholder="Enter reminder message..."
                     rows={3}
-                    defaultValue={`Reminder: Your payment of ${formatCurrency(selectedPayment.due_amount)} for invoice ${selectedPayment.invoice_number} is overdue. Please make the payment at your earliest convenience.`}
+                    defaultValue={`Reminder: Your payment of ${currency} {selectedPayment.due_amount} for invoice ${selectedPayment.invoice_number} is overdue. Please make the payment at your earliest convenience.`}
                     required
                   />
                 </div>

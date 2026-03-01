@@ -78,6 +78,7 @@ const roleNavigation = {
     { name: 'Dashboard', path: '/dashboard/storekeeper', icon: LayoutDashboard },
     { name: 'Inventory', path: '/dashboard/storekeeper/inventory', icon: Package },
     { name: 'Add Stock', path: '/dashboard/storekeeper/add-stock', icon: Package },
+    { name: 'Stock Requests', path: '/dashboard/storekeeper/stock-requests', icon: PackageCheck },
     { name: 'Request', path: '/dashboard/storekeeper/request', icon: History },
     { name: 'Expiry Alerts', path: '/dashboard/storekeeper/expiry', icon: AlertCircle },
   ],

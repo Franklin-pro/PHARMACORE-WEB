@@ -15,7 +15,8 @@ import {
   Building2,
   DollarSign,
   PackageCheck,
-  Clock
+  Clock,
+  ArrowRightLeft
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { cn } from '../../utils/cn';
@@ -28,6 +29,7 @@ const retailNavigation = [
   { name: 'Sales', path: '/dashboard/retail/sales', icon: ShoppingCart },
   { name: 'Expenses', path: '/dashboard/retail/expenses', icon: Receipt },
   { name: 'Expiring Medicines', path: '/dashboard/retail/expiring', icon: PackageCheck },
+  { name: 'Stock Requests', path: '/dashboard/retail/stock-requests', icon: ArrowRightLeft },
   { name: 'Reports', path: '/dashboard/retail/reports', icon: File },
 ];
 
