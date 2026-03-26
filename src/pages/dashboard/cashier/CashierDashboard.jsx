@@ -46,6 +46,7 @@ import useAuthStore from '../../../store/auth.store';
 import { Navigate, useNavigate } from 'react-router-dom';
 
 export const CashierDashboard = () => {
+  const { currency, resolveCurrencyFromApi } = useCurrency();
   const { user, getCurrentUser } = useAuthStore();
   const [stats, setStats] = useState({
     todaySales: 0,
@@ -66,7 +67,6 @@ export const CashierDashboard = () => {
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
-  const [currency,setCurrency] = useState()
 
   const navigate = useNavigate()
 
@@ -89,7 +89,7 @@ const loadDashboardData = async () => {
       cashierService.getStockAlerts({ page: 1, limit: 100 })
     ]);
 
-    setCurrency(salesRes.results[0].currency)
+    resolveCurrencyFromApi(salesRes, 'RWF');
     // Process requests
     let requests = [];
     if (requestsRes?.data && Array.isArray(requestsRes.data)) {

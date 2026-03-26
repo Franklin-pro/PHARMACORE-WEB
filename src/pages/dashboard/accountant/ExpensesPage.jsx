@@ -45,12 +45,12 @@ import { cn } from '../../../utils/cn';
 import useAuthStore from '../../../store/auth.store';
 
 export const ExpensesPage = () => {
+  const { currency, resolveCurrencyFromApi } = useCurrency();
   const [expenses, setExpenses] = useState([]);
   const tenantId = useAuthStore(state => state.tenantId);
   const [approvedInvoices, setApprovedInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [revenueLoading, setRevenueLoading] = useState(false);
-  const [currency,setCurrency]= useState()
   const [showAddForm, setShowAddForm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [isOwner, setIsOwner] = useState(false);
@@ -126,7 +126,7 @@ const loadApprovedInvoices = async () => {
     if (response?.results && Array.isArray(response.results)) {
       // If response has results array (paginated response)
       invoicesData = response.results;
-      setCurrency(response.currency)
+      resolveCurrencyFromApi(response, 'RWF');
     } else if (Array.isArray(response)) {
       // If response is directly an array
       invoicesData = response;

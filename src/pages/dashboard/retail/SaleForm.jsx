@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Badge } from '../../../components/ui/badge';
 import { Plus, Minus, X, ShoppingCart, Calendar, User, Phone, CreditCard, FileText, Building } from 'lucide-react';
 import { retailsService } from '../../../services/retails.service';
+import { formatCurrency as formatCurrencyAmount } from '../../../utils/currency';
 
 // Common insurance companies in Rwanda
 const RWANDA_INSURANCE_COMPANIES = [
@@ -297,16 +298,7 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
   };
 
   const formatCurrency = (amount) => {
-    if (typeof amount !== 'number' || isNaN(amount)) return '0';
-    
-    const formatter = new Intl.NumberFormat('en-RW', {
-      style: 'currency',
-      currency: currency,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    });
-    
-    return formatter.format(amount);
+    return formatCurrencyAmount(amount, currency);
   };
 
   const totals = calculateTotals();

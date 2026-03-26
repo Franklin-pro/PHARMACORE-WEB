@@ -30,7 +30,8 @@ import {
   AlertTriangle,
   Users2,
   WalletCards,
-  Watch
+  Watch,
+  User2
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { cn } from '../../utils/cn';
@@ -47,6 +48,7 @@ const roleNavigation = {
     { name: 'Expiry Alerts', path: '/dashboard/owner/expiry', icon: AlertCircle },
     { name: 'Users', path: '/dashboard/owner/users', icon: Users },
     { name: 'Subscription', path: '/dashboard/owner/subscriptions', icon: WalletCards },
+    { name: 'Retail Requests', path: '/dashboard/owner/retail-requests', icon: User2 },
     { name: 'Notifications', path: '/dashboard/owner/notifications', icon: Bell },
     { name: 'Settings', path: '/dashboard/owner/settings', icon: Settings },
   ],
@@ -55,6 +57,7 @@ const roleNavigation = {
     { name: 'Sales', path: '/dashboard/accountant/sales', icon: ShoppingCart },
     { name: 'Expenses', path: '/dashboard/accountant/expenses', icon: Receipt },
     { name: 'Invoices', path: '/dashboard/accountant/invoices', icon: TrendingUp },
+    { name: 'Retail Requests', path: '/dashboard/accountant/retail-requests', icon: User2 },
     { name: 'Reports', path: '/dashboard/accountant/reports', icon: FileText },
     { name: 'History', path: '/dashboard/accountant/history', icon: History },
     { name: 'Analytics', path: '/dashboard/accountant/analytics', icon: BarChart3 },
@@ -79,6 +82,7 @@ const roleNavigation = {
     { name: 'Inventory', path: '/dashboard/storekeeper/inventory', icon: Package },
     { name: 'Add Stock', path: '/dashboard/storekeeper/add-stock', icon: Package },
     { name: 'Stock Requests', path: '/dashboard/storekeeper/stock-requests', icon: PackageCheck },
+    { name: 'Retail Requests', path: '/dashboard/storekeeper/retail-requests', icon: User2 },
     { name: 'Request', path: '/dashboard/storekeeper/request', icon: History },
     { name: 'Expiry Alerts', path: '/dashboard/storekeeper/expiry', icon: AlertCircle },
   ],
@@ -88,6 +92,7 @@ const roleNavigation = {
     { name: 'History', path: '/dashboard/pharmacist/history', icon: History },
     { name: 'Expiring Medicine', path: '/dashboard/pharmacist/expiry', icon: AlertCircle },
     { name: 'Invoices', path: '/dashboard/pharmacist/invoices', icon: FileText },
+    { name: 'Retail Requests', path: '/dashboard/pharmacist/retail-requests', icon: User2 },
   ],
   RETAIL: [
     { name: 'Dashboard', path: '/retail', icon: LayoutDashboard },

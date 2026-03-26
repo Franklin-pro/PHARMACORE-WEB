@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { RetailDashboardLayout } from '../../../components/layout/RetailDashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/card';
 import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table';
 import { Badge } from '../../../components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
@@ -9,6 +10,13 @@ import { RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { stockService } from '../../../services/stock.service';
 import { MultiMedicineSale } from '../../../components/ui/MultiMedicineSale';
+import { formatAmount } from '../../../utils/currency';
+import {
+  RETAIL_REQUEST_STATUSES,
+  getRetailRequestActions,
+  getRetailRequestStatusMeta,
+  normalizeRetailRequestStatus
+} from '../../../utils/retailRequestWorkflow';
 
 /**
  * Safely extract an array from any API response shape.
@@ -22,13 +30,6 @@ const toArray = (payload) => {
   if (Array.isArray(payload?.data?.results)) return payload.data.results;
   if (payload?.data && typeof payload.data === 'object') return toArray(payload.data);
   return [];
-};
-
-const getStatusVariant = (status) => {
-  const normalized = String(status || '').toUpperCase();
-  if (normalized === 'APPROVED') return 'default';
-  if (normalized === 'REJECTED') return 'destructive';
-  return 'secondary';
 };
 
 /**
@@ -65,6 +66,7 @@ const RetailStockRequestsPage = () => {
   const [submitting, setSubmitting] = useState(false);
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [requestsUnavailable, setRequestsUnavailable] = useState(false);
+  const [requestComments, setRequestComments] = useState({});
 
   // Normalize medicines for MultiMedicineSale
   const normalizedAvailableMedicines = useMemo(
@@ -166,7 +168,8 @@ const RetailStockRequestsPage = () => {
         targetDepartment: 'WHOLESALE',
         target_department: 'WHOLESALE',
         requestType: 'RETAIL_TO_WHOLESALE',
-        request_type: 'RETAIL_TO_WHOLESALE'
+        request_type: 'RETAIL_TO_WHOLESALE',
+        status: 'PENDING'
       };
       await stockService.createTransferRequest(requestPayload);
       toast.success('Stock request submitted successfully');
@@ -175,6 +178,30 @@ const RetailStockRequestsPage = () => {
     } catch (error) {
       console.error('Failed to create stock request:', error);
       toast.error(error?.response?.data?.error || 'Failed to create stock request');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleAdvanceRequest = async (requestId, status) => {
+    const currentStatus = normalizeRetailRequestStatus(status);
+    const actionConfig = getRetailRequestActions('RETAIL', currentStatus);
+
+    if (!actionConfig) return;
+
+    setSubmitting(true);
+    try {
+      const comment = requestComments[requestId] || '';
+      await stockService.approveTransferRequest(requestId, { comment });
+      toast.success(
+        currentStatus === 'AWAITING_PAYMENT'
+          ? 'Order marked as paid and sent for payment confirmation.'
+          : 'Order receipt confirmed.'
+      );
+      await loadData();
+    } catch (error) {
+      console.error('Failed to update request:', error);
+      toast.error(error?.response?.data?.error || 'Failed to update request');
     } finally {
       setSubmitting(false);
     }
@@ -264,7 +291,7 @@ const RetailStockRequestsPage = () => {
                           </span>
                         </TableCell>
                         <TableCell>
-                          {getUnitPrice(item).toLocaleString()}
+                          {formatAmount(getUnitPrice(item))}
                         </TableCell>
                       </TableRow>
                     ))
@@ -296,60 +323,107 @@ const RetailStockRequestsPage = () => {
                     <TableHead>Priority</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Notes</TableHead>
+                    <TableHead>Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {loading ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                      <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
                         Loading requests...
                       </TableCell>
                     </TableRow>
                   ) : requests.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                      <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
                         No requests yet
                       </TableCell>
                     </TableRow>
                   ) : (
-                    requests.map((request) => (
-                      <TableRow key={request.id}>
-                        <TableCell>
-                          {request.createdAt || request.created_at
-                            ? new Date(request.createdAt || request.created_at).toLocaleDateString()
-                            : '-'}
-                        </TableCell>
-                        <TableCell className="font-medium">
-                          {Array.isArray(request.medicines) && request.medicines.length > 0
-                            ? `${request.medicines.length} medicine${request.medicines.length > 1 ? 's' : ''}`
-                            : request.medicine?.brand_name ||
-                              request.medicine?.name ||
-                              request.medicineName ||
-                              request.medicine_name ||
-                              `Medicine #${request.medicineId || request.medicine_id || '-'}`}
-                        </TableCell>
-                        <TableCell>
-                          {request.quantity ||
-                            request.requested_quantity ||
-                            (Array.isArray(request.medicines)
-                              ? request.medicines.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0)
-                              : 0)}
-                        </TableCell>
-                        <TableCell>{request.priority || 'NORMAL'}</TableCell>
-                        <TableCell>
-                          <Badge variant={getStatusVariant(request.status)}>
-                            {request.status || 'PENDING'}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="max-w-[200px] truncate">
-                          {request.comment || request.notes || '-'}
-                        </TableCell>
-                      </TableRow>
-                    ))
+                    requests.map((request) => {
+                      const status = normalizeRetailRequestStatus(request.status);
+                      const statusMeta = getRetailRequestStatusMeta(status);
+                      const actionConfig = getRetailRequestActions('RETAIL', status);
+
+                      return (
+                        <TableRow key={request.id}>
+                          <TableCell>
+                            {request.createdAt || request.created_at
+                              ? new Date(request.createdAt || request.created_at).toLocaleDateString()
+                              : '-'}
+                          </TableCell>
+                          <TableCell className="font-medium">
+                            {Array.isArray(request.medicines) && request.medicines.length > 0
+                              ? `${request.medicines.length} medicine${request.medicines.length > 1 ? 's' : ''}`
+                              : request.medicine?.brand_name ||
+                                request.medicine?.name ||
+                                request.medicineName ||
+                                request.medicine_name ||
+                                `Medicine #${request.medicineId || request.medicine_id || '-'}`}
+                          </TableCell>
+                          <TableCell>
+                            {request.quantity ||
+                              request.requested_quantity ||
+                              (Array.isArray(request.medicines)
+                                ? request.medicines.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0)
+                                : 0)}
+                          </TableCell>
+                          <TableCell>{request.priority || 'NORMAL'}</TableCell>
+                          <TableCell>
+                            <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+                          </TableCell>
+                          <TableCell className="max-w-[200px] truncate">
+                            {request.comment || request.notes || '-'}
+                          </TableCell>
+                          <TableCell className="min-w-[220px]">
+                            {actionConfig ? (
+                              <div className="space-y-2">
+                                <Input
+                                  placeholder={
+                                    status === 'AWAITING_PAYMENT'
+                                      ? 'Payment reference or note'
+                                      : 'Receiving note (optional)'
+                                  }
+                                  value={requestComments[request.id] || ''}
+                                  onChange={(event) =>
+                                    setRequestComments((prev) => ({
+                                      ...prev,
+                                      [request.id]: event.target.value
+                                    }))
+                                  }
+                                />
+                                <Button
+                                  size="sm"
+                                  disabled={submitting}
+                                  onClick={() => handleAdvanceRequest(request.id, status)}
+                                >
+                                  {actionConfig.approveLabel}
+                                </Button>
+                              </div>
+                            ) : (
+                              <span className="text-sm text-muted-foreground">No action</span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
                   )}
                 </TableBody>
               </Table>
             </div>
+            {/* <div className="mt-4 rounded-md border bg-muted/30 p-4">
+              <h3 className="text-sm font-semibold mb-2">Workflow Statuses</h3>
+              <div className="flex flex-wrap gap-2">
+                {RETAIL_REQUEST_STATUSES.map((status) => {
+                  const meta = getRetailRequestStatusMeta(status);
+                  return (
+                    <Badge key={status} variant={meta.variant}>
+                      {meta.label}
+                    </Badge>
+                  );
+                })}
+              </div>
+            </div> */}
           </CardContent>
         </Card>
 

@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui
 import { Button } from '../../../components/ui/button';
 import { CreditCard, Download, Calendar, TrendingUp, AlertCircle, CheckCircle2, Clock, Gift, Package } from 'lucide-react';
 import { DashboardLayout } from '../../../components/layout/DashboardLayout';
+import { formatCurrency as formatCurrencyAmount } from '../../../utils/currency';
 
 export const OwnerSubscriptionPage = () => {
   const navigate = useNavigate();
@@ -93,12 +94,7 @@ export const OwnerSubscriptionPage = () => {
 
   const formatCurrency = (amount, currency = 'RWF') => {
     if (!amount && amount !== 0) return 'N/A';
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
-    }).format(amount);
+    return formatCurrencyAmount(amount, currency);
   };
 
   if (loading) {

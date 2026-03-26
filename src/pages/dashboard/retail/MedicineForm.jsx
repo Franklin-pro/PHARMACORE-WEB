@@ -8,6 +8,7 @@ import { retailsService } from '../../../services/retails.service';
 const MedicineForm = ({ onClose, onSuccess }) => {
   const [formData, setFormData] = useState({
     name: '',
+    wholesale_name: '',
     generic_name: '',
     manufacturer: '',
     category: '',
@@ -37,6 +38,7 @@ const MedicineForm = ({ onClose, onSuccess }) => {
       // Convert numeric fields
       const payload = {
         ...formData,
+        wholesaleName: formData.wholesale_name,
         quantity: parseFloat(formData.quantity),
         purchase_price: parseFloat(formData.purchase_price),
         selling_price: parseFloat(formData.selling_price)
@@ -82,6 +84,17 @@ const MedicineForm = ({ onClose, onSuccess }) => {
                   name="generic_name"
                   placeholder="Generic/chemical name"
                   value={formData.generic_name}
+                  onChange={handleChange}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="wholesale_name">Wholesale Name</Label>
+                <Input
+                  id="wholesale_name"
+                  name="wholesale_name"
+                  placeholder="Name used in wholesale"
+                  value={formData.wholesale_name}
                   onChange={handleChange}
                 />
               </div>

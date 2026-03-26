@@ -16,13 +16,14 @@ import {
 } from '../../../components/ui/table';
 import { format } from 'date-fns';
 import { formatCurrency } from '../../../utils/currency';
+import { useCurrency } from '../../../hooks/useCurrency';
 
 const RetailSales = () => {
+  const { currency, resolveCurrencyFromApi } = useCurrency();
   const [sales, setSales] = useState([]);
   const [medicines, setMedicines] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [currency, setCurrency] = useState('RWF');
   
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -46,7 +47,7 @@ const RetailSales = () => {
       if (salesResponse?.success) {
         salesData = Array.isArray(salesResponse.data) ? salesResponse.data : [];
         setTotalItems(salesData.length);
-        if (salesResponse.currency) setCurrency(salesResponse.currency);
+        resolveCurrencyFromApi(salesResponse, 'RWF');
       } else if (Array.isArray(salesResponse)) {
         salesData = salesResponse;
         setTotalItems(salesResponse.length);

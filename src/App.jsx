@@ -160,6 +160,7 @@ function App() {
           <Route path="inventory" element={<InventoryPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="invoices" element={<Invoices />} />
+          <Route path="retail-requests" element={<WholesaleStockRequestsPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="expenses" element={<ExpensesPage />} />
           <Route path="expiry" element={<ExpiryAlertsPage />} />
@@ -173,6 +174,7 @@ function App() {
           <Route path="sales" element={<AccountantSalesPage />} />
           <Route path="reports" element={<AccountantReportsPage />} />
           <Route path="invoices" element={<AccountantInvoices />} />
+          <Route path="retail-requests" element={<WholesaleStockRequestsPage />} />
           <Route path="analytics" element={<AnalyticsPage />} />
           <Route path="history" element={<History />} />
           <Route path="expenses" element={<ExpensesPage />} />
@@ -192,6 +194,7 @@ function App() {
           <Route path="add-stock" element={<AddStockPage />} />
           <Route path="request" element={<PendingRequest />} />
           <Route path="stock-requests" element={<WholesaleStockRequestsPage />} />
+          <Route path="retail-requests" element={<WholesaleStockRequestsPage />} />
           <Route path="expiry" element={<ExpiryAlertsPage />} />
         </Route>
         
@@ -200,6 +203,7 @@ function App() {
           <Route path="history" element={<HistoryPage />} />
           <Route path="partial" element={<PartialPayments />} />
           <Route path="invoices" element={<InvoicesPage />} />
+          <Route path="retail-requests" element={<WholesaleStockRequestsPage />} />
           <Route path="expiry" element={<ExpiryAlertsPage />} />
           <Route path="approvals" element={<Navigate to="/dashboard/pharmacist" replace />} />
         </Route>

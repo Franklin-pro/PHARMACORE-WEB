@@ -11,30 +11,22 @@ import { medicineService } from '../../../services/medicine.service';
 import { Pill, Clock, AlertTriangle, CheckCircle, Search, Filter, DollarSign } from 'lucide-react';
 import { toast } from 'sonner';
 import { pharmacistService } from '../../../services/pharmacist.service';
+import { formatCurrency as formatCurrencyAmount } from '../../../utils/currency';
+import { useCurrency } from '../../../hooks/useCurrency';
 
 export const PartialPayments = () => {
+  const { currency, resolveCurrencyFromApi } = useCurrency();
   const [partialPayments, setPartialPayments] = useState([]);
   const [medicines, setMedicines] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('PARTIAL'); // Changed default to PARTIAL
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [showApprovalDialog, setShowApprovalDialog] = useState(false);
-  const [currency,setCurrency]= useState('')
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     loadPartialPayments();
   }, []);
-
-  const formatNumber = (num) => {
-    if (!num) return '0.00';
-    const number = parseFloat(num);
-    if (isNaN(number)) return '0.00';
-    return number.toLocaleString('en-US', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    });
-  };
 
   const loadPartialPayments = async () => {
     try {
@@ -42,7 +34,7 @@ export const PartialPayments = () => {
       
       // Get partial payments
       const response = await pharmacistService.getPartialPayments();
-      setCurrency(response.currency || 'USD')
+      resolveCurrencyFromApi(response, 'USD');
       // Handle response structure - it has results array
       const paymentsData = response?.results || response || [];
       console.log("paymentsData:", response.currency);
@@ -163,13 +155,7 @@ export const PartialPayments = () => {
   };
 
   const formatCurrency = (amount) => {
-    const numAmount = parseFloat(amount || 0);
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }).format(numAmount);
+    return formatCurrencyAmount(amount, currency || 'USD');
   };
 
   if (loading) {
@@ -232,7 +218,7 @@ export const PartialPayments = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-green-600">
-               {currency} {formatNumber( partialPayments.reduce((sum, p) => sum + parseFloat(p.totalAmount || 0), 0))}
+               {formatCurrency(partialPayments.reduce((sum, p) => sum + parseFloat(p.totalAmount || 0), 0))}
               </div>
               <p className="text-xs text-muted-foreground">Invoice total</p>
             </CardContent>
@@ -245,7 +231,7 @@ export const PartialPayments = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-orange-600">
-               {currency}  {formatNumber(partialPayments.reduce((sum, p) => sum + parseFloat(p.dueAmount || 0), 0))}
+               {formatCurrency(partialPayments.reduce((sum, p) => sum + parseFloat(p.dueAmount || 0), 0))}
               </div>
               <p className="text-xs text-muted-foreground">To be collected</p>
             </CardContent>
@@ -335,13 +321,13 @@ export const PartialPayments = () => {
                           {payment.customerPhone || 'N/A'}
                         </TableCell>
                         <TableCell className="font-bold">
-                         {currency} {formatNumber(payment.totalAmount)}
+                         {formatCurrency(payment.totalAmount)}
                         </TableCell>
                         <TableCell className="text-green-600 font-medium">
-                         {currency} {formatNumber(payment.paidAmount)}
+                         {formatCurrency(payment.paidAmount)}
                         </TableCell>
                         <TableCell className="text-orange-600 font-medium">
-                         {currency} {formatNumber(payment.dueAmount)}
+                         {formatCurrency(payment.dueAmount)}
                         </TableCell>
                         <TableCell>
                           <div className="w-24">

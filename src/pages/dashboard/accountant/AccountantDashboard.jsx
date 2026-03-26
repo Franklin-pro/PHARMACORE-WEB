@@ -25,8 +25,7 @@ import {
 } from '../../../components/ui/dropdown-menu';
 
 export const AccountantDashboard = () => {
-  const { formatCurrency } = useCurrency();
-  const [currency,setCurrency] = useState();
+  const { formatCurrency, currency, resolveCurrencyFromApi } = useCurrency();
   const toNumber = (value) => parseFloat(value ?? 0) || 0;
   const getDueAmount = (payment) => toNumber(payment?.dueAmount ?? payment?.due_amount);
   const getPaidAmount = (payment) => toNumber(payment?.paidAmount ?? payment?.paid_amount);
@@ -146,7 +145,7 @@ export const AccountantDashboard = () => {
       const response = await accountantService.getInvoices();
       const rawPaymentData = response?.results || response?.items || response?.data || response || [];
       const paymentData = Array.isArray(rawPaymentData) ? rawPaymentData : [];
-      setCurrency(response.currency)
+      resolveCurrencyFromApi(response, 'RWF');
       console.log("currency:",response.currency)
       
       // Calculate statistics

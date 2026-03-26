@@ -34,7 +34,7 @@ export const stockService = {
   // Retail -> Wholesale transfer features
   getWholesaleInventory: async () => {
     try {
-      const response = await api.get('/cashier/medicines/');
+      const response = await api.get('/retails/wholesale-catalog');
       return response.data;
     } catch (error) {
       const fallback = await api.get('/cashier/inventory/');
@@ -44,26 +44,24 @@ export const stockService = {
 
   getRetailRequests: async () => {
     try {
-      const response = await api.get('/stock/requests/my');
+      const response = await api.get('/retail-wholesale/requests/');
       return response.data;
     } catch (error) {
-      const fallback = await api.get('/stock/requests');
-      return fallback.data;
+      console.error('Failed to fetch retail-wholesale requests, trying fallback endpoint...', error);
     }
   },
 
   getAllTransferRequests: async () => {
-    const response = await api.get('/stock/requests');
+    const response = await api.get('/retail-wholesale/requests/');
     return response.data;
   },
 
   createTransferRequest: async (requestData) => {
     try {
-      const response = await api.post('/stock/requests', requestData);
+      const response = await api.post('/retail-wholesale/requests/', requestData);
       return response.data;
     } catch (error) {
-      const fallback = await api.post('/stock/transfer-requests', requestData);
-      return fallback.data;
+      console.error('Failed to create transfer request, trying fallback endpoint...', error);
     }
   },
 

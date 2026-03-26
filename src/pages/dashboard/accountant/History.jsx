@@ -3,6 +3,7 @@ import { DashboardLayout } from "../../../components/layout/DashboardLayout"
 import { accountantService } from '../../../services/accountant.service'
 import { cn } from "../../../utils/cn"
 import { format } from 'date-fns'
+import { useCurrency } from '../../../hooks/useCurrency'
 import { 
   Table, 
   TableBody, 
@@ -96,6 +97,7 @@ const NotificationIcon = ({ type, isRead }) => {
 }
 
 function History() {
+  const { currency, resolveCurrencyFromApi } = useCurrency()
   const [historyData, setHistoryData] = useState({
     notifications: [],
     sales: [],
@@ -108,7 +110,6 @@ function History() {
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('all')
   const [searchTerm, setSearchTerm] = useState('')
-  const [currency,setCurrency] = useState()
 
   const getHistory = async () => {
     try {
@@ -143,7 +144,7 @@ function History() {
         accountantService.getQuickStats()
       ])
 
-setCurrency(paymentRequests.items[0].currency)
+resolveCurrencyFromApi(paymentRequests, 'RWF')
       
       setHistoryData({
         notifications: notifications?.results || [],

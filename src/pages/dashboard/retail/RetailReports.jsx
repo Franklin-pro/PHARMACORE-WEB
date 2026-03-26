@@ -22,8 +22,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../../components/ui/select';
+import { formatCurrency as formatCurrencyAmount } from '../../../utils/currency';
+import { useCurrency } from '../../../hooks/useCurrency';
 
 function RetailReports() {
+  const { currency, resolveCurrencyFromApi } = useCurrency();
   const [reportData, setReportData] = useState({
     sales: [],
     expenses: [],
@@ -41,7 +44,6 @@ function RetailReports() {
     }
   });
   const [loading, setLoading] = useState(false);
-  const [currency,setCurrency] = useState(null)
   const [dateRange, setDateRange] = useState({
     startDate: '',
     endDate: '',
@@ -64,7 +66,7 @@ function RetailReports() {
     try {
       setLoading(true);
       const response = await retailsService.getReports(startDate, endDate);
-      setCurrency(response.currency)
+      resolveCurrencyFromApi(response, 'KES');
       setReportData(response.data || {
         sales: [],
         expenses: [],
@@ -136,12 +138,7 @@ function RetailReports() {
 
   // Format currency
   const formatCurrency = (amount) => {
-    if (!amount) return 'KES 0.00';
-    return new Intl.NumberFormat('en-KE', {
-      style: 'currency',
-      currency: 'KES',
-      minimumFractionDigits: 2,
-    }).format(amount);
+    return formatCurrencyAmount(amount, currency || 'KES');
   };
 
   // Format date
@@ -203,8 +200,8 @@ function RetailReports() {
       return (
         <div className="text-xs text-gray-500">
           <div>Insurance: {sale.insurance_company}</div>
-          <div>Paid by Insurance:{currency} {sale.insurance_amount}</div>
-          <div>Paid by Customer: {currency} {sale.customer_amount}</div>
+          <div>Paid by Insurance: {formatCurrency(sale.insurance_amount)}</div>
+          <div>Paid by Customer: {formatCurrency(sale.customer_amount)}</div>
         </div>
       );
     }
@@ -361,7 +358,7 @@ function RetailReports() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-green-600">
-               {currency} {reportData.summary.totalSales}
+               {formatCurrency(reportData.summary.totalSales)}
               </div>
               <p className="text-xs text-gray-500 mt-1">
                 Gross sales amount
@@ -377,7 +374,7 @@ function RetailReports() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-red-600">
-               {currency} { reportData.summary.totalExpenses}
+               {formatCurrency(reportData.summary.totalExpenses)}
               </div>
               <p className="text-xs text-gray-500 mt-1">
                 Operating expenses
@@ -393,7 +390,7 @@ function RetailReports() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-blue-600">
-               {currency} {reportData.summary.netProfit}
+               {formatCurrency(reportData.summary.netProfit)}
               </div>
               <p className="text-xs text-gray-500 mt-1">
                 After expenses deduction
@@ -528,7 +525,7 @@ function RetailReports() {
                           </TableCell>
                           <TableCell className="font-semibold">
                             <div className="space-y-1">
-                              <div className="text-green-600">{currency} {sale.final_amount}</div>
+                              <div className="text-green-600">{formatCurrency(sale.final_amount)}</div>
                               {getInsuranceCoverage(sale)}
                             </div>
                           </TableCell>
@@ -601,8 +598,8 @@ function RetailReports() {
                             <TableCell>
                               <Badge variant="outline">{stock.quantity}</Badge>
                             </TableCell>
-                            <TableCell>{currency} {stock.purchase_price}</TableCell>
-                            <TableCell className="font-semibold">{currency} {stock.selling_price}</TableCell>
+                            <TableCell>{formatCurrency(stock.purchase_price)}</TableCell>
+                            <TableCell className="font-semibold">{formatCurrency(stock.selling_price)}</TableCell>
                             <TableCell>
                               <div className={`${daysUntilExpiry <= 7 ? 'text-red-600 font-semibold' : ''}`}>
                                 {formatDisplayDate(stock.expiry_date)}
@@ -675,11 +672,11 @@ function RetailReports() {
                             <TableCell>
                               <Badge variant="outline">{stock.quantity}</Badge>
                             </TableCell>
-                            <TableCell>{fstock.purchase_price}</TableCell>
-                            <TableCell className="font-semibold">{currency} {stock.selling_price}</TableCell>
+                            <TableCell>{formatCurrency(stock.purchase_price)}</TableCell>
+                            <TableCell className="font-semibold">{formatCurrency(stock.selling_price)}</TableCell>
                             <TableCell>{formatDisplayDate(stock.expiry_date)}</TableCell>
                             <TableCell className="font-semibold text-blue-600">
-                             {currency} {totalValue}
+                             {formatCurrency(totalValue)}
                             </TableCell>
                           </TableRow>
                         );
@@ -735,7 +732,7 @@ function RetailReports() {
                             <Badge variant="outline">{expense.category}</Badge>
                           </TableCell>
                           <TableCell className="font-semibold text-red-600">
-                           {currency} {expense.amount}
+                           {formatCurrency(expense.amount)}
                           </TableCell>
                           <TableCell>{expense.payment_method}</TableCell>
                           <TableCell>

@@ -9,6 +9,13 @@ import { Label } from '../../../components/ui/label';
 import { RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { stockService } from '../../../services/stock.service';
+import { useAuth } from '../../../hooks/useAuth';
+import {
+  RETAIL_REQUEST_STATUSES,
+  getRetailRequestActions,
+  getRetailRequestStatusMeta,
+  normalizeRetailRequestStatus
+} from '../../../utils/retailRequestWorkflow';
 
 const toArray = (payload) => {
   if (Array.isArray(payload)) return payload;
@@ -18,25 +25,33 @@ const toArray = (payload) => {
   return [];
 };
 
-const getStatusVariant = (status) => {
-  const normalized = String(status || '').toUpperCase();
-  if (normalized === 'APPROVED') return 'default';
-  if (normalized === 'REJECTED') return 'destructive';
-  return 'secondary';
-};
-
 const WholesaleStockRequestsPage = () => {
+  const { role } = useAuth();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(false);
   const [decisionComment, setDecisionComment] = useState({});
-  const [statusFilter, setStatusFilter] = useState('PENDING');
+  const [statusFilter, setStatusFilter] = useState('ALL');
 
   const filteredRequests = useMemo(() => {
     if (statusFilter === 'ALL') return requests;
     return requests.filter(
-      (item) => String(item.status || 'PENDING').toUpperCase() === statusFilter
+      (item) => normalizeRetailRequestStatus(item.status) === statusFilter
     );
   }, [requests, statusFilter]);
+
+  const roleTitleMap = {
+    OWNER: 'Owner Retail Requests',
+    STORE_KEEPER: 'Storekeeper Retail Requests',
+    PHARMACIST: 'Pharmacist Retail Requests',
+    ACCOUNTANT: 'Accountant Retail Requests'
+  };
+
+  const roleDescriptionMap = {
+    OWNER: 'Approve or reject new retail medicine orders before stock handling begins.',
+    STORE_KEEPER: 'Confirm stock after owner approval and prepare paid orders for delivery.',
+    PHARMACIST: 'Approve medicine safety after stock has been confirmed.',
+    ACCOUNTANT: 'Confirm payment after retail has paid for an approved order.'
+  };
 
   const loadRequests = async () => {
     setLoading(true);
@@ -59,7 +74,7 @@ const WholesaleStockRequestsPage = () => {
     try {
       const comment = decisionComment[requestId] || '';
       await stockService.approveTransferRequest(requestId, { comment });
-      toast.success('Request approved. Stock moved from wholesale to retail.');
+      toast.success('Request updated successfully.');
       await loadRequests();
     } catch (error) {
       console.error('Failed to approve request:', error);
@@ -88,9 +103,9 @@ const WholesaleStockRequestsPage = () => {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold">Wholesale Stock Requests</h1>
+            <h1 className="text-3xl font-bold">{roleTitleMap[role] || 'Retail Requests'}</h1>
             <p className="text-muted-foreground">
-              Approving a request deducts wholesale stock and adds it to retail automatically.
+              {roleDescriptionMap[role] || 'Review and process retail medicine orders through the wholesale workflow.'}
             </p>
           </div>
           <Button variant="outline" onClick={loadRequests} disabled={loading}>
@@ -102,33 +117,27 @@ const WholesaleStockRequestsPage = () => {
         <Card>
           <CardHeader>
             <CardTitle>Filters</CardTitle>
-            <CardDescription>View all requests or focus on pending approvals.</CardDescription>
+            <CardDescription>Filter requests by workflow status.</CardDescription>
           </CardHeader>
-          <CardContent className="flex gap-2">
-            <Button
-              variant={statusFilter === 'PENDING' ? 'default' : 'outline'}
-              onClick={() => setStatusFilter('PENDING')}
-            >
-              Pending
-            </Button>
-            <Button
-              variant={statusFilter === 'APPROVED' ? 'default' : 'outline'}
-              onClick={() => setStatusFilter('APPROVED')}
-            >
-              Approved
-            </Button>
-            <Button
-              variant={statusFilter === 'REJECTED' ? 'default' : 'outline'}
-              onClick={() => setStatusFilter('REJECTED')}
-            >
-              Rejected
-            </Button>
+          <CardContent className="flex flex-wrap gap-2">
             <Button
               variant={statusFilter === 'ALL' ? 'default' : 'outline'}
               onClick={() => setStatusFilter('ALL')}
             >
               All
             </Button>
+            {RETAIL_REQUEST_STATUSES.map((status) => {
+              const meta = getRetailRequestStatusMeta(status);
+              return (
+                <Button
+                  key={status}
+                  variant={statusFilter === status ? 'default' : 'outline'}
+                  onClick={() => setStatusFilter(status)}
+                >
+                  {meta.label}
+                </Button>
+              );
+            })}
           </CardContent>
         </Card>
 
@@ -145,7 +154,7 @@ const WholesaleStockRequestsPage = () => {
                     <TableHead>Medicine</TableHead>
                     <TableHead>Qty</TableHead>
                     <TableHead>Requested By</TableHead>
-                    <TableHead>Source</TableHead>
+                    <TableHead>Source Department</TableHead>
                     <TableHead>Target</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Comment</TableHead>
@@ -161,8 +170,9 @@ const WholesaleStockRequestsPage = () => {
                     </TableRow>
                   ) : (
                     filteredRequests.map((request) => {
-                      const requestStatus = String(request.status || 'PENDING').toUpperCase();
-                      const isPending = requestStatus === 'PENDING';
+                      const requestStatus = normalizeRetailRequestStatus(request.status);
+                      const statusMeta = getRetailRequestStatusMeta(requestStatus);
+                      const actionConfig = getRetailRequestActions(role, requestStatus);
                       return (
                         <TableRow key={request.id}>
                           <TableCell>
@@ -188,10 +198,10 @@ const WholesaleStockRequestsPage = () => {
                           <TableCell>{request.sourceDepartment || request.source_department || 'RETAIL'}</TableCell>
                           <TableCell>{request.targetDepartment || request.target_department || 'WHOLESALE'}</TableCell>
                           <TableCell>
-                            <Badge variant={getStatusVariant(requestStatus)}>{requestStatus}</Badge>
+                            <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
                           </TableCell>
                           <TableCell className="max-w-[260px]">
-                            {isPending ? (
+                            {actionConfig ? (
                               <div className="space-y-2">
                                 <Label className="text-xs">Decision comment</Label>
                                 <Input
@@ -210,18 +220,20 @@ const WholesaleStockRequestsPage = () => {
                             )}
                           </TableCell>
                           <TableCell className="text-right">
-                            {isPending ? (
+                            {actionConfig ? (
                               <div className="flex justify-end gap-2">
                                 <Button size="sm" onClick={() => handleApprove(request.id)}>
-                                  Approve
+                                  {actionConfig.approveLabel}
                                 </Button>
-                                <Button
-                                  size="sm"
-                                  variant="destructive"
-                                  onClick={() => handleReject(request.id)}
-                                >
-                                  Reject
-                                </Button>
+                                {actionConfig.rejectLabel && (
+                                  <Button
+                                    size="sm"
+                                    variant="destructive"
+                                    onClick={() => handleReject(request.id)}
+                                  >
+                                    {actionConfig.rejectLabel}
+                                  </Button>
+                                )}
                               </div>
                             ) : (
                               '-'

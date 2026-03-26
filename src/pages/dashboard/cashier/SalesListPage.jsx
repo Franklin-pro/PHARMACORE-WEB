@@ -10,10 +10,11 @@ import { toast } from 'sonner';
 import { formatDateTime } from '../../../utils/dateFormat';
 import { cashierService } from '../../../services/cashier.service';
 import { formatCurrency } from '../../../utils/currency';
+import { useCurrency } from '../../../hooks/useCurrency';
 
 export const SalesListPage = () => {
+  const { currency, resolveCurrencyFromApi } = useCurrency();
   const [sales, setSales] = useState([]);
-  const [currency,setCurrency] = useState()
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -28,7 +29,7 @@ export const SalesListPage = () => {
       // Check if response has results property or is directly an array
       const salesData = response?.results || response || [];
       console.log("Sales data:", salesData); // Debug log
-      setCurrency(salesData[0].currency)
+      resolveCurrencyFromApi(response, 'RWF');
       setSales(salesData);
     } catch (error) {
       console.error('Failed to load sales:', error);
