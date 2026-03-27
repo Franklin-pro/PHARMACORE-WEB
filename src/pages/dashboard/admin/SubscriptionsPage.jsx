@@ -38,7 +38,6 @@ export const SubscriptionsPage = () => {
       }
       
       const res = await superAdminService.listSubscriptions(params);
-      console.log('Subscriptions API Response:', res); // Debug log
       
       const data = res?.data || res;
       const subscriptionsList = Array.isArray(data) ? data : data?.data || [];

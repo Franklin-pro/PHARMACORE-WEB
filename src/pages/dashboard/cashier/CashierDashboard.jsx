@@ -140,8 +140,6 @@ const loadDashboardData = async () => {
       stockAlerts = stockRes.results;
     }
 
-    console.log("Processed Stock Alerts:", stockAlerts); // Debug log
-
     const formattedMedicines = medicines.map(medicine => {
       // Parse price as float, handling both string and number formats
       let price = 0;

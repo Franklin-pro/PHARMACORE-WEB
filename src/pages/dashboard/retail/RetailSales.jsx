@@ -17,6 +17,7 @@ import {
 import { format } from 'date-fns';
 import { formatCurrency } from '../../../utils/currency';
 import { useCurrency } from '../../../hooks/useCurrency';
+import { toast } from 'sonner';
 
 const RetailSales = () => {
   const { currency, resolveCurrencyFromApi } = useCurrency();
@@ -121,13 +122,13 @@ const RetailSales = () => {
 
   const handlePrintReceipt = (sale) => {
     // Implement receipt printing logic
-    console.log('Print receipt for sale:', sale.id);
+  
     alert(`Printing receipt for invoice: ${sale.invoice_number}`);
   };
 
   const handleViewDetails = (sale) => {
     // Implement view details logic
-    console.log('View sale details:', sale.id);
+    toast('View sale details:', sale.id);
   };
 
   // Calculate statistics

@@ -481,14 +481,35 @@ export const Login = () => {
     : isProfileView   ? () => setShowProfiles(false)
     : () => { setShowPharmacySelection(false); setPharmacies([]); setFormData(p => ({ ...p, pharmacyId: '' })); };
 
+  const handleUpgradeModalClose = () => {
+    setUpgradeModal({ isOpen: false, tenantName: '', tenantId: '' });
+
+    try {
+      const sessionAuth = sessionStorage.getItem('auth-data');
+      const storedUser = sessionAuth
+        ? JSON.parse(sessionAuth)?.user
+        : JSON.parse(localStorage.getItem('user') || 'null');
+
+      if (storedUser?.role) {
+        redirectBasedOnRole(storedUser);
+        return;
+      }
+    } catch (closeError) {
+      console.error('Failed to resolve dashboard redirect after closing upgrade modal:', closeError);
+    }
+
+    navigate('/login', { replace: true });
+  };
+
   /* ── render ───────────────────────────── */
   return (
     <>
       <UpgradeModal
         isOpen={upgradeModal.isOpen}
-        onClose={() => setUpgradeModal({ isOpen: false, tenantName: '', tenantId: '' })}
+        onClose={handleUpgradeModalClose}
         tenantName={upgradeModal.tenantName}
         tenantId={upgradeModal.tenantId}
+        closeText="Go to Dashboard"
       />
 
       <div className="min-h-screen flex">

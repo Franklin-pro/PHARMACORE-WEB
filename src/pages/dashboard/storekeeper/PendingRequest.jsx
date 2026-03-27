@@ -673,8 +673,7 @@ function PendingRequest() {
                                                             size="sm"
                                                             className="w-full"
                                                             onClick={() => {
-                                                                // Navigate to details page or open modal
-                                                                console.log('View details for sale:', sale.id);
+                                                            
                                                             }}
                                                         >
                                                             Details

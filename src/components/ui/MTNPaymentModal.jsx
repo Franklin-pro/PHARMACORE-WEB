@@ -55,15 +55,12 @@ export const MTNPaymentModal = ({ isOpen, onClose, plan, billingCycle = 'MONTHLY
     setError('');
 
     try {
-      console.log('Initiating payment...', { planId: plan.id, billingCycle, phoneNumber, email: tenantEmail });
       const response = await subscriptionPaymentService.initiatePayment(
         plan.id,
         billingCycle,
         phoneNumber,
         tenantEmail
       );
-
-      console.log('Payment response:', response);
 
       if (response.success) {
         setTransactionId(response.data.invoiceId);

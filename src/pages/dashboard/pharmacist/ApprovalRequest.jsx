@@ -85,8 +85,6 @@ export const ApprovalRequest = () => {
       // Handle the response structure - based on your data, it has "results" array
       const paymentData = response?.results || [];
       
-      console.log("Payment data:", paymentData);
-      
       // Format the data to match what the component expects
       const formattedPayments = paymentData.map(payment => ({
         id: payment.id,

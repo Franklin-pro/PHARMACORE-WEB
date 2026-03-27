@@ -1,4 +1,6 @@
 import axios from 'axios';
+import useSubscriptionStore from '../store/subscription.store';
+import useAuthStore from '../store/auth.store';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080/api',
@@ -66,7 +68,26 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const responseStatus = error.response?.status;
+    const responseDetail = error.response?.data?.detail;
+
+    if (
+      responseStatus === 403 &&
+      responseDetail === 'Current subscription plan does not allow this business type.'
+    ) {
+      const { openUpgradePrompt } = useSubscriptionStore.getState();
+      const { currentTenantName, tenantId, user } = useAuthStore.getState();
+
+      openUpgradePrompt({
+        tenantName: currentTenantName || user?.tenant_name || '',
+        tenantId: tenantId || user?.tenant_id || '',
+        title: 'Plan Upgrade Required',
+        description:
+          'Your current subscription plan does not allow this business type. Upgrade your plan to continue using these features.',
+      });
+    }
+
+    if (responseStatus === 401) {
       // Clear all auth data
       sessionStorage.removeItem('auth-data');
       localStorage.removeItem('token');

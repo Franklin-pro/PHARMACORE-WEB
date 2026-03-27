@@ -61,14 +61,12 @@ export const InvoicesPage = () => {
         pharmacistService.getInvoicesList()
       ]);
 
-      console.log('API Response:', invoicesRes);
       resolveCurrencyFromApi(invoicesRes, 'USD');
       
       // Extract invoices from the results array
       const invoicesData = invoicesRes?.results || [];
       
       if (invoicesData.length === 0) {
-        console.log('No invoices found in response');
         setInvoices([]);
         setLoading(false);
         return;
@@ -118,9 +116,7 @@ export const InvoicesPage = () => {
             original: invoice
           };
         })
-      );
-
-      console.log('Formatted invoices:', formattedInvoices);
+      )
       setInvoices(formattedInvoices);
     } catch (error) {
       console.error('Failed to load invoices:', error);

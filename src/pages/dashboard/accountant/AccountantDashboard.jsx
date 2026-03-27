@@ -146,7 +146,6 @@ export const AccountantDashboard = () => {
       const rawPaymentData = response?.results || response?.items || response?.data || response || [];
       const paymentData = Array.isArray(rawPaymentData) ? rawPaymentData : [];
       resolveCurrencyFromApi(response, 'RWF');
-      console.log("currency:",response.currency)
       
       // Calculate statistics
       const partialPayments = paymentData.filter(

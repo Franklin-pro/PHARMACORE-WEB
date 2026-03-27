@@ -34,17 +34,11 @@ export const OwnerSubscriptionPage = () => {
       ]);
 
       setSubscription(subData.data);
-      console.log('subData:', subData.data);
       setTrialStatus(trialData.data);
-      console.log("trial data", trialData.data);
-      setUsage(usageData.data);
-      console.log("usage data", usageData.data);
+      setUsage(usageData.data)
       setLimits(limitsData.data);
-      console.log("limitsData data", limitsData.data);
       setInvoices(invoiceData.data || []);
-      console.log("invoice data", invoiceData.data);
       setHistory(historyData.data || []);
-      console.log("history data", historyData.data);
     } catch (error) {
       console.error('Failed to load subscription data:', error);
     } finally {

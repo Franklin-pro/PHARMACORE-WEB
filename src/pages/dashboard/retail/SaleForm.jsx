@@ -280,8 +280,6 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
         }
       });
   
-      console.log('Sending payload:', payload);
-  
       const response = await retailsService.createSale(payload);
       
       if (response.success) {

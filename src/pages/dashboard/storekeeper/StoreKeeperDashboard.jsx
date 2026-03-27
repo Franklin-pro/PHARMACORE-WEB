@@ -364,8 +364,6 @@ export const StoreKeeperDashboard = () => {
                             variant="outline"
                             size="sm"
                             onClick={() => {
-                              // View details in a modal or navigate to details page
-                              console.log('View details for sale:', sale.id);
                             }}
                           >
                             View Details

@@ -37,7 +37,6 @@ export const PartialPayments = () => {
       resolveCurrencyFromApi(response, 'USD');
       // Handle response structure - it has results array
       const paymentsData = response?.results || response || [];
-      console.log("paymentsData:", response.currency);
       
       // Filter for partial payment type and format the data
       const formattedPayments = paymentsData

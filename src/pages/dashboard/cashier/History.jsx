@@ -122,10 +122,7 @@ function HistoryCashier() {
         cashierService.getHistoryPartialPayments(),
         cashierService.getHistoryStockRequests()
       ])
-      
-      console.log('Sales Response:', sales); // Debug log
       resolveCurrencyFromApi(sales, 'RWF')
-      console.log("currency",currency)
       
       setHistoryData({
         notifications: summary?.results?.notifications || [],

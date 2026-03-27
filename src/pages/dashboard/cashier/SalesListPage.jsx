@@ -28,7 +28,6 @@ export const SalesListPage = () => {
       const response = await cashierService.getSalesList();
       // Check if response has results property or is directly an array
       const salesData = response?.results || response || [];
-      console.log("Sales data:", salesData); // Debug log
       resolveCurrencyFromApi(response, 'RWF');
       setSales(salesData);
     } catch (error) {
