@@ -15,13 +15,15 @@ import {
 } from '../../../components/ui/table';
 import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { Badge } from '../../../components/ui/badge';
+import { formatCurrency as formatCurrencyAmount } from '../../../utils/currency';
+import { useCurrency } from '../../../hooks/useCurrency';
 
 const RetailMedicines = () => {
+  const { currency, resolveCurrencyFromApi } = useCurrency();
   const [medicines, setMedicines] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [currency, setCurrency] = useState('RWF');
 
   useEffect(() => {
     loadMedicines();
@@ -38,9 +40,7 @@ const RetailMedicines = () => {
       if (response?.success) {
         // Response from your API
         medicinesData = Array.isArray(response.data) ? response.data : [];
-        if (response.currency) {
-          setCurrency(response.currency);
-        }
+        resolveCurrencyFromApi(response, 'RWF');
       } else if (Array.isArray(response)) {
         // Direct array response
         medicinesData = response;
@@ -60,17 +60,7 @@ const RetailMedicines = () => {
   };
 
   const formatCurrency = (amount) => {
-    if (typeof amount !== 'number') return '0';
-    
-    // Simple currency formatting
-    const formatter = new Intl.NumberFormat('en-RW', {
-      style: 'currency',
-      currency: currency,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    });
-    
-    return formatter.format(amount);
+    return formatCurrencyAmount(amount, currency);
   };
 
   const formatDate = (dateString) => {
@@ -138,6 +128,7 @@ const RetailMedicines = () => {
                   <TableHeader>
                     <TableRow>
                       <TableHead className="w-[200px]">Name & Details</TableHead>
+                      <TableHead>Wholesale Name</TableHead>
                       <TableHead>Category</TableHead>
                       <TableHead>Stock</TableHead>
                       <TableHead>Purchase Price</TableHead>
@@ -169,6 +160,11 @@ const RetailMedicines = () => {
                                   </div>
                                 )}
                               </div>
+                            </TableCell>
+                            <TableCell>
+                              <span className="text-sm text-gray-700">
+                                {medicine.wholesale_name || medicine.wholesaleName || 'N/A'}
+                              </span>
                             </TableCell>
                             <TableCell>
                               <Badge variant="outline">
@@ -221,7 +217,7 @@ const RetailMedicines = () => {
                       })
                     ) : (
                       <TableRow>
-                        <TableCell colSpan={7} className="text-center py-8 text-gray-500">
+                        <TableCell colSpan={8} className="text-center py-8 text-gray-500">
                           <div className="space-y-2">
                             <AlertCircle className="h-8 w-8 mx-auto text-gray-300" />
                             <div>No medicines found</div>

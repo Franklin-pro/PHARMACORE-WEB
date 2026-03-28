@@ -57,7 +57,6 @@ export const HistoryPage = () => {
       ]);
 
       const response = approvalRes ?? historyRes;
-      console.log('API Response:', response); // Debug log
       
       // Based on your data structure, approved_sales is nested in data.data.approved_sales
       let apiData = [];
@@ -73,8 +72,7 @@ export const HistoryPage = () => {
       } else if (response?.data && Array.isArray(response.data)) {
         apiData = response.data;
       }
-      
-      console.log('Extracted Data:', apiData); // Debug log
+
       
       // Filter for pharmacist-approved invoices AND include pending approvals
       const formattedHistory = apiData
@@ -112,7 +110,7 @@ export const HistoryPage = () => {
           };
         });
 
-      console.log('Formatted History:', formattedHistory); // Debug log
+      
       
       setHistory(formattedHistory);
       setFilteredHistory(formattedHistory);

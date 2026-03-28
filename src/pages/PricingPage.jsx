@@ -412,7 +412,7 @@ export const PricingPage = () => {
         isOpen={showUpgradeModal}
         onClose={() => {
           setShowUpgradeModal(false);
-          setUpgradeError(null);
+          navigate('/dashboard');
         }}
         onConfirm={handleUpgradeConfirm}
         plan={selectedPlan}

@@ -382,7 +382,6 @@ export const TenantsPage = () => {
     setLoading(true);
     try {
       const res = await superAdminService.listTenants({ page, limit, search });
-      console.log('API Response:', res); // Debug log
       
       // Handle both response formats
       const data = res?.data || res;

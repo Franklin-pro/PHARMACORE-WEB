@@ -121,8 +121,14 @@ const ProgressBar = ({ value, max, color }) => {
 
 const RetailDashboard = () => {
   const { user, role } = useAuthStore();
+  const businessType = (user?.business_type || user?.pharmacyType || user?.pharmacy_type || '').toString().toUpperCase();
+  const department = (user?.department || user?.department_type || user?.departmentType || '').toString().toUpperCase();
+  const canAccessRetailDashboard =
+    role === 'PHARMACIST' &&
+    department === 'RETAIL' &&
+    (businessType === 'RETAIL' || businessType === 'WHOLESALE');
   
-  if (!user || user.business_type !== 'RETAIL' || role !== 'PHARMACIST') {
+  if (!user || !canAccessRetailDashboard) {
     return <Navigate to="/login" replace />;
   }
 

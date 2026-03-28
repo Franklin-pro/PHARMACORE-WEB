@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui
 import { Button } from '../../../components/ui/button';
 import { CreditCard, Download, Calendar, TrendingUp, AlertCircle, CheckCircle2, Clock, Gift, Package } from 'lucide-react';
 import { DashboardLayout } from '../../../components/layout/DashboardLayout';
+import { formatCurrency as formatCurrencyAmount } from '../../../utils/currency';
 
 export const OwnerSubscriptionPage = () => {
   const navigate = useNavigate();
@@ -33,17 +34,11 @@ export const OwnerSubscriptionPage = () => {
       ]);
 
       setSubscription(subData.data);
-      console.log('subData:', subData.data);
       setTrialStatus(trialData.data);
-      console.log("trial data", trialData.data);
-      setUsage(usageData.data);
-      console.log("usage data", usageData.data);
+      setUsage(usageData.data)
       setLimits(limitsData.data);
-      console.log("limitsData data", limitsData.data);
       setInvoices(invoiceData.data || []);
-      console.log("invoice data", invoiceData.data);
       setHistory(historyData.data || []);
-      console.log("history data", historyData.data);
     } catch (error) {
       console.error('Failed to load subscription data:', error);
     } finally {
@@ -93,12 +88,7 @@ export const OwnerSubscriptionPage = () => {
 
   const formatCurrency = (amount, currency = 'RWF') => {
     if (!amount && amount !== 0) return 'N/A';
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
-    }).format(amount);
+    return formatCurrencyAmount(amount, currency);
   };
 
   if (loading) {

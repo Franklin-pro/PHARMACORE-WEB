@@ -13,11 +13,10 @@ import { useCurrency } from '../../../hooks/useCurrency';
 import { formatDateTime } from '../../../utils/dateFormat';
 
 export const SalesPage = () => {
-  const { formatCurrency } = useCurrency();
+  const { formatCurrency, currency, resolveCurrencyFromApi } = useCurrency();
   const [sales, setSales] = useState([]);
   const [filteredSales, setFilteredSales] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [currency,setCurrency] = useState()
   const [dateFilter, setDateFilter] = useState('ALL');
   const [paymentFilter, setPaymentFilter] = useState('ALL');
   const [stats, setStats] = useState({
@@ -55,7 +54,7 @@ export const SalesPage = () => {
       
       // Process invoices data
       const invoices = invoicesResponse?.results || [];
-      setCurrency(invoices[0].currency)
+      resolveCurrencyFromApi(invoicesResponse, 'RWF');
       
       // Transform invoices to sales format
       const salesData = invoices.map(inv => ({

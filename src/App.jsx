@@ -33,6 +33,7 @@ import { Toaster } from './components/ui/sonner';
 import PricingPage from './pages/PricingPage';
 import { useSubscriptionInitialization } from './hooks/useSubscriptionInit';
 import { SubscriptionStatusGuard } from './components/ui/SubscriptionStatusGuard';
+import { UpgradeModal } from './components/ui/UpgradeModal';
 import Invoices from './pages/dashboard/owner/Invoices';
 import AccountantInvoices from './pages/dashboard/accountant/Invoices';
 import History from './pages/dashboard/accountant/History';
@@ -52,6 +53,7 @@ import WholesaleStockRequestsPage from './pages/dashboard/storekeeper/WholesaleS
 import NotificationsPage from './pages/NotificationsPage';
 import { OwnerSubscriptionPage } from './pages/dashboard/owner/SubscriptionPage';
 import { PartialPayments } from './pages/dashboard/pharmacist/PartialPayments';
+import useSubscriptionStore from './store/subscription.store';
 
 
 // Loading component
@@ -115,7 +117,40 @@ const Unauthorized = () => (
 );
 
 function App() {
-  const { initializeAuth } = useAuthStore();
+  const { initializeAuth, user, role, tenantId } = useAuthStore();
+  const upgradePrompt = useSubscriptionStore((state) => state.upgradePrompt);
+  const closeUpgradePrompt = useSubscriptionStore((state) => state.closeUpgradePrompt);
+
+  const getDashboardPath = () => {
+    const resolvedRole = (role || user?.role || '').toUpperCase();
+    const businessType = (user?.business_type || user?.pharmacyType || user?.pharmacy_type || '').toString().toUpperCase();
+    const department = (user?.department || user?.department_type || user?.departmentType || '').toString().toUpperCase();
+    const queryParams = tenantId ? `?tenant=${tenantId}` : '';
+
+    switch (resolvedRole) {
+      case 'SUPER_ADMIN':
+        return '/dashboard/admin';
+      case 'OWNER':
+        return `/dashboard/owner${queryParams}`;
+      case 'ACCOUNTANT':
+        return `/dashboard/accountant${queryParams}`;
+      case 'CASHIER':
+        return `/dashboard/cashier${queryParams}`;
+      case 'STORE_KEEPER':
+        return `/dashboard/storekeeper${queryParams}`;
+      case 'PHARMACIST':
+        return department === 'RETAIL' && (businessType === 'RETAIL' || businessType === 'WHOLESALE')
+          ? `/dashboard/retail${queryParams}`
+          : `/dashboard/pharmacist${queryParams}`;
+      default:
+        return '/dashboard/owner';
+    }
+  };
+
+  const handleUpgradeModalClose = () => {
+    closeUpgradePrompt();
+    window.location.href = getDashboardPath();
+  };
 
   useEffect(() => {
     // Initialize auth when app starts
@@ -130,6 +165,16 @@ function App() {
       <Toaster />
       {/* Display overlay if subscription expired */}
       <SubscriptionStatusGuard />
+      <UpgradeModal
+        isOpen={upgradePrompt?.isOpen}
+        onClose={handleUpgradeModalClose}
+        tenantName={upgradePrompt?.tenantName}
+        tenantId={upgradePrompt?.tenantId}
+        title={upgradePrompt?.title}
+        description={upgradePrompt?.description}
+        ctaText="Upgrade Plan"
+        closeText="Go to Dashboard"
+      />
       <Routes>
         {/* Public routes */}
         <Route path="/login" element={<Login />} />
@@ -160,6 +205,7 @@ function App() {
           <Route path="inventory" element={<InventoryPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="invoices" element={<Invoices />} />
+          <Route path="retail-requests" element={<WholesaleStockRequestsPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="expenses" element={<ExpensesPage />} />
           <Route path="expiry" element={<ExpiryAlertsPage />} />
@@ -173,6 +219,7 @@ function App() {
           <Route path="sales" element={<AccountantSalesPage />} />
           <Route path="reports" element={<AccountantReportsPage />} />
           <Route path="invoices" element={<AccountantInvoices />} />
+          <Route path="retail-requests" element={<WholesaleStockRequestsPage />} />
           <Route path="analytics" element={<AnalyticsPage />} />
           <Route path="history" element={<History />} />
           <Route path="expenses" element={<ExpensesPage />} />
@@ -192,6 +239,7 @@ function App() {
           <Route path="add-stock" element={<AddStockPage />} />
           <Route path="request" element={<PendingRequest />} />
           <Route path="stock-requests" element={<WholesaleStockRequestsPage />} />
+          <Route path="retail-requests" element={<WholesaleStockRequestsPage />} />
           <Route path="expiry" element={<ExpiryAlertsPage />} />
         </Route>
         
@@ -200,6 +248,7 @@ function App() {
           <Route path="history" element={<HistoryPage />} />
           <Route path="partial" element={<PartialPayments />} />
           <Route path="invoices" element={<InvoicesPage />} />
+          <Route path="retail-requests" element={<WholesaleStockRequestsPage />} />
           <Route path="expiry" element={<ExpiryAlertsPage />} />
           <Route path="approvals" element={<Navigate to="/dashboard/pharmacist" replace />} />
         </Route>

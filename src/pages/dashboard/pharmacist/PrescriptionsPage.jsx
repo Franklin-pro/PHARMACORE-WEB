@@ -13,8 +13,11 @@ import { paymentService } from '../../../services/payment.service';
 import { FileText, Eye, Search, Calendar, DollarSign, User, Download, Printer, Filter, ExternalLink, CheckCircle, XCircle, AlertCircle, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { pharmacistService } from '../../../services/pharmacist.service';
+import { formatCurrency as formatCurrencyAmount } from '../../../utils/currency';
+import { useCurrency } from '../../../hooks/useCurrency';
 
 export const InvoicesPage = () => {
+  const { currency, resolveCurrencyFromApi } = useCurrency();
   const [invoices, setInvoices] = useState([]);
   const [paymentRequests, setPaymentRequests] = useState([]);
   const [customers, setCustomers] = useState([]);
@@ -28,7 +31,6 @@ export const InvoicesPage = () => {
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
   const [approvalNotes, setApprovalNotes] = useState('');
   const [loading, setLoading] = useState(true);
-  const [currency,setCurrency] = useState('')
   const [loadingPaymentRequests, setLoadingPaymentRequests] = useState(false);
   const [activeTab, setActiveTab] = useState('invoices'); // 'invoices' or 'approvals'
   const [dateRange, setDateRange] = useState({
@@ -59,14 +61,12 @@ export const InvoicesPage = () => {
         pharmacistService.getInvoicesList()
       ]);
 
-      console.log('API Response:', invoicesRes);
-      setCurrency(invoicesRes.currency)
+      resolveCurrencyFromApi(invoicesRes, 'USD');
       
       // Extract invoices from the results array
       const invoicesData = invoicesRes?.results || [];
       
       if (invoicesData.length === 0) {
-        console.log('No invoices found in response');
         setInvoices([]);
         setLoading(false);
         return;
@@ -116,9 +116,7 @@ export const InvoicesPage = () => {
             original: invoice
           };
         })
-      );
-
-      console.log('Formatted invoices:', formattedInvoices);
+      )
       setInvoices(formattedInvoices);
     } catch (error) {
       console.error('Failed to load invoices:', error);
@@ -354,12 +352,7 @@ export const InvoicesPage = () => {
   };
 
   const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }).format(parseFloat(amount || 0));
+    return formatCurrencyAmount(amount, currency || 'USD');
   };
 
   const calculateStats = () => {

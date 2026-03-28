@@ -20,7 +20,6 @@ export const AdminDashboard = () => {
     setError(null);
     try {
       const res = await superAdminService.getMetrics();
-      console.log('API Response:', res); // Debug log
       
       // Extract data from response
       const responseData = res?.data?.data || res?.data || res;
@@ -40,8 +39,6 @@ export const AdminDashboard = () => {
         trial_metrics: responseData?.trialMetrics || [],
         timestamp: responseData?.timestamp || new Date().toISOString()
       };
-      
-      console.log('Transformed Metrics:', transformedMetrics); // Debug log
       setMetrics(transformedMetrics);
     } catch (error) {
       console.error('Failed to load metrics:', error);

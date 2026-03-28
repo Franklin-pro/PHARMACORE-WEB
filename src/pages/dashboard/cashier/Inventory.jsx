@@ -25,7 +25,6 @@ function CashierInventoryPage() {
         try {
             setLoading(true);
             const response = await cashierService.getInventory();
-            console.log('API Response:', response); // Debug log
             
             // Handle the response structure
             const inventoryData = response.results || response.data || [];

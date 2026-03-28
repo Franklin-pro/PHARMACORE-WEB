@@ -16,13 +16,15 @@ import {
 } from '../../../components/ui/table';
 import { format } from 'date-fns';
 import { formatCurrency } from '../../../utils/currency';
+import { useCurrency } from '../../../hooks/useCurrency';
+import { toast } from 'sonner';
 
 const RetailSales = () => {
+  const { currency, resolveCurrencyFromApi } = useCurrency();
   const [sales, setSales] = useState([]);
   const [medicines, setMedicines] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [currency, setCurrency] = useState('RWF');
   
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -46,7 +48,7 @@ const RetailSales = () => {
       if (salesResponse?.success) {
         salesData = Array.isArray(salesResponse.data) ? salesResponse.data : [];
         setTotalItems(salesData.length);
-        if (salesResponse.currency) setCurrency(salesResponse.currency);
+        resolveCurrencyFromApi(salesResponse, 'RWF');
       } else if (Array.isArray(salesResponse)) {
         salesData = salesResponse;
         setTotalItems(salesResponse.length);
@@ -120,13 +122,13 @@ const RetailSales = () => {
 
   const handlePrintReceipt = (sale) => {
     // Implement receipt printing logic
-    console.log('Print receipt for sale:', sale.id);
+  
     alert(`Printing receipt for invoice: ${sale.invoice_number}`);
   };
 
   const handleViewDetails = (sale) => {
     // Implement view details logic
-    console.log('View sale details:', sale.id);
+    toast('View sale details:', sale.id);
   };
 
   // Calculate statistics

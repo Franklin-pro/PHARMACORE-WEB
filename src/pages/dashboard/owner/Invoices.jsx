@@ -351,7 +351,6 @@ function Invoices() {
             
             // For now, just show success
             toast.success('Invoice download started');
-            console.log('Download invoice:', invoiceId);
         } catch (error) {
             console.error('Failed to download invoice:', error);
             toast.error('Failed to download invoice');

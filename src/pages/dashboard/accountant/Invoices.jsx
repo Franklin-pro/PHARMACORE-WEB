@@ -85,8 +85,7 @@ import { Progress } from '../../../components/ui/progress';
 import { cn } from '../../../utils/cn';
 
 function AccountantInvoices() {
-  const { formatCurrency } = useCurrency();
-  const [currency,setCurrency] = useState()
+  const { formatCurrency, currency, resolveCurrencyFromApi } = useCurrency();
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
@@ -176,7 +175,7 @@ function AccountantInvoices() {
       const response = await accountantService.getInvoices();
       // Handle the response structure - it has a 'results' array
       const invoiceData = response.results || [];
-      setCurrency(response.currency)
+      resolveCurrencyFromApi(response, 'RWF');
       
       // Transform the data to match our expected format
       const transformedData = invoiceData.map(inv => ({

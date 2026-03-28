@@ -185,7 +185,6 @@ const handleSaleSubmit = async (saleData) => {
       
       status: 'PENDING',
     };
-    console.log("complete sale:",completeSaleData)
     
     const response = await cashierService.createSale(completeSaleData);
 

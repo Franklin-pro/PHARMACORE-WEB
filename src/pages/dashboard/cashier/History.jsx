@@ -3,6 +3,7 @@ import { DashboardLayout } from "../../../components/layout/DashboardLayout"
 import { cashierService } from '../../../services/cashier.service'
 import { cn } from "../../../utils/cn"
 import { format } from 'date-fns'
+import { useCurrency } from '../../../hooks/useCurrency'
 import { 
   Table, 
   TableBody, 
@@ -96,6 +97,7 @@ const NotificationIcon = ({ type, isRead }) => {
 }
 
 function HistoryCashier() {
+  const { currency, resolveCurrencyFromApi } = useCurrency()
   const [historyData, setHistoryData] = useState({
     notifications: [],
     sales: [],
@@ -108,7 +110,6 @@ function HistoryCashier() {
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('all')
   const [searchTerm, setSearchTerm] = useState('')
-  const [currency,setCurrency]=useState()
 
   const getHistory = async () => {
     try {
@@ -121,10 +122,7 @@ function HistoryCashier() {
         cashierService.getHistoryPartialPayments(),
         cashierService.getHistoryStockRequests()
       ])
-      
-      console.log('Sales Response:', sales); // Debug log
-      setCurrency(sales.results[0].currency)
-      console.log("currency",currency)
+      resolveCurrencyFromApi(sales, 'RWF')
       
       setHistoryData({
         notifications: summary?.results?.notifications || [],

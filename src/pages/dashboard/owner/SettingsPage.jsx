@@ -293,8 +293,6 @@ export const SettingsPage = () => {
         toast.error('User not authenticated');
         return;
       }
-
-      console.log('Creating tenant:', newTenant);
       const response = await ownerService.createPharmacy({
         name: newTenant.name,
         address: newTenant.address,
@@ -327,8 +325,8 @@ export const SettingsPage = () => {
         await loadSettingsOverview(); // Refresh overview
       }
     } catch (error) {
-      console.error('Failed to create pharmacy:', error);
-      toast.error(error.response?.data?.error || 'Failed to create pharmacy');
+      console.error('Failed to create pharmacy:', error.response.data);
+      toast.error(error.response.data.detail || error.message || error.response.data.error || 'Failed to create pharmacy');
     } finally {
       setLoading(prev => ({ ...prev, createTenant: false }));
     }
@@ -343,7 +341,6 @@ export const SettingsPage = () => {
     
     setLoading(prev => ({ ...prev, createUser: true }));
     try {
-      console.log('Creating user:', newUser, 'for tenant:', selectedTenant.id);
       const response = await ownerService.createUser({
         name: newUser.name,
         email: newUser.email,
@@ -381,7 +378,6 @@ export const SettingsPage = () => {
     
     setSaveStatus(prev => ({ ...prev, pharmacy: 'saving' }));
     try {
-      console.log('Updating pharmacy settings:', pharmacySettings);
       
       await ownerService.updatePharmacySettings({
         name: pharmacySettings.name,
@@ -434,7 +430,6 @@ export const SettingsPage = () => {
   const handleNotificationUpdate = async () => {
     setSaveStatus(prev => ({ ...prev, notifications: 'saving' }));
     try {
-      console.log('Saving notification settings:', notificationSettings);
       
       await ownerService.updateNotificationSettings(notificationSettings);
       
@@ -470,7 +465,6 @@ export const SettingsPage = () => {
       }
 
       setSaveStatus(prev => ({ ...prev, password: 'saving' }));
-      console.log('Changing password...');
       
       await ownerService.changePassword({
         current_password: securitySettings.currentPassword,
@@ -1062,7 +1056,6 @@ export const SettingsPage = () => {
                               <TableHead>Name</TableHead>
                               <TableHead>Email</TableHead>
                               <TableHead>Role</TableHead>
-                              <TableHead>Department</TableHead>
                               <TableHead>Status</TableHead>
                               <TableHead>Joined</TableHead>
                             </TableRow>
@@ -1083,7 +1076,7 @@ export const SettingsPage = () => {
                                     {user.role}
                                   </Badge>
                                 </TableCell>
-                                <TableCell>{user.department || '-'}</TableCell>
+                              
                                 <TableCell>
                                   {user.mustChangePassword ? (
                                     <Badge variant="destructive">Reset Required</Badge>

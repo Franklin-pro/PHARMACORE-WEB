@@ -16,11 +16,12 @@ import {
 } from '../../../components/ui/table';
 import MedicineForm from './MedicineForm';
 import { CURRENCIES } from '../../../utils/currency';
+import { useCurrency } from '../../../hooks/useCurrency';
 
 const RetailStock = () => {
+  const { currency, resolveCurrencyFromApi } = useCurrency();
   const [medicines, setMedicines] = useState([]);
   const [lowStock, setLowStock] = useState([]);
-  const [currency,setCurrency] = useState([])
   const [expiringMedicines, setExpiringMedicines] = useState([]);
   const [loading, setLoading] = useState({
     medicines: false,
@@ -46,7 +47,7 @@ const RetailStock = () => {
 
       setMedicines(Array.isArray(medicinesData?.data) ? medicinesData.data : Array.isArray(medicinesData) ? medicinesData : []);
       setLowStock(Array.isArray(lowStockData?.data) ? lowStockData.data : Array.isArray(lowStockData) ? lowStockData : []);
-      setCurrency(medicinesData.currency)
+      resolveCurrencyFromApi(medicinesData, 'RWF');
       // Handle expiring medicines from API response
       if (expiringData?.success && Array.isArray(expiringData.data)) {
         setExpiringMedicines(expiringData.data);

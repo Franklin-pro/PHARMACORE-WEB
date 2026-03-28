@@ -298,7 +298,6 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
         totalAmount: calculateTotal,
         dueAmount: calculateDueAmount
       };
-      console.log('Submitting sale data:', saleData);
       
       await onSubmit(saleData);
     } catch (error) {

@@ -8,6 +8,7 @@ import { Input } from '../../../components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../../components/ui/dialog';
 import superAdminService from '../../../services/superAdmin.service';
 import { Calendar, CreditCard, Building2, Clock, AlertTriangle, CheckCircle, XCircle, RefreshCw, Filter } from 'lucide-react';
+import { formatCurrency } from '../../../utils/currency';
 
 export const SubscriptionsPage = () => {
   const [subscriptions, setSubscriptions] = useState([]);
@@ -37,7 +38,6 @@ export const SubscriptionsPage = () => {
       }
       
       const res = await superAdminService.listSubscriptions(params);
-      console.log('Subscriptions API Response:', res); // Debug log
       
       const data = res?.data || res;
       const subscriptionsList = Array.isArray(data) ? data : data?.data || [];
@@ -329,7 +329,7 @@ export const SubscriptionsPage = () => {
                           <td className="py-3 px-4">
                             <div className="font-medium">{sub.Plan?.name || 'No Plan'}</div>
                             <div className="text-sm text-muted-foreground">
-                              {sub.Plan?.price ? `RWF ${parseFloat(sub.Plan.price).toLocaleString()}` : 'Free'}
+                              {sub.Plan?.price ? formatCurrency(sub.Plan.price, 'RWF') : 'Free'}
                             </div>
                           </td>
                           <td className="py-3 px-4">
@@ -357,7 +357,7 @@ export const SubscriptionsPage = () => {
                           </td>
                           <td className="py-3 px-4">
                             <div className="font-medium">
-                              {sub.amount_paid ? `RWF ${parseFloat(sub.amount_paid).toLocaleString()}` : 'RWF 0'}
+                              {sub.amount_paid ? formatCurrency(sub.amount_paid, 'RWF') : formatCurrency(0, 'RWF')}
                             </div>
                           </td>
                           <td className="py-3 px-4 text-sm text-muted-foreground">
@@ -437,13 +437,13 @@ export const SubscriptionsPage = () => {
                             <div className="flex justify-between">
                               <span className="text-muted-foreground">Price:</span>
                               <span className="font-medium">
-                                {sub.Plan?.price ? `RWF ${parseFloat(sub.Plan.price).toLocaleString()}` : 'Free'}
+                                {sub.Plan?.price ? formatCurrency(sub.Plan.price, 'RWF') : 'Free'}
                               </span>
                             </div>
                             <div className="flex justify-between">
                               <span className="text-muted-foreground">Amount Paid:</span>
                               <span className="font-medium">
-                                {sub.amount_paid ? `RWF ${parseFloat(sub.amount_paid).toLocaleString()}` : 'RWF 0'}
+                                {sub.amount_paid ? formatCurrency(sub.amount_paid, 'RWF') : formatCurrency(0, 'RWF')}
                               </span>
                             </div>
                             {sub.trial_start_date && (

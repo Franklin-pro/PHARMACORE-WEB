@@ -53,9 +53,7 @@ export const AnalyticsPage = () => {
         businessInsights: insightsResult.status === 'fulfilled' && insightsResult.value
           ? (insightsResult.value?.results || insightsResult.value?.data || {})
           : {}
-      };
-
-      console.log('Processed analytics data:', newData);
+      }
       setAnalyticsData(newData);
       
     } catch (error) {
@@ -69,9 +67,7 @@ export const AnalyticsPage = () => {
   // Safe data extraction functions with logging
   const getDailyRevenueData = () => {
     try {
-      const trends = analyticsData.trendsAnalysis;
-      console.log('Daily revenue data source:', trends);
-      
+      const trends = analyticsData.trendsAnalysis;      
       // Try different possible data structures
       if (trends?.dailyRevenueTrend?.items) {
         return trends.dailyRevenueTrend.items.map(item => ({
@@ -100,7 +96,6 @@ export const AnalyticsPage = () => {
   const getHourlySalesData = () => {
     try {
       const trends = analyticsData.trendsAnalysis;
-      console.log('Hourly sales data source:', trends);
       
       if (trends?.hourlySalesPattern?.items) {
         return trends.hourlySalesPattern.items.map(item => ({
@@ -128,7 +123,6 @@ export const AnalyticsPage = () => {
   const getRevenueVsTransactionsData = () => {
     try {
       const trends = analyticsData.trendsAnalysis;
-      console.log('Revenue vs transactions data source:', trends);
       
       if (trends?.revenueVsTransactions?.items) {
         return trends.revenueVsTransactions.items.map(item => ({
@@ -156,7 +150,6 @@ export const AnalyticsPage = () => {
   const getForecastData = () => {
     try {
       const forecast = analyticsData.forecasts;
-      console.log('Forecast data source:', forecast);
       
       if (forecast?.items) {
         return forecast.items.map(item => ({
@@ -197,14 +190,6 @@ export const AnalyticsPage = () => {
   const rvtData = getRevenueVsTransactionsData();
   const forecastData = getForecastData();
   const insights = analyticsData.businessInsights?.insights || [];
-
-  console.log('Processed data for display:', {
-    dailyData,
-    hourlyData,
-    rvtData,
-    forecastData,
-    insights
-  });
 
   return (
     <DashboardLayout>
