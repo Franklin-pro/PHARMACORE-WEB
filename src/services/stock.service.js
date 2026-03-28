@@ -48,6 +48,7 @@ export const stockService = {
       return response.data;
     } catch (error) {
       console.error('Failed to fetch retail-wholesale requests, trying fallback endpoint...', error);
+      throw error;
     }
   },
 
@@ -62,12 +63,13 @@ export const stockService = {
       return response.data;
     } catch (error) {
       console.error('Failed to create transfer request, trying fallback endpoint...', error);
+      throw error;
     }
   },
 
   approveTransferRequest: async (id, payload = {}) => {
     try {
-      const response = await api.put(`/stock/requests/${id}/approve`, payload);
+      const response = await api.post(`/retail-wholesale/requests/${id}/decision/`, payload);
       return response.data;
     } catch (error) {
       const fallback = await api.post(`/stock/requests/${id}/approve`, payload);

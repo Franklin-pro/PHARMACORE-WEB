@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { stockService } from '../../../services/stock.service';
 import { MultiMedicineSale } from '../../../components/ui/MultiMedicineSale';
 import { formatAmount } from '../../../utils/currency';
+import useAuthStore from '../../../store/auth.store';
 import {
   RETAIL_REQUEST_STATUSES,
   getRetailRequestActions,
@@ -59,7 +60,80 @@ const getStockCount = (medicine) => {
 const getUnitPrice = (item) =>
   Number(item?.averagePrice || item?.selling_price || item?.sellingPrice || item?.price || 0);
 
+const normalizeIdentifier = (value) => {
+  if (value === undefined || value === null || value === '') return null;
+  return value;
+};
+
+const getApiErrorMessage = (error, fallbackMessage) => {
+  const errorData = error?.response?.data;
+
+  if (typeof errorData?.error === 'string' && errorData.error.trim()) {
+    return errorData.error;
+  }
+
+  if (typeof errorData?.detail === 'string' && errorData.detail.trim()) {
+    return errorData.detail;
+  }
+
+  if (errorData && typeof errorData === 'object') {
+    const firstFieldError = Object.values(errorData).find((value) => {
+      if (Array.isArray(value)) return value.length > 0;
+      return typeof value === 'string' && value.trim();
+    });
+
+    if (Array.isArray(firstFieldError)) {
+      return firstFieldError[0];
+    }
+
+    if (typeof firstFieldError === 'string') {
+      return firstFieldError;
+    }
+  }
+
+  return fallbackMessage;
+};
+
+const getRequestItems = (request) => {
+  if (Array.isArray(request?.items)) return request.items;
+  if (Array.isArray(request?.medicines)) return request.medicines;
+  return [];
+};
+
+const getRequestMedicineSummary = (request) => {
+  const items = getRequestItems(request);
+
+  if (items.length > 0) {
+    if (items.length === 1) {
+      return (
+        items[0]?.medicineName ||
+        items[0]?.medicine_name ||
+        `Medicine #${items[0]?.medicineId || items[0]?.medicine_id || '-'}`
+      );
+    }
+
+    return `${items.length} medicines`;
+  }
+
+  return (
+    request.medicine?.brand_name ||
+    request.medicine?.name ||
+    request.medicineName ||
+    request.medicine_name ||
+    `Medicine #${request.medicineId || request.medicine_id || '-'}`
+  );
+};
+
+const getRequestTotalQuantity = (request) => {
+  if (request.quantity || request.requested_quantity) {
+    return request.quantity || request.requested_quantity;
+  }
+
+  return getRequestItems(request).reduce((sum, item) => sum + (Number(item?.quantity) || 0), 0);
+};
+
 const RetailStockRequestsPage = () => {
+  const tenantId = useAuthStore((state) => state.tenantId);
   const [wholesaleInventory, setWholesaleInventory] = useState([]);
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -149,18 +223,30 @@ const RetailStockRequestsPage = () => {
       toast.error('Select at least one medicine');
       return;
     }
+    if (!tenantId) {
+      toast.error('Unable to submit request without a tenant ID');
+      return;
+    }
 
     setSubmitting(true);
     try {
+      const requestItems = items.map((item) => ({
+        medicineId: normalizeIdentifier(item.medicine_id),
+        medicine_id: normalizeIdentifier(item.medicine_id),
+        batchId: normalizeIdentifier(item.batch_id),
+        batch_id: normalizeIdentifier(item.batch_id),
+        quantity: Number(item.quantity || 0),
+        unitPrice: Number(item.unit_price || 0),
+        unit_price: Number(item.unit_price || 0),
+        subtotal: Number(item.subtotal || 0),
+        discount: Number(item.discount || 0)
+      }));
+
       const requestPayload = {
-        medicines: items.map((item) => ({
-          medicineId: Number(item.medicine_id),
-          medicine_id: Number(item.medicine_id),
-          batch_id: item.batch_id ? Number(item.batch_id) : null,
-          quantity: Number(item.quantity || 0),
-          unitPrice: Number(item.unit_price || 0),
-          unit_price: Number(item.unit_price || 0)
-        })),
+        tenantId,
+        tenant_id: tenantId,
+        items: requestItems,
+        medicines: requestItems,
         priority: 'MEDIUM',
         notes: saleData?.notes?.trim() || `Invoice: ${saleData?.invoice_number || ''}`.trim(),
         sourceDepartment: 'RETAIL',
@@ -177,7 +263,7 @@ const RetailStockRequestsPage = () => {
       await loadData();
     } catch (error) {
       console.error('Failed to create stock request:', error);
-      toast.error(error?.response?.data?.error || 'Failed to create stock request');
+      toast.error(getApiErrorMessage(error, 'Failed to create stock request'));
     } finally {
       setSubmitting(false);
     }
@@ -201,7 +287,7 @@ const RetailStockRequestsPage = () => {
       await loadData();
     } catch (error) {
       console.error('Failed to update request:', error);
-      toast.error(error?.response?.data?.error || 'Failed to update request');
+      toast.error(getApiErrorMessage(error, 'Failed to update request'));
     } finally {
       setSubmitting(false);
     }
@@ -344,6 +430,7 @@ const RetailStockRequestsPage = () => {
                       const status = normalizeRetailRequestStatus(request.status);
                       const statusMeta = getRetailRequestStatusMeta(status);
                       const actionConfig = getRetailRequestActions('RETAIL', status);
+                      const items = getRequestItems(request);
 
                       return (
                         <TableRow key={request.id}>
@@ -353,27 +440,27 @@ const RetailStockRequestsPage = () => {
                               : '-'}
                           </TableCell>
                           <TableCell className="font-medium">
-                            {Array.isArray(request.medicines) && request.medicines.length > 0
-                              ? `${request.medicines.length} medicine${request.medicines.length > 1 ? 's' : ''}`
-                              : request.medicine?.brand_name ||
-                                request.medicine?.name ||
-                                request.medicineName ||
-                                request.medicine_name ||
-                                `Medicine #${request.medicineId || request.medicine_id || '-'}`}
+                            <div className="space-y-1">
+                              <div>{getRequestMedicineSummary(request)}</div>
+                              {items.length > 1 && (
+                                <div className="text-xs text-muted-foreground">
+                                  {items
+                                    .map((item) => item?.medicineName || item?.medicine_name)
+                                    .filter(Boolean)
+                                    .join(', ')}
+                                </div>
+                              )}
+                            </div>
                           </TableCell>
                           <TableCell>
-                            {request.quantity ||
-                              request.requested_quantity ||
-                              (Array.isArray(request.medicines)
-                                ? request.medicines.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0)
-                                : 0)}
+                            {getRequestTotalQuantity(request)}
                           </TableCell>
                           <TableCell>{request.priority || 'NORMAL'}</TableCell>
                           <TableCell>
                             <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
                           </TableCell>
                           <TableCell className="max-w-[200px] truncate">
-                            {request.comment || request.notes || '-'}
+                            {request.note || request.notes || request.comment || '-'}
                           </TableCell>
                           <TableCell className="min-w-[220px]">
                             {actionConfig ? (

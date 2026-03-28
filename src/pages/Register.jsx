@@ -23,7 +23,7 @@ const BUSINESS_TYPES = [
 
 function FieldLabel({ icon: Icon, children, required }) {
   return (
-    <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+    <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5">
       <Icon className="w-3.5 h-3.5 text-emerald-500" />
       {children}
       {required && <span className="text-emerald-500 normal-case tracking-normal font-normal ml-0.5">*</span>}
@@ -35,14 +35,14 @@ function TextInput({ icon: Icon, rightEl, hint, className = '', ...props }) {
   return (
     <div>
       <div className="relative">
-        {Icon && <Icon className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300 pointer-events-none" />}
+        {Icon && <Icon className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />}
         <input
           {...props}
-          className={`w-full h-11 ${Icon ? 'pl-10' : 'pl-3.5'} pr-10 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 text-sm placeholder:text-slate-300 outline-none transition-all focus:bg-white focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+          className={`w-full h-11 ${Icon ? 'pl-10' : 'pl-3.5'} pr-10 rounded-lg border border-slate-200 bg-white/80 backdrop-blur-sm text-slate-800 text-sm placeholder:text-slate-400 outline-none transition-all focus:bg-white focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
         />
         {rightEl}
       </div>
-      {hint && <p className="text-xs text-slate-400 mt-1.5">{hint}</p>}
+      {hint && <p className="text-xs text-slate-500 mt-1.5">{hint}</p>}
     </div>
   );
 }
@@ -50,7 +50,7 @@ function TextInput({ icon: Icon, rightEl, hint, className = '', ...props }) {
 function ErrorBanner({ message }) {
   if (!message) return null;
   return (
-    <div className="flex items-start gap-3 bg-red-50 border border-red-100 rounded-xl p-3.5 animate-in fade-in duration-200">
+    <div className="flex items-start gap-3 bg-red-50/90 backdrop-blur-sm border border-red-100 rounded-lg p-3.5 animate-in fade-in duration-200">
       <div className="mt-0.5 w-5 h-5 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
         <span className="text-red-500 text-xs font-bold">!</span>
       </div>
@@ -77,7 +77,7 @@ function BrandPanel() {
       <div className="relative z-10 max-w-md">
         {/* Logo */}
         <div className="flex items-center gap-3 mb-14">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/30">
+          <div className="w-11 h-11 rounded-lg bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/30">
             <Pill className="w-5 h-5 text-white" />
           </div>
           <div>
@@ -100,8 +100,8 @@ function BrandPanel() {
         {/* Perks */}
         <div className="space-y-3 mb-12">
           {perks.map((p) => (
-            <div key={p.title} className="flex items-center gap-4 px-4 py-3.5 rounded-2xl bg-white/[0.04] border border-white/[0.07] hover:bg-white/[0.07] transition-colors">
-              <div className="text-xl w-9 h-9 rounded-xl bg-white/[0.06] flex items-center justify-center flex-shrink-0">{p.icon}</div>
+            <div key={p.title} className="flex items-center gap-4 px-4 py-3.5 rounded-lg bg-white/[0.04] border border-white/[0.07] hover:bg-white/[0.07] transition-colors">
+              <div className="text-xl w-9 h-9 rounded-lg bg-white/[0.06] flex items-center justify-center flex-shrink-0">{p.icon}</div>
               <div>
                 <p className="text-white text-sm font-semibold leading-tight">{p.title}</p>
                 <p className="text-slate-400 text-xs mt-0.5">{p.desc}</p>
@@ -141,7 +141,7 @@ function StepBar({ current, steps }) {
         return (
           <div key={step.number} className="flex items-center flex-1">
             <div className="flex flex-col items-center gap-1.5">
-              <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold border-2 transition-all ${
+              <div className={`w-9 h-9 rounded-lg flex items-center justify-center text-sm font-bold border-2 transition-all ${
                 done   ? 'bg-emerald-500 border-emerald-500 text-white shadow-lg shadow-emerald-500/25' :
                 active ? 'bg-white border-emerald-400 text-emerald-600 shadow-lg shadow-emerald-500/20 ring-4 ring-emerald-100' :
                          'bg-white border-slate-200 text-slate-400'
@@ -149,7 +149,7 @@ function StepBar({ current, steps }) {
                 {done ? <CheckCircle2 className="w-4.5 h-4.5" /> : step.number}
               </div>
               <span className={`text-xs font-semibold whitespace-nowrap ${
-                active ? 'text-emerald-600' : done ? 'text-emerald-500' : 'text-slate-400'
+                active ? 'text-emerald-600' : done ? 'text-emerald-500' : 'text-slate-500'
               }`}>{step.title}</span>
             </div>
             {i < steps.length - 1 && (
@@ -200,7 +200,7 @@ function SuccessScreen() {
         </div>
       </div>
       <h3 className="text-2xl font-bold text-slate-800 tracking-tight mb-2">You're all set!</h3>
-      <p className="text-slate-400 text-sm leading-relaxed max-w-xs mx-auto mb-8">
+      <p className="text-slate-500 text-sm leading-relaxed max-w-xs mx-auto mb-8">
         Your pharmacy account has been created. Redirecting you to your dashboard…
       </p>
       <div className="flex items-center justify-center gap-1.5">
@@ -376,13 +376,25 @@ export const Register = () => {
     <div className="min-h-screen flex">
       <BrandPanel />
 
-      {/* Right panel */}
-      <div className="flex-1 flex items-start justify-center bg-slate-50 px-5 py-10 relative overflow-hidden overflow-y-auto">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-300/10 rounded-full blur-3xl pointer-events-none -translate-y-1/2 translate-x-1/2" />
+      {/* Right panel with background image - matching Login page */}
+      <div className="flex-1 flex items-start justify-center px-5 py-10 relative overflow-hidden overflow-y-auto"
+        style={{
+          backgroundImage: 'url("https://images.pexels.com/photos/4041389/pexels-photo-4041389.jpeg?auto=compress&cs=tinysrgb&w=1600")',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat'
+        }}
+      >
+        {/* Dark overlay for better contrast */}
+        <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" />
+        
+        {/* subtle glow effect */}
+        <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-96 h-96 bg-teal-500/20 rounded-full blur-3xl pointer-events-none" />
 
         <div className="w-full max-w-[560px] relative z-10">
-          {/* Card */}
-          <div className="bg-white rounded-3xl shadow-xl shadow-slate-200/70 overflow-hidden ring-1 ring-slate-100">
+          {/* Card with glassmorphism effect */}
+          <div className="bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl overflow-hidden ring-1 ring-white/50">
             <div className="h-1 bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-300" />
 
             <div className="p-7 sm:p-9">
@@ -391,19 +403,19 @@ export const Register = () => {
                   {/* Header */}
                   <div className="flex items-center gap-3 mb-7">
                     {/* mobile logo */}
-                    <div className="lg:hidden w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center flex-shrink-0">
+                    <div className="lg:hidden w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center flex-shrink-0 shadow-md">
                       <Pill className="w-4.5 h-4.5 text-white" />
                     </div>
                     <div>
                       <h2 className="text-xl font-bold text-slate-800 tracking-tight leading-tight">Register Your Pharmacy</h2>
-                      <p className="text-sm text-slate-400 mt-0.5">Complete registration in two steps</p>
+                      <p className="text-sm text-slate-500 mt-0.5">Complete registration in two steps</p>
                     </div>
                   </div>
 
                   {/* Step bar */}
                   <StepBar current={currentStep} steps={STEPS} />
 
-                  <div className="h-px bg-slate-100 mb-7" />
+                  <div className="h-px bg-slate-200/50 mb-7" />
 
                   <ErrorBanner message={error} />
                   {error && <div className="mb-5" />}
@@ -433,18 +445,18 @@ export const Register = () => {
                             <FieldLabel icon={Globe}>Country</FieldLabel>
                             <button type="button"
                               onClick={() => setCountryOpen(o => !o)}
-                              className="w-full h-11 px-3.5 flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-700 hover:border-emerald-300 hover:bg-white focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 transition-all"
+                              className="w-full h-11 px-3.5 flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white/80 backdrop-blur-sm text-sm text-slate-700 hover:border-emerald-300 hover:bg-white focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 transition-all"
                             >
                               {loadingCountries
-                                ? <span className="text-slate-400 flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" />Detecting…</span>
+                                ? <span className="text-slate-500 flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" />Detecting…</span>
                                 : activeCountry
-                                ? <><span className="text-base">{activeCountry.flag}</span><span className="flex-1 text-left truncate">{activeCountry.name}</span><span className="text-xs text-slate-400">{activeCountry.code}</span></>
-                                : <span className="text-slate-400">Select country</span>
+                                ? <><span className="text-base">{activeCountry.flag}</span><span className="flex-1 text-left truncate">{activeCountry.name}</span><span className="text-xs text-slate-500">{activeCountry.code}</span></>
+                                : <span className="text-slate-500">Select country</span>
                               }
                               <svg className={`w-4 h-4 text-slate-400 ml-auto flex-shrink-0 transition-transform ${countryOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/></svg>
                             </button>
                             {countryOpen && (
-                              <div className="absolute z-50 mt-1.5 w-full bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden">
+                              <div className="absolute z-50 mt-1.5 w-full bg-white border border-slate-200 rounded-lg shadow-xl overflow-hidden">
                                 <div className="p-2 border-b border-slate-100">
                                   <input
                                     autoFocus
@@ -475,14 +487,14 @@ export const Register = () => {
                           <div>
                             <FieldLabel icon={Phone} required>Phone Number</FieldLabel>
                             <div className="flex gap-2">
-                              <div className="flex items-center h-11 px-3 rounded-xl border border-slate-200 bg-slate-100 text-sm text-slate-600 font-medium flex-shrink-0 gap-1.5">
+                              <div className="flex items-center h-11 px-3 rounded-lg border border-slate-200 bg-slate-100/80 backdrop-blur-sm text-sm text-slate-600 font-medium flex-shrink-0 gap-1.5">
                                 <span>{activeCountry?.flag}</span>
                                 <span>{activeCountry?.code || '+250'}</span>
                               </div>
                               <TextInput name="tenantPhone" value={formData.tenantPhone}
                                 onChange={handleChange} placeholder="788 123 456" required className="flex-1" />
                             </div>
-                            <p className="text-xs text-slate-400 mt-1.5">Without country code</p>
+                            <p className="text-xs text-slate-500 mt-1.5">Without country code</p>
                           </div>
 
                           {/* Business Type */}
@@ -490,14 +502,14 @@ export const Register = () => {
                             <FieldLabel icon={Store} required>Business Type</FieldLabel>
                             <button type="button"
                               onClick={() => setTypeOpen(o => !o)}
-                              className="w-full h-11 px-3.5 flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-700 hover:border-emerald-300 hover:bg-white focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 transition-all"
+                              className="w-full h-11 px-3.5 flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white/80 backdrop-blur-sm text-sm text-slate-700 hover:border-emerald-300 hover:bg-white focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 transition-all"
                             >
-                              {activeType && <activeType.icon className="w-4 h-4 text-slate-400 flex-shrink-0" />}
+                              {activeType && <activeType.icon className="w-4 h-4 text-slate-500 flex-shrink-0" />}
                               <span className="flex-1 text-left">{activeType?.label || 'Select type'}</span>
                               <svg className={`w-4 h-4 text-slate-400 flex-shrink-0 transition-transform ${typeOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/></svg>
                             </button>
                             {typeOpen && (
-                              <div className="absolute z-50 mt-1.5 w-full bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden">
+                              <div className="absolute z-50 mt-1.5 w-full bg-white border border-slate-200 rounded-lg shadow-xl overflow-hidden">
                                 {BUSINESS_TYPES.map(t => (
                                   <button key={t.value} type="button" onClick={() => selectType(t)}
                                     className={`w-full flex items-center gap-3 px-3.5 py-3 text-sm hover:bg-emerald-50 transition-colors text-left ${formData.pharmacyType === t.value ? 'bg-emerald-50 text-emerald-700 font-medium' : 'text-slate-700'}`}>
@@ -528,21 +540,21 @@ export const Register = () => {
                           <div>
                             <FieldLabel icon={Globe}>Currency</FieldLabel>
                             <div className="relative">
-                              <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
+                              <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                               <input
                                 value={activeCountry ? `${formData.currency} — ${activeCountry.name}` : formData.currency}
                                 disabled
-                                className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-slate-200 bg-slate-100 text-sm text-slate-500"
+                                className="w-full h-11 pl-10 pr-3.5 rounded-lg border border-slate-200 bg-slate-100/80 backdrop-blur-sm text-sm text-slate-500"
                               />
                             </div>
-                            <p className="text-xs text-slate-400 mt-1.5">Auto-set from selected country</p>
+                            <p className="text-xs text-slate-500 mt-1.5">Auto-set from selected country</p>
                           </div>
                         </div>
 
                         {/* Next */}
                         <div className="pt-2">
                           <button type="button" onClick={handleNextStep}
-                            className="w-full h-12 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-sm font-semibold shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/35 transition-all flex items-center justify-center gap-2 group"
+                            className="w-full h-12 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-sm font-semibold shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/40 transition-all flex items-center justify-center gap-2 group"
                           >
                             Continue to Owner Details
                             <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
@@ -575,15 +587,15 @@ export const Register = () => {
                           <div>
                             <FieldLabel icon={Lock} required>Password</FieldLabel>
                             <div className="relative">
-                              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300 pointer-events-none" />
+                              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                               <input
                                 type={showPassword ? 'text' : 'password'}
                                 name="password" value={formData.password} onChange={handleChange}
                                 placeholder="Create a strong password" required
-                                className="w-full h-11 pl-10 pr-10 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 text-sm placeholder:text-slate-300 outline-none transition-all focus:bg-white focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+                                className="w-full h-11 pl-10 pr-10 rounded-lg border border-slate-200 bg-white/80 backdrop-blur-sm text-slate-800 text-sm placeholder:text-slate-400 outline-none transition-all focus:bg-white focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
                               />
                               <button type="button" onClick={() => setShowPassword(s => !s)}
-                                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-300 hover:text-slate-500 transition-colors">
+                                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors">
                                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                               </button>
                             </div>
@@ -594,12 +606,12 @@ export const Register = () => {
                           <div>
                             <FieldLabel icon={Lock} required>Confirm Password</FieldLabel>
                             <div className="relative">
-                              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300 pointer-events-none" />
+                              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                               <input
                                 type={showConfirm ? 'text' : 'password'}
                                 name="confirmPassword" value={formData.confirmPassword} onChange={handleChange}
                                 placeholder="Repeat your password" required
-                                className={`w-full h-11 pl-10 pr-10 rounded-xl border bg-slate-50 text-slate-800 text-sm placeholder:text-slate-300 outline-none transition-all focus:bg-white focus:ring-2 ${
+                                className={`w-full h-11 pl-10 pr-10 rounded-lg border bg-white/80 backdrop-blur-sm text-slate-800 text-sm placeholder:text-slate-400 outline-none transition-all focus:bg-white focus:ring-2 ${
                                   formData.confirmPassword && formData.confirmPassword !== formData.password
                                     ? 'border-red-300 focus:border-red-400 focus:ring-red-100'
                                     : formData.confirmPassword && formData.confirmPassword === formData.password
@@ -608,7 +620,7 @@ export const Register = () => {
                                 }`}
                               />
                               <button type="button" onClick={() => setShowConfirm(s => !s)}
-                                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-300 hover:text-slate-500 transition-colors">
+                                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors">
                                 {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                               </button>
                               {formData.confirmPassword && formData.confirmPassword === formData.password && (
@@ -622,12 +634,12 @@ export const Register = () => {
                         </div>
 
                         {/* Terms */}
-                        <div className="flex items-start gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-200">
+                        <div className="flex items-start gap-3 p-4 bg-white/80 backdrop-blur-sm rounded-lg border border-slate-200">
                           <div className="mt-0.5 flex-shrink-0">
                             <input type="checkbox" id="terms" required
                               className="w-4 h-4 rounded border-slate-300 text-emerald-500 accent-emerald-500 cursor-pointer" />
                           </div>
-                          <label htmlFor="terms" className="text-xs text-slate-500 leading-relaxed cursor-pointer">
+                          <label htmlFor="terms" className="text-xs text-slate-600 leading-relaxed cursor-pointer">
                             I agree to the{' '}
                             <Link to="/terms" className="text-emerald-600 font-semibold hover:underline">Terms of Service</Link>
                             {' '}and{' '}
@@ -640,12 +652,12 @@ export const Register = () => {
                         <div className="flex gap-3 pt-1">
                           <button type="button" onClick={() => { setCurrentStep(1); setError(''); }}
                             disabled={loading}
-                            className="h-12 px-6 rounded-2xl border border-slate-200 bg-white text-slate-600 text-sm font-semibold hover:bg-slate-50 hover:border-slate-300 transition-all flex items-center gap-2 disabled:opacity-40"
+                            className="h-12 px-6 rounded-lg border border-slate-200 bg-white/80 backdrop-blur-sm text-slate-600 text-sm font-semibold hover:bg-white hover:border-slate-300 transition-all flex items-center gap-2 disabled:opacity-40"
                           >
                             <ArrowLeft className="w-4 h-4" /> Back
                           </button>
                           <button type="submit" disabled={loading}
-                            className="flex-1 h-12 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-sm font-semibold shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/35 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed group"
+                            className="w-full h-12 rounded-lg bg-emerald-500 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm shadow-emerald-500/30 hover:shadow-emerald-500/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 group mt-1"
                           >
                             {loading
                               ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />Creating Account…</>
@@ -658,8 +670,8 @@ export const Register = () => {
                   </form>
 
                   {/* Footer */}
-                  <div className="mt-6 pt-5 border-t border-slate-100 text-center">
-                    <p className="text-sm text-slate-400">
+                  <div className="mt-6 pt-5 border-t border-slate-200/50 text-center">
+                    <p className="text-sm text-slate-500">
                       Already have an account?{' '}
                       <Link to="/login" className="font-semibold text-emerald-600 hover:text-emerald-700 transition-colors">
                         Sign in here
@@ -671,8 +683,8 @@ export const Register = () => {
             </div>
           </div>
 
-          <p className="text-center text-xs text-slate-300 mt-5">
-            Trusted by <span className="font-semibold text-slate-400">500+</span> pharmacies across Africa
+          <p className="text-center text-xs text-white/70 mt-5">
+            Trusted by <span className="font-semibold text-white">500+</span> pharmacies across Africa
           </p>
         </div>
       </div>
