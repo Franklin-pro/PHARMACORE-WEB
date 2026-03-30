@@ -10,6 +10,7 @@ const useAuthStore = create((set, get) => ({
   tenantSwitchVersion: 0,
   pharmacyCurrency: 'RWF',
   role: null,
+  isCollaborativeRetail: true,
   isInitialized: false,
 
   // Set auth data (call this after successful login)
@@ -46,6 +47,8 @@ const useAuthStore = create((set, get) => ({
     // Use user.currency, fallbackCurrency, or decoded token
     const pharmacyCurrency = user?.currency || fallbackCurrency || decoded?.currency || 'RWF';
 
+    const isCollaborativeRetail = user?.isCollaborativeRetail ?? user?.is_collaborative_retail ?? true;
+
     const authData = {
       token,
       user,
@@ -53,6 +56,7 @@ const useAuthStore = create((set, get) => ({
       currentTenantName: tenantName,
       pharmacyCurrency,
       role: user?.role || decoded?.role,
+      isCollaborativeRetail,
       isInitialized: true,
     };
 
@@ -66,7 +70,8 @@ const useAuthStore = create((set, get) => ({
       currentTenantName: authData.currentTenantName,
       tenantSwitchVersion: authData.tenantSwitchVersion || 0,
       pharmacyCurrency: authData.pharmacyCurrency,
-      role: authData.role
+      role: authData.role,
+      isCollaborativeRetail: authData.isCollaborativeRetail
     }));
 
     // Set API header for future requests
@@ -85,6 +90,7 @@ const useAuthStore = create((set, get) => ({
       tenantSwitchVersion: 0,
       pharmacyCurrency: 'RWF',
       role: null,
+      isCollaborativeRetail: true,
       isInitialized: true,
     });
 
@@ -152,6 +158,7 @@ const useAuthStore = create((set, get) => ({
             tenantSwitchVersion: 0,
             pharmacyCurrency: legacyUser?.currency || decoded?.currency || 'RWF',
             role: legacyUser?.role || decoded?.role,
+            isCollaborativeRetail: legacyUser?.isCollaborativeRetail ?? legacyUser?.is_collaborative_retail ?? true,
           };
           
           set({ ...authData, isInitialized: true });

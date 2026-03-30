@@ -10,6 +10,7 @@ export const useAuth = () => {
     currentTenantName,
     tenantSwitchVersion,
     role, 
+    isCollaborativeRetail,
     setAuth, 
     logout, 
     initializeAuth,  // Changed from initAuth to initializeAuth
@@ -28,6 +29,7 @@ export const useAuth = () => {
     currentTenantName,
     tenantSwitchVersion,
     role,
+    isCollaborativeRetail,
     setAuth,
     logout,
     switchTenant,

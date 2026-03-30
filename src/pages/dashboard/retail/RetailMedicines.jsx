@@ -163,7 +163,7 @@ const RetailMedicines = () => {
                             </TableCell>
                             <TableCell>
                               <span className="text-sm text-gray-700">
-                                {medicine.wholesale_name || medicine.wholesaleName || 'N/A'}
+                                {medicine.wholesale_name || medicine.supplier_name || 'N/A'}
                               </span>
                             </TableCell>
                             <TableCell>

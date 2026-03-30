@@ -34,7 +34,7 @@ const retailNavigation = [
 ];
 
 export const RetailSidebar = () => {
-  const { logout, user } = useAuth();
+  const { logout, user, isCollaborativeRetail } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -114,6 +114,10 @@ export const RetailSidebar = () => {
     }
   };
 
+  const visibleRetailNavigation = retailNavigation.filter(
+    (item) => item.path !== '/dashboard/retail/stock-requests' || isCollaborativeRetail !== false
+  );
+
   const sidebarContent = (
     <>
       {/* Header */}
@@ -160,7 +164,7 @@ export const RetailSidebar = () => {
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto p-4">
         <ul className="space-y-1">
-          {retailNavigation.map((item) => {
+          {visibleRetailNavigation.map((item) => {
             const Icon = item.icon;
             const isActive = location.pathname === item.path;
             

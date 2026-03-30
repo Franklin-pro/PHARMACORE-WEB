@@ -74,6 +74,18 @@ const normalizeAuthUser = (user = {}, fallback = {}) => {
   return normalizedUser;
 };
 
+const applyCollaborativeRetailFlag = (user = {}, responseData = {}) => ({
+  ...user,
+  isCollaborativeRetail:
+    responseData?.isCollaborativeRetail ??
+    responseData?.is_collaborative_retail ??
+    responseData?.data?.isCollaborativeRetail ??
+    responseData?.data?.is_collaborative_retail ??
+    user?.isCollaborativeRetail ??
+    user?.is_collaborative_retail ??
+    true
+});
+
 /* ─── sub-components ──────────────────────────────────────── */
 
 function RoleBadge({ role, className = '' }) {
@@ -353,6 +365,7 @@ export const Login = () => {
         setSavedProfiles(updated); localStorage.setItem('savedProfiles', JSON.stringify(updated));
       }
       user = normalizeAuthUser(user, { ...decodedToken, ...rd?.tenant, ...rd?.data?.tenant, ...rd?.user, ...rd?.data?.user });
+      user = applyCollaborativeRetailFlag(user, rd);
       await setAuth(token, user);
       if (formData.rememberMe) { localStorage.setItem('token', token); localStorage.setItem('remember_me', 'true'); } else { sessionStorage.setItem('token', token); localStorage.removeItem('remember_me'); }
       localStorage.setItem('user', JSON.stringify(user));
@@ -424,6 +437,7 @@ export const Login = () => {
         setSavedProfiles(updated); localStorage.setItem('savedProfiles', JSON.stringify(updated));
       }
       user = normalizeAuthUser(user, { ...decodedToken, ...tenant, ...rd?.tenant, ...rd?.data?.tenant, ...rd?.user, ...rd?.data?.user });
+      user = applyCollaborativeRetailFlag(user, rd);
       await setAuth(token, user);
       if (formData.rememberMe) { localStorage.setItem('token', token); localStorage.setItem('user', JSON.stringify(user)); localStorage.setItem('remember_me', 'true'); } else { sessionStorage.setItem('token', token); localStorage.setItem('user', JSON.stringify(user)); localStorage.removeItem('remember_me'); }
       if (user.tenant_id) localStorage.setItem('tenant_id', user.tenant_id);

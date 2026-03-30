@@ -6,14 +6,16 @@ import { Input } from '../../../components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table';
 import { Badge } from '../../../components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
-import { RefreshCw } from 'lucide-react';
+import { Label } from '../../../components/ui/label';
+import { Textarea } from '../../../components/ui/textarea';
+import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
+import { RefreshCw, Upload, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { stockService } from '../../../services/stock.service';
 import { MultiMedicineSale } from '../../../components/ui/MultiMedicineSale';
 import { formatAmount } from '../../../utils/currency';
 import useAuthStore from '../../../store/auth.store';
 import {
-  RETAIL_REQUEST_STATUSES,
   getRetailRequestActions,
   getRetailRequestStatusMeta,
   normalizeRetailRequestStatus
@@ -141,6 +143,8 @@ const RetailStockRequestsPage = () => {
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [requestsUnavailable, setRequestsUnavailable] = useState(false);
   const [requestComments, setRequestComments] = useState({});
+  const [paymentProofFiles, setPaymentProofFiles] = useState({});
+  const [paymentPopoverOpen, setPaymentPopoverOpen] = useState({});
 
   // Normalize medicines for MultiMedicineSale
   const normalizedAvailableMedicines = useMemo(
@@ -275,15 +279,45 @@ const RetailStockRequestsPage = () => {
 
     if (!actionConfig) return;
 
+    const paymentProofFile = paymentProofFiles[requestId];
+
+    if (currentStatus === 'AWAITING_PAYMENT' && !paymentProofFile) {
+      toast.error('Upload proof of payment before submitting this order payment.');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const comment = requestComments[requestId] || '';
-      await stockService.approveTransferRequest(requestId, { comment });
+      const note = (requestComments[requestId] || '').trim() || actionConfig.approveDefaultNote;
+      let payload;
+
+      if (currentStatus === 'AWAITING_PAYMENT') {
+        payload = new FormData();
+        payload.append('action', actionConfig.approveAction);
+        payload.append('note', note);
+        payload.append('proof_of_payment', paymentProofFile);
+      } else {
+        payload = {
+          action: actionConfig.approveAction,
+          note
+        };
+      }
+
+      await stockService.approveTransferRequest(requestId, payload);
       toast.success(
         currentStatus === 'AWAITING_PAYMENT'
-          ? 'Order marked as paid and sent for payment confirmation.'
-          : 'Order receipt confirmed.'
+          ? 'Payment submitted and sent for accountant confirmation.'
+          : 'Order receipt confirmed successfully.'
       );
+      setPaymentProofFiles((prev) => {
+        const next = { ...prev };
+        delete next[requestId];
+        return next;
+      });
+      setPaymentPopoverOpen((prev) => ({
+        ...prev,
+        [requestId]: false
+      }));
       await loadData();
     } catch (error) {
       console.error('Failed to update request:', error);
@@ -291,6 +325,21 @@ const RetailStockRequestsPage = () => {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handlePaymentProofChange = (requestId, file) => {
+    setPaymentProofFiles((prev) => ({
+      ...prev,
+      [requestId]: file || null
+    }));
+  };
+
+  const clearPaymentProof = (requestId) => {
+    setPaymentProofFiles((prev) => {
+      const next = { ...prev };
+      delete next[requestId];
+      return next;
+    });
   };
 
   return (
@@ -466,11 +515,7 @@ const RetailStockRequestsPage = () => {
                             {actionConfig ? (
                               <div className="space-y-2">
                                 <Input
-                                  placeholder={
-                                    status === 'AWAITING_PAYMENT'
-                                      ? 'Payment reference or note'
-                                      : 'Receiving note (optional)'
-                                  }
+                                  placeholder={actionConfig.notePlaceholder || 'Add note'}
                                   value={requestComments[request.id] || ''}
                                   onChange={(event) =>
                                     setRequestComments((prev) => ({
@@ -479,13 +524,98 @@ const RetailStockRequestsPage = () => {
                                     }))
                                   }
                                 />
-                                <Button
-                                  size="sm"
-                                  disabled={submitting}
-                                  onClick={() => handleAdvanceRequest(request.id, status)}
-                                >
-                                  {actionConfig.approveLabel}
-                                </Button>
+                                {status === 'AWAITING_PAYMENT' ? (
+                                  <Popover
+                                    open={Boolean(paymentPopoverOpen[request.id])}
+                                    onOpenChange={(open) =>
+                                      setPaymentPopoverOpen((prev) => ({
+                                        ...prev,
+                                        [request.id]: open
+                                      }))
+                                    }
+                                  >
+                                    <PopoverTrigger asChild>
+                                      <Button size="sm" disabled={submitting}>
+                                        {actionConfig.approveLabel}
+                                      </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent align="start" className="w-80 space-y-4">
+                                      <div className="space-y-1">
+                                        <div className="text-sm font-semibold">Upload proof of payment</div>
+                                        <p className="text-xs text-muted-foreground">
+                                          Attach the receipt or transfer screenshot before sending this order for payment confirmation.
+                                        </p>
+                                      </div>
+
+                                      <div className="space-y-2">
+                                        <Label htmlFor={`payment-proof-${request.id}`}>Proof of payment</Label>
+                                        <Input
+                                          id={`payment-proof-${request.id}`}
+                                          type="file"
+                                          accept=".jpg,.jpeg,.png,.pdf"
+                                          onChange={(event) =>
+                                            handlePaymentProofChange(request.id, event.target.files?.[0] || null)
+                                          }
+                                        />
+                                        {paymentProofFiles[request.id] ? (
+                                          <div className="flex items-center justify-between rounded-md border bg-muted/40 px-3 py-2 text-xs">
+                                            <div className="flex items-center gap-2 overflow-hidden">
+                                              <Upload className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                              <span className="truncate">{paymentProofFiles[request.id].name}</span>
+                                            </div>
+                                            <Button
+                                              type="button"
+                                              variant="ghost"
+                                              size="icon"
+                                              className="h-6 w-6 shrink-0"
+                                              onClick={() => clearPaymentProof(request.id)}
+                                            >
+                                              <X className="h-3.5 w-3.5" />
+                                            </Button>
+                                          </div>
+                                        ) : (
+                                          <p className="text-xs text-muted-foreground">
+                                            Accepted: PDF, JPG, JPEG, PNG
+                                          </p>
+                                        )}
+                                      </div>
+
+                                      <div className="space-y-2">
+                                        <Label htmlFor={`payment-note-${request.id}`}>Payment note</Label>
+                                        <Textarea
+                                          id={`payment-note-${request.id}`}
+                                          rows={3}
+                                          placeholder={actionConfig.notePlaceholder || 'Add note'}
+                                          value={requestComments[request.id] || ''}
+                                          onChange={(event) =>
+                                            setRequestComments((prev) => ({
+                                              ...prev,
+                                              [request.id]: event.target.value
+                                            }))
+                                          }
+                                        />
+                                      </div>
+
+                                      <div className="flex justify-end">
+                                        <Button
+                                          size="sm"
+                                          disabled={submitting || !paymentProofFiles[request.id]}
+                                          onClick={() => handleAdvanceRequest(request.id, status)}
+                                        >
+                                          Submit Payment
+                                        </Button>
+                                      </div>
+                                    </PopoverContent>
+                                  </Popover>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    disabled={submitting}
+                                    onClick={() => handleAdvanceRequest(request.id, status)}
+                                  >
+                                    {actionConfig.approveLabel}
+                                  </Button>
+                                )}
                               </div>
                             ) : (
                               <span className="text-sm text-muted-foreground">No action</span>
