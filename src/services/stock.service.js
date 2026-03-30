@@ -69,17 +69,31 @@ export const stockService = {
 
   approveTransferRequest: async (id, payload = {}) => {
     try {
-      const response = await api.post(`/retail-wholesale/requests/${id}/decision/`, payload);
+      const isFormData = typeof FormData !== 'undefined' && payload instanceof FormData;
+      const response = await api.post(`/retail-wholesale/requests/${id}/decision/`, payload, isFormData
+        ? {
+            headers: {
+              'Content-Type': 'multipart/form-data',
+            },
+          }
+        : undefined);
       return response.data;
     } catch (error) {
-      const fallback = await api.post(`/stock/requests/${id}/approve`, payload);
+      const isFormData = typeof FormData !== 'undefined' && payload instanceof FormData;
+      const fallback = await api.post(`/stock/requests/${id}/approve`, payload, isFormData
+        ? {
+            headers: {
+              'Content-Type': 'multipart/form-data',
+            },
+          }
+        : undefined);
       return fallback.data;
     }
   },
 
   rejectTransferRequest: async (id, payload = {}) => {
     try {
-      const response = await api.put(`/stock/requests/${id}/reject`, payload);
+      const response = await api.post(`/retail-wholesale/requests/${id}/decision/`, payload);
       return response.data;
     } catch (error) {
       const fallback = await api.post(`/stock/requests/${id}/reject`, payload);

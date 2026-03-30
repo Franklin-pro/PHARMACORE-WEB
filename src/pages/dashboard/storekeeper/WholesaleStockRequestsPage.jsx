@@ -64,6 +64,50 @@ const getRequestTotalQuantity = (request) => {
   return getRequestItems(request).reduce((sum, item) => sum + (Number(item?.quantity) || 0), 0);
 };
 
+const getRequestPaymentProofUrl = (request) =>
+  request?.proof_of_payment ||
+  request?.proofOfPayment ||
+  request?.proof_of_payment_url ||
+  request?.proofOfPaymentUrl ||
+  request?.payment_proof ||
+  request?.paymentProof ||
+  request?.payment_proof_url ||
+  request?.paymentProofUrl ||
+  request?.attachment ||
+  request?.attachment_url ||
+  request?.attachmentUrl ||
+  null;
+
+const getRequestPaymentProofName = (request) => {
+  const proof =
+    request?.proof_of_payment_name ||
+    request?.proofOfPaymentName ||
+    request?.payment_proof_name ||
+    request?.paymentProofName ||
+    request?.attachment_name ||
+    request?.attachmentName;
+
+  if (proof) return proof;
+
+  const proofUrl = getRequestPaymentProofUrl(request);
+  if (typeof proofUrl === 'string') {
+    return proofUrl.split('/').pop()?.split('?')[0] || 'Proof of payment';
+  }
+
+  return 'Proof of payment';
+};
+
+const isImageProof = (proofUrl) => {
+  if (typeof proofUrl !== 'string') return false;
+  return /\.(png|jpe?g|gif|webp|bmp|svg)(\?.*)?$/i.test(proofUrl);
+};
+
+const formatRequestPrice = (value) => {
+  const amount = Number(value || 0);
+  if (!Number.isFinite(amount) || amount === 0) return '-';
+  return amount.toLocaleString();
+};
+
 const WholesaleStockRequestsPage = () => {
   const { role } = useAuth();
   const [requests, setRequests] = useState([]);
@@ -114,8 +158,19 @@ const WholesaleStockRequestsPage = () => {
   const handleApprove = async (requestId) => {
     setApprovingRequestId(requestId);
     try {
-      const comment = decisionComment[requestId] || '';
-      await stockService.approveTransferRequest(requestId, { comment });
+      const request = requests.find((item) => item.id === requestId);
+      const actionConfig = getRetailRequestActions(role, normalizeRetailRequestStatus(request?.status));
+
+      if (!actionConfig?.approveAction) {
+        toast.error('No approval action is available for this request status.');
+        return;
+      }
+
+      const note = (decisionComment[requestId] || '').trim() || actionConfig.approveDefaultNote;
+      await stockService.approveTransferRequest(requestId, {
+        action: actionConfig.approveAction,
+        note
+      });
       toast.success('Request updated successfully.');
       setApproveDialogRequest(null);
       await loadRequests();
@@ -129,12 +184,23 @@ const WholesaleStockRequestsPage = () => {
 
   const handleReject = async (requestId) => {
     try {
-      const comment = decisionComment[requestId] || '';
-      if (!comment.trim()) {
+      const request = requests.find((item) => item.id === requestId);
+      const actionConfig = getRetailRequestActions(role, normalizeRetailRequestStatus(request?.status));
+
+      if (!actionConfig?.rejectAction) {
+        toast.error('No rejection action is available for this request status.');
+        return;
+      }
+
+      const note = (decisionComment[requestId] || '').trim() || actionConfig.rejectDefaultNote;
+      if (!note.trim()) {
         toast.error('Add a rejection reason');
         return;
       }
-      await stockService.rejectTransferRequest(requestId, { comment });
+      await stockService.rejectTransferRequest(requestId, {
+        action: actionConfig.rejectAction,
+        note
+      });
       toast.success('Request rejected');
       await loadRequests();
     } catch (error) {
@@ -259,7 +325,16 @@ const WholesaleStockRequestsPage = () => {
                           <TableCell className="max-w-[260px]">
                             {actionConfig ? (
                               <div className="space-y-2">
-                             <span className=''>No Comment found</span>
+                                <Input
+                                  placeholder={actionConfig.notePlaceholder || 'Add note'}
+                                  value={decisionComment[request.id] || ''}
+                                  onChange={(event) =>
+                                    setDecisionComment((prev) => ({
+                                      ...prev,
+                                      [request.id]: event.target.value
+                                    }))
+                                  }
+                                />
                               </div>
                             ) : (
                               request.decisionNote || request.decision_note || request.note || request.notes || request.comment || '-'
@@ -303,7 +378,7 @@ const WholesaleStockRequestsPage = () => {
             }
           }}
         >
-          <DialogContent className="sm:max-w-md">
+          <DialogContent className="sm:max-w-3xl">
             <DialogHeader>
               <DialogTitle>Confirm Approval</DialogTitle>
             </DialogHeader>
@@ -341,8 +416,127 @@ const WholesaleStockRequestsPage = () => {
                 </div>
 
                 <p className="text-sm text-muted-foreground">
-                  This will move the request to the next workflow step. Please confirm you want to approve it.
+                  This will submit the configured workflow action for this role and move the request to the next backend-managed step.
                 </p>
+
+                {normalizeRetailRequestStatus(approveDialogRequest.status) === 'PAID_PENDING_CONFIRMATION' && (
+                  <div className="space-y-3 rounded-lg border p-4">
+                    <div>
+                      <h3 className="text-sm font-semibold">Payment Proof Review</h3>
+                      <p className="text-xs text-muted-foreground">
+                        Review the uploaded proof of payment before confirming this request.
+                      </p>
+                    </div>
+
+                    {getRequestPaymentProofUrl(approveDialogRequest) ? (
+                      <div className="space-y-3">
+                        {isImageProof(getRequestPaymentProofUrl(approveDialogRequest)) ? (
+                          <button
+                            type="button"
+                            className="block overflow-hidden rounded-md border bg-muted/20"
+                            onClick={() => window.open(getRequestPaymentProofUrl(approveDialogRequest), '_blank', 'noopener,noreferrer')}
+                          >
+                            <img
+                              src={getRequestPaymentProofUrl(approveDialogRequest)}
+                              alt="Proof of payment"
+                              className="max-h-[360px] w-full object-contain"
+                            />
+                          </button>
+                        ) : (
+                          <div className="rounded-md border bg-muted/20 p-4 text-sm text-muted-foreground">
+                            Preview is not available for this file type.
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between gap-3 rounded-md border bg-muted/20 p-3">
+                          <div className="min-w-0">
+                            <div className="text-sm font-medium truncate">
+                              {getRequestPaymentProofName(approveDialogRequest)}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              Click open to review the original file.
+                            </div>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => window.open(getRequestPaymentProofUrl(approveDialogRequest), '_blank', 'noopener,noreferrer')}
+                          >
+                            Open Proof
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
+                        No proof of payment was found on this request.
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {normalizeRetailRequestStatus(approveDialogRequest.status) === 'STOCK_CONFIRMED' && (
+                  <div className="space-y-3 rounded-lg border p-4">
+                    <div>
+                      <h3 className="text-sm font-semibold">Medicine Details Review</h3>
+                      <p className="text-xs text-muted-foreground">
+                        Review the requested medicines and quantities before pharmacist approval.
+                      </p>
+                    </div>
+
+                    <div className="rounded-md border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Medicine</TableHead>
+                            <TableHead>Generic</TableHead>
+                            <TableHead>Batch</TableHead>
+                            <TableHead>Qty</TableHead>
+                            <TableHead>Unit Price</TableHead>
+                            <TableHead>Expiry</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {getRequestItems(approveDialogRequest).length > 0 ? (
+                            getRequestItems(approveDialogRequest).map((item, index) => (
+                              <TableRow key={item?.id || item?.medicineId || item?.medicine_id || index}>
+                                <TableCell className="font-medium">
+                                  {item?.medicineName ||
+                                    item?.medicine_name ||
+                                    item?.brand_name ||
+                                    item?.brandName ||
+                                    `Medicine #${item?.medicineId || item?.medicine_id || '-'}`}
+                                </TableCell>
+                                <TableCell>
+                                  {item?.generic_name || item?.genericName || '-'}
+                                </TableCell>
+                                <TableCell>
+                                  {item?.batch_number || item?.batchNumber || '-'}
+                                </TableCell>
+                                <TableCell>
+                                  {Number(item?.quantity || 0)}
+                                </TableCell>
+                                <TableCell>
+                                  {formatRequestPrice(item?.unitPrice || item?.unit_price || item?.price)}
+                                </TableCell>
+                                <TableCell>
+                                  {item?.expiry_date || item?.expiryDate
+                                    ? new Date(item?.expiry_date || item?.expiryDate).toLocaleDateString()
+                                    : '-'}
+                                </TableCell>
+                              </TableRow>
+                            ))
+                          ) : (
+                            <TableRow>
+                              <TableCell colSpan={6} className="text-center text-muted-foreground">
+                                No medicine details were included on this request.
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex justify-end gap-2">
                   <Button
@@ -356,7 +550,7 @@ const WholesaleStockRequestsPage = () => {
                     disabled={Boolean(approvingRequestId)}
                     onClick={() => handleApprove(approveDialogRequest.id)}
                   >
-                    {approvingRequestId === approveDialogRequest.id ? 'Confirming...' : 'Confirm Approval'}
+                    {approvingRequestId === approveDialogRequest.id ? 'Confirming...' : 'Submit Action'}
                   </Button>
                 </div>
               </div>

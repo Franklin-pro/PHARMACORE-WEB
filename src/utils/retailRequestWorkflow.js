@@ -30,34 +30,59 @@ const ROLE_STAGE_ACTIONS = {
   OWNER: {
     PENDING: {
       approveLabel: 'Approve Order',
-      rejectLabel: 'Reject Order'
+      approveAction: 'OWNER_APPROVE',
+      approveDefaultNote: 'Approved by owner',
+      rejectLabel: 'Reject Order',
+      rejectAction: 'OWNER_REJECT',
+      rejectDefaultNote: 'Rejected by owner',
+      notePlaceholder: 'Add approval or rejection note'
     }
   },
   STORE_KEEPER: {
     OWNER_APPROVED: {
-      approveLabel: 'Confirm Stock'
+      approveLabel: 'Confirm Stock',
+      approveAction: 'STOREKEEPER_CONFIRM_STOCK',
+      approveDefaultNote: 'Stock confirmed',
+      notePlaceholder: 'Stock confirmation note'
     },
     PAYMENT_CONFIRMED: {
-      approveLabel: 'Prepare Order'
+      approveLabel: 'Prepare Order',
+      approveAction: 'STOREKEEPER_PREPARE_ORDER',
+      approveDefaultNote: 'Order prepared',
+      notePlaceholder: 'Preparation note'
     }
   },
   PHARMACIST: {
     STOCK_CONFIRMED: {
       approveLabel: 'Approve Medicine',
-      rejectLabel: 'Reject as Unsafe'
+      approveAction: 'PHARMACIST_APPROVE',
+      approveDefaultNote: 'Medicines approved',
+      rejectLabel: 'Reject as Unsafe',
+      rejectAction: 'PHARMACIST_REJECT',
+      rejectDefaultNote: 'Unsafe medicine',
+      notePlaceholder: 'Safety review note'
     }
   },
   ACCOUNTANT: {
     PAID_PENDING_CONFIRMATION: {
-      approveLabel: 'Confirm Payment'
+      approveLabel: 'Confirm Payment',
+      approveAction: 'ACCOUNTANT_CONFIRM_PAYMENT',
+      approveDefaultNote: 'Payment confirmed',
+      notePlaceholder: 'Payment confirmation note'
     }
   },
   RETAIL: {
     AWAITING_PAYMENT: {
-      approveLabel: 'Pay Order'
+      approveLabel: 'Pay Order',
+      approveAction: 'RETAIL_PAY',
+      approveDefaultNote: 'Payment completed',
+      notePlaceholder: 'Payment reference or note'
     },
     READY_FOR_DELIVERY: {
-      approveLabel: 'Confirm Received'
+      approveLabel: 'Confirm Received',
+      approveAction: 'RETAIL_CONFIRM_RECEIVED',
+      approveDefaultNote: 'Order received',
+      notePlaceholder: 'Receiving note (optional)'
     }
   }
 };
