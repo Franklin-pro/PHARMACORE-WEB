@@ -17,6 +17,7 @@ import {
   getRetailRequestStatusMeta,
   normalizeRetailRequestStatus
 } from '../../../utils/retailRequestWorkflow';
+import { formatCurrency } from '../../../utils/currency';
 
 const toArray = (payload) => {
   if (Array.isArray(payload)) return payload;
@@ -106,6 +107,34 @@ const formatRequestPrice = (value) => {
   const amount = Number(value || 0);
   if (!Number.isFinite(amount) || amount === 0) return '-';
   return amount.toLocaleString();
+};
+
+const getRequestTotalPrice = (request) => {
+  const items = getRequestItems(request);
+
+  if (items.length > 0) {
+    return items.reduce((sum, item) => {
+      const quantity = Number(item?.quantity || 0);
+      const unitPrice = Number(item?.unitPrice || item?.unit_price || item?.price || 0);
+      return sum + quantity * unitPrice;
+    }, 0);
+  }
+
+  const quantity = Number(request?.quantity || request?.requested_quantity || 0);
+  const unitPrice = Number(request?.unitPrice || request?.unit_price || request?.price || 0);
+  return quantity * unitPrice;
+};
+
+const getRequestDisplayValue = (...values) => {
+  const value = values.find((item) => item !== undefined && item !== null && item !== '');
+  return value || '-';
+};
+
+const formatRequestDateTime = (value) => {
+  if (!value) return '-';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '-';
+  return date.toLocaleString();
 };
 
 const WholesaleStockRequestsPage = () => {
@@ -210,6 +239,7 @@ const WholesaleStockRequestsPage = () => {
   };
 
   const openApproveDialog = (request) => {
+    console.log("request:", request);
     setApproveDialogRequest(request);
   };
 
@@ -378,7 +408,7 @@ const WholesaleStockRequestsPage = () => {
             }
           }}
         >
-          <DialogContent className="sm:max-w-3xl">
+          <DialogContent className="sm:max-w-7xl">
             <DialogHeader>
               <DialogTitle>Confirm Approval</DialogTitle>
             </DialogHeader>
@@ -400,11 +430,18 @@ const WholesaleStockRequestsPage = () => {
                   <div className="flex justify-between gap-4 text-sm">
                     <span className="text-muted-foreground">Requested By</span>
                     <span className="font-medium text-right">
-                      {approveDialogRequest.requestedByName ||
-                        approveDialogRequest.requested_by_name ||
-                        approveDialogRequest.requestedBy ||
-                        approveDialogRequest.requested_by ||
-                        '-'}
+                      {getRequestDisplayValue(
+                        approveDialogRequest.requestedByName,
+                        approveDialogRequest.requested_by_name,
+                        approveDialogRequest.requestedBy,
+                        approveDialogRequest.requested_by
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-4 text-sm">
+                    <span className="text-muted-foreground">total price</span>
+                    <span className="font-medium text-right">
+                      {formatCurrency(getRequestTotalPrice(approveDialogRequest))}
                     </span>
                   </div>
                   <div className="flex justify-between gap-4 text-sm">
@@ -414,6 +451,151 @@ const WholesaleStockRequestsPage = () => {
                     </Badge>
                   </div>
                 </div>
+
+                {normalizeRetailRequestStatus(approveDialogRequest.status) === 'OWNER_APPROVED' && (
+                  <div className="space-y-3 rounded-lg border p-4">
+                    <div>
+                      <h3 className="text-sm font-semibold">Owner Approval Review</h3>
+                      <p className="text-xs text-muted-foreground">
+                        Review the approved request details before confirming stock availability.
+                      </p>
+                    </div>
+
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <div className="rounded-md border bg-muted/20 p-3 space-y-2 text-sm">
+                        <div className="flex justify-between gap-3">
+                          <span className="text-muted-foreground">Retail Tenant</span>
+                          <span className="font-medium text-right">
+                            {getRequestDisplayValue(approveDialogRequest.tenantName, approveDialogRequest.tenant_name)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <span className="text-muted-foreground">Wholesale Tenant</span>
+                          <span className="font-medium text-right">
+                            {getRequestDisplayValue(
+                              approveDialogRequest.wholesaleTenantName,
+                              approveDialogRequest.wholesale_tenant_name
+                            )}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <span className="text-muted-foreground">Requested By</span>
+                          <span className="font-medium text-right">
+                            {getRequestDisplayValue(
+                              approveDialogRequest.requestedByName,
+                              approveDialogRequest.requested_by_name
+                            )}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <span className="text-muted-foreground">Created At</span>
+                          <span className="font-medium text-right">
+                            {formatRequestDateTime(
+                              approveDialogRequest.createdAt || approveDialogRequest.created_at
+                            )}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="rounded-md border bg-muted/20 p-3 space-y-2 text-sm">
+                        <div className="flex justify-between gap-3">
+                          <span className="text-muted-foreground">Decision By</span>
+                          <span className="font-medium text-right">
+                            {getRequestDisplayValue(
+                              approveDialogRequest.decidedByName,
+                              approveDialogRequest.decided_by_name,
+                              approveDialogRequest.decidedBy,
+                              approveDialogRequest.decided_by
+                            )}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <span className="text-muted-foreground">Decision Time</span>
+                          <span className="font-medium text-right">
+                            {formatRequestDateTime(
+                              approveDialogRequest.decidedAt || approveDialogRequest.decided_at
+                            )}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <span className="text-muted-foreground">Owner Note</span>
+                          <span className="font-medium text-right">
+                            {getRequestDisplayValue(
+                              approveDialogRequest.decisionNote,
+                              approveDialogRequest.decision_note
+                            )}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <span className="text-muted-foreground">Request Note</span>
+                          <span className="font-medium text-right">
+                            {getRequestDisplayValue(
+                              approveDialogRequest.note,
+                              approveDialogRequest.notes,
+                              approveDialogRequest.comment
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-md border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Medicine</TableHead>
+                            <TableHead>Generic</TableHead>
+                            <TableHead>Batch</TableHead>
+                            <TableHead>Qty</TableHead>
+                            <TableHead>Unit</TableHead>
+                            <TableHead>Unit Price</TableHead>
+                            <TableHead>Expiry</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {getRequestItems(approveDialogRequest).length > 0 ? (
+                            getRequestItems(approveDialogRequest).map((item, index) => (
+                              <TableRow key={item?.id || item?.medicineId || item?.medicine_id || index}>
+                                <TableCell className="font-medium">
+                                  {getRequestDisplayValue(
+                                    item?.medicineName,
+                                    item?.medicine_name,
+                                    item?.brand_name,
+                                    item?.brandName
+                                  )}
+                                </TableCell>
+                                <TableCell>
+                                  {getRequestDisplayValue(item?.genericName, item?.generic_name)}
+                                </TableCell>
+                                <TableCell>
+                                  {getRequestDisplayValue(item?.batchNumber, item?.batch_number)}
+                                </TableCell>
+                                <TableCell>{Number(item?.quantity || 0)}</TableCell>
+                                <TableCell>
+                                  {getRequestDisplayValue(item?.unit)}
+                                </TableCell>
+                                <TableCell>
+                                  {formatCurrency(item?.unitPrice || item?.unit_price || item?.price)}
+                                </TableCell>
+                                <TableCell>
+                                  {item?.expiryDate || item?.expiry_date
+                                    ? new Date(item?.expiryDate || item?.expiry_date).toLocaleDateString()
+                                    : '-'}
+                                </TableCell>
+                              </TableRow>
+                            ))
+                          ) : (
+                            <TableRow>
+                              <TableCell colSpan={7} className="text-center text-muted-foreground">
+                                No medicine items were attached to this request.
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                )}
 
                 <p className="text-sm text-muted-foreground">
                   This will submit the configured workflow action for this role and move the request to the next backend-managed step.
@@ -516,7 +698,7 @@ const WholesaleStockRequestsPage = () => {
                                   {Number(item?.quantity || 0)}
                                 </TableCell>
                                 <TableCell>
-                                  {formatRequestPrice(item?.unitPrice || item?.unit_price || item?.price)}
+                                  {formatCurrency(item?.unitPrice || item?.unit_price || item?.price)}
                                 </TableCell>
                                 <TableCell>
                                   {item?.expiry_date || item?.expiryDate

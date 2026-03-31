@@ -5,14 +5,18 @@ import { Button } from '../../../components/ui/button';
 import { Badge } from '../../../components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { Input } from '../../../components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../../components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '../../../components/ui/dialog';
 import superAdminService from '../../../services/superAdmin.service';
-import { Calendar, CreditCard, Building2, Clock, AlertTriangle, CheckCircle, XCircle, RefreshCw, Filter } from 'lucide-react';
+import { planService } from '../../../services/plan.service';
+import { Calendar, CreditCard, Building2, Clock, AlertTriangle, CheckCircle, XCircle, RefreshCw, Filter, Sparkles } from 'lucide-react';
 import { formatCurrency } from '../../../utils/currency';
 
 export const SubscriptionsPage = () => {
   const [subscriptions, setSubscriptions] = useState([]);
+  const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [plansLoading, setPlansLoading] = useState(false);
+  const [planActionLoading, setPlanActionLoading] = useState(false);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -24,10 +28,16 @@ export const SubscriptionsPage = () => {
   const [extensionDays, setExtensionDays] = useState(7);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [actionType, setActionType] = useState('');
+  const [showSuccessDialog, setShowSuccessDialog] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
 
   useEffect(() => {
     loadSubscriptions();
   }, [page, statusFilter]);
+
+  useEffect(() => {
+    loadPlans();
+  }, []);
 
   const loadSubscriptions = async () => {
     setLoading(true);
@@ -51,6 +61,30 @@ export const SubscriptionsPage = () => {
       alert('Failed to load subscriptions. Please try again.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadPlans = async () => {
+    setPlansLoading(true);
+    try {
+      const response = await planService.getAllPlans();
+      const rawPlans = Array.isArray(response)
+        ? response
+        : response?.data?.plans || response?.data || response?.results || [];
+
+      const normalizedPlans = (Array.isArray(rawPlans) ? rawPlans : []).map((plan) => ({
+        id: String(plan.id),
+        name: plan.name || plan.title || `Plan ${plan.id}`,
+        price: plan.price || plan.amount || plan.pricing?.monthly?.amount || 0,
+        currency: plan.currency || plan.pricing?.monthly?.currency || 'RWF',
+        billingCycle: plan.billing_cycle || plan.interval || 'monthly',
+      }));
+
+      setPlans(normalizedPlans);
+    } catch (err) {
+      console.error('Failed to load plans', err);
+    } finally {
+      setPlansLoading(false);
     }
   };
 
@@ -130,14 +164,23 @@ export const SubscriptionsPage = () => {
     if (!selectedSubscription || !newPlanId) return;
     
     try {
+      setPlanActionLoading(true);
       await superAdminService.changePlan(selectedSubscription.id, { plan_id: newPlanId });
       setShowPlanDialog(false);
+      const changedPlan = plans.find((plan) => plan.id === String(newPlanId));
       setNewPlanId('');
       await loadSubscriptions();
-      alert('Plan changed successfully!');
+      setSuccessMessage(
+        `Subscription plan for ${selectedSubscription.Tenant?.name || 'this tenant'} was changed successfully${
+          changedPlan ? ` to ${changedPlan.name}` : ''
+        }.`
+      );
+      setShowSuccessDialog(true);
     } catch (err) {
       console.error('Failed to change plan', err);
       alert('Failed to change plan. Please try again.');
+    } finally {
+      setPlanActionLoading(false);
     }
   };
 
@@ -186,8 +229,11 @@ export const SubscriptionsPage = () => {
 
   const openPlanDialog = (subscription) => {
     setSelectedSubscription(subscription);
+    setNewPlanId(subscription?.Plan?.id ? String(subscription.Plan.id) : '');
     setShowPlanDialog(true);
   };
+
+  const selectedPlanDetails = plans.find((plan) => plan.id === String(newPlanId));
 
   const openExtendDialog = (subscription) => {
     setSelectedSubscription(subscription);
@@ -541,6 +587,9 @@ export const SubscriptionsPage = () => {
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Change Subscription Plan</DialogTitle>
+              <DialogDescription>
+                Select a plan for {selectedSubscription?.Tenant?.name || 'this tenant'} instead of entering a raw plan ID.
+              </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div>
@@ -552,12 +601,27 @@ export const SubscriptionsPage = () => {
                 </label>
               </div>
               <div>
-                <label className="text-sm font-medium mb-2 block">New Plan ID</label>
-                <Input 
-                  placeholder="Enter new plan ID"
-                  value={newPlanId}
-                  onChange={(e) => setNewPlanId(e.target.value)}
-                />
+                <label className="text-sm font-medium mb-2 block">Select New Plan</label>
+                <Select value={newPlanId} onValueChange={setNewPlanId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder={plansLoading ? 'Loading plans...' : 'Choose a plan'} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {plans.map((plan) => (
+                      <SelectItem key={plan.id} value={plan.id}>
+                        {plan.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {selectedPlanDetails && (
+                  <div className="mt-3 rounded-lg border bg-muted/40 p-3 text-sm">
+                    <div className="font-medium">{selectedPlanDetails.name}</div>
+                    <div className="text-muted-foreground mt-1">
+                      {formatCurrency(selectedPlanDetails.price || 0, selectedPlanDetails.currency)} / {selectedPlanDetails.billingCycle}
+                    </div>
+                  </div>
+                )}
                 <p className="text-xs text-muted-foreground mt-2">
                   Note: Changing plans will affect the tenant's features and pricing
                 </p>
@@ -567,9 +631,31 @@ export const SubscriptionsPage = () => {
               <Button variant="outline" onClick={() => setShowPlanDialog(false)}>
                 Cancel
               </Button>
-              <Button onClick={handleChangePlan} disabled={!newPlanId}>
-                Change Plan
+              <Button onClick={handleChangePlan} disabled={!newPlanId || plansLoading || planActionLoading}>
+                {planActionLoading ? 'Saving...' : 'Change Plan'}
               </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={showSuccessDialog} onOpenChange={setShowSuccessDialog}>
+          <DialogContent>
+            <DialogHeader>
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                  <Sparkles className="h-5 w-5" />
+                </div>
+                <div>
+                  <DialogTitle>Plan Changed Successfully</DialogTitle>
+                  <DialogDescription>The subscription update has been saved.</DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+              {successMessage}
+            </div>
+            <DialogFooter>
+              <Button onClick={() => setShowSuccessDialog(false)}>Close</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

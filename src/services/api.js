@@ -2,6 +2,54 @@ import axios from 'axios';
 import useSubscriptionStore from '../store/subscription.store';
 import useAuthStore from '../store/auth.store';
 
+const getResponseMessages = (data) => {
+  const candidates = [
+    data?.detail,
+    data?.error,
+    data?.message,
+    ...(Array.isArray(data?.non_field_errors) ? data.non_field_errors : []),
+    ...(Array.isArray(data?.errors) ? data.errors : []),
+  ];
+
+  return candidates
+    .filter((value) => typeof value === 'string')
+    .map((value) => value.toLowerCase());
+};
+
+const isPlanUpgrade403 = (error) => {
+  const responseStatus = error.response?.status;
+  if (responseStatus !== 403) {
+    return false;
+  }
+
+  const { user } = useAuthStore.getState();
+  if (user?.role?.toUpperCase() === 'SUPER_ADMIN') {
+    return false;
+  }
+
+  const requestUrl = String(error.config?.url || '').toLowerCase();
+  const ignoredRoutes = ['/login', '/register', '/change-password', '/forgot-password'];
+
+  if (ignoredRoutes.some((route) => requestUrl.includes(route))) {
+    return false;
+  }
+
+  const messages = getResponseMessages(error.response?.data);
+  const upgradeSignals = [
+    'current subscription plan does not allow this business type',
+    'plan upgrade required',
+    'upgrade your plan',
+    'subscription expired',
+    'subscription inactive',
+    'feature not available on your current plan',
+    'plan does not allow',
+  ];
+
+  return messages.some((message) =>
+    upgradeSignals.some((signal) => message.includes(signal))
+  );
+};
+
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080/api',
   headers: {
@@ -69,22 +117,20 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     const responseStatus = error.response?.status;
-    const responseDetail = error.response?.data?.detail;
 
-    if (
-      responseStatus === 403 &&
-      responseDetail === 'Current subscription plan does not allow this business type.'
-    ) {
-      const { openUpgradePrompt } = useSubscriptionStore.getState();
+    if (isPlanUpgrade403(error)) {
+      const { openUpgradePrompt, upgradePrompt } = useSubscriptionStore.getState();
       const { currentTenantName, tenantId, user } = useAuthStore.getState();
 
-      openUpgradePrompt({
-        tenantName: currentTenantName || user?.tenant_name || '',
-        tenantId: tenantId || user?.tenant_id || '',
-        title: 'Plan Upgrade Required',
-        description:
-          'Your current subscription plan does not allow this business type. Upgrade your plan to continue using these features.',
-      });
+      if (!upgradePrompt?.isOpen) {
+        openUpgradePrompt({
+          tenantName: currentTenantName || user?.tenant_name || '',
+          tenantId: tenantId || user?.tenant_id || '',
+          title: 'Plan Upgrade Required',
+          description:
+            'Your current subscription plan does not allow this feature or business type. Upgrade your plan to continue using these features.',
+        });
+      }
     }
 
     if (responseStatus === 401) {

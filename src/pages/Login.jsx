@@ -36,6 +36,7 @@ const ROLE_META = {
   CASHIER:      { icon: Receipt,     label: 'Cashier',      color: 'text-amber-600'   },
   STORE_KEEPER: { icon: Package,     label: 'Store Keeper', color: 'text-violet-600'  },
   PHARMACIST:   { icon: FlaskConical,label: 'Pharmacist',   color: 'text-teal-600'    },
+   RETAIL:   { icon: FlaskConical,label: 'Retail',   color: 'text-teal-600'    },
 };
 
 const getRoleMeta = (role) => ROLE_META[role?.toUpperCase()] ?? { icon: User, label: role ?? 'User', color: 'text-gray-500' };
@@ -662,7 +663,7 @@ export const Login = () => {
                             Password
                           </label>
                           <div className="relative">
-                            <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                            <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-500 pointer-events-none" />
                             <input
                               type={showPassword ? 'text' : 'password'}
                               name="password"

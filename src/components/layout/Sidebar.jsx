@@ -19,6 +19,7 @@ import {
   BarChart3,
   Receipt,
   Bell,
+  LifeBuoy,
   Menu,
   X,
   User,
@@ -50,6 +51,7 @@ const roleNavigation = {
     { name: 'Subscription', path: '/dashboard/owner/subscriptions', icon: WalletCards },
     { name: 'Retail Requests', path: '/dashboard/owner/retail-requests', icon: User2 },
     { name: 'Notifications', path: '/dashboard/owner/notifications', icon: Bell },
+    { name: 'Support Center', path: '/dashboard/owner/support', icon: LifeBuoy },
     { name: 'Settings', path: '/dashboard/owner/settings', icon: Settings },
   ],
   ACCOUNTANT: [
@@ -108,6 +110,7 @@ const roleNavigation = {
     { name: 'Subscription', path: '/dashboard/admin/subscriptions', icon: WalletCards },
     { name: 'Plans', path: '/dashboard/admin/plans', icon: Settings },
     { name: 'AuditLogs', path: '/dashboard/admin/audit-logs', icon: Watch },
+    { name: 'Support Tickets', path: '/dashboard/admin/support', icon: LifeBuoy },
   ]
 };
 
