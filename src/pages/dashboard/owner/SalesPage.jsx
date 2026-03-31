@@ -48,6 +48,50 @@ import { toast } from 'sonner';
 import { useCurrency } from '../../../hooks/useCurrency';
 import { formatDateTime, formatDate } from '../../../utils/dateFormat';
 
+const normalizeSaleItem = (item = {}) => ({
+  id: item.id,
+  medicineId: item.medicineId || item.medicine_id,
+  medicineBrandName: item.medicineBrandName || item.medicine_brand_name || item.product_name || item.brand_name,
+  medicineGenericName: item.medicineGenericName || item.medicine_generic_name || item.generic_name,
+  batchNumber: item.batchNumber || item.batch_number || item.product_code,
+  quantity: Number(item.quantity || 0),
+  unitPrice: Number(item.unitPrice || item.unit_price || item.price || 0),
+  subtotal: Number(item.subtotal || item.total || 0),
+});
+
+const normalizeSale = (sale = {}) => {
+  const rawItems = Array.isArray(sale.saleItems)
+    ? sale.saleItems
+    : Array.isArray(sale.SaleItems)
+      ? sale.SaleItems
+      : [];
+
+  return {
+    id: sale.saleId || sale.id,
+    saleId: sale.saleId || sale.id,
+    invoiceNumber: sale.invoiceNumber || sale.invoice_number || sale.id,
+    customerName: sale.customerName || sale.customer_name || 'Walk-in Customer',
+    customerPhone: sale.customerPhone || sale.customer_phone || '',
+    cashier: sale.cashier || sale.Cashier || {},
+    paymentMethod: sale.paymentMethod || sale.payment_method || 'CASH',
+    paymentOption: sale.paymentOption || sale.payment_option || 'FULL',
+    status: sale.status || 'COMPLETED',
+    paidAmount: Number(sale.paidAmount || sale.paid_amount || sale.totalAmount || sale.total_amount || 0),
+    totalAmount: Number(sale.totalAmount || sale.total_amount || sale.final_amount || 0),
+    discountAmount: Number(sale.discountAmount || sale.discount_amount || 0),
+    createdAt: sale.createdAt || sale.created_at,
+    saleItems: rawItems.map(normalizeSaleItem),
+  };
+};
+
+const extractSales = (payload) => {
+  if (Array.isArray(payload)) return payload.map(normalizeSale);
+  if (Array.isArray(payload?.results)) return payload.results.map(normalizeSale);
+  if (Array.isArray(payload?.data)) return payload.data.map(normalizeSale);
+  if (Array.isArray(payload?.data?.results)) return payload.data.results.map(normalizeSale);
+  return [];
+};
+
 // Simple DateRangePicker component since the import is failing
 const SimpleDateRangePicker = ({ value, onChange, className }) => {
   return (
@@ -111,7 +155,7 @@ const SaleDetailsModal = ({ sale, open, onClose }) => {
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Cashier</p>
-              <p className="font-medium">{sale.Cashier?.name || 'Unknown'}</p>
+              <p className="font-medium">{sale.cashier?.name || 'Unknown'}</p>
             </div>
           </div>
 
@@ -125,7 +169,7 @@ const SaleDetailsModal = ({ sale, open, onClose }) => {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Phone</p>
-                <p className="font-medium">{sale.customer_phone || 'N/A'}</p>
+                <p className="font-medium">{sale.customerPhone || 'N/A'}</p>
               </div>
             </div>
           </div>
@@ -143,24 +187,24 @@ const SaleDetailsModal = ({ sale, open, onClose }) => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {sale.SaleItems?.map((item, index) => (
+                {sale.saleItems?.map((item, index) => (
                   <TableRow key={index}>
                     <TableCell>
                       <div>
-                        <div className="font-medium">{item.product_name}</div>
-                        {item.product_code && (
+                        <div className="font-medium">{item.medicineBrandName}</div>
+                        {item.batchNumber && (
                           <div className="text-xs text-muted-foreground">
-                            SKU: {item.product_code}
+                            Batch: {item.batchNumber}
                           </div>
                         )}
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      {formatCurrency(item.price)}
+                      {formatCurrency(item.unitPrice)}
                     </TableCell>
                     <TableCell className="text-right">{item.quantity}</TableCell>
                     <TableCell className="text-right font-medium">
-                      {formatCurrency(item.price * item.quantity)}
+                      {formatCurrency(item.subtotal || item.unitPrice * item.quantity)}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -174,7 +218,7 @@ const SaleDetailsModal = ({ sale, open, onClose }) => {
               <div className="w-64 space-y-2">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Total:</span>
-                  <span className="font-bold">{formatCurrency(sale.final_amount || sale.total_amount)}</span>
+                  <span className="font-bold">{formatCurrency(sale.totalAmount)}</span>
                 </div>
               </div>
             </div>
@@ -196,7 +240,7 @@ const PrintReceipt = ({ sale, open, onClose }) => {
     printWindow.document.write(`
       <html>
         <head>
-          <title>Receipt - ${sale.invoice_number || sale.id}</title>
+          <title>Receipt - ${sale.invoiceNumber || sale.id}</title>
           <style>
             body { font-family: monospace; padding: 20px; max-width: 300px; margin: 0 auto; }
             .header { text-align: center; margin-bottom: 20px; }
@@ -235,10 +279,10 @@ const PrintReceipt = ({ sale, open, onClose }) => {
 
           {/* Receipt Info */}
           <div className="mb-4">
-            <p>Receipt No: {sale.invoice_number || sale.id}</p>
-            <p>Date: {formatDateTime(sale.created_at)}</p>
-            <p>Cashier: {sale.Cashier?.name || 'Unknown'}</p>
-            <p>Customer: {sale.customer_name || 'Walk-in Customer'}</p>
+            <p>Receipt No: {sale.invoiceNumber || sale.id}</p>
+            <p>Date: {formatDateTime(sale.createdAt)}</p>
+            <p>Cashier: {sale.cashier?.name || 'Unknown'}</p>
+            <p>Customer: {sale.customerName || 'Walk-in Customer'}</p>
           </div>
 
           {/* Items */}
@@ -252,13 +296,13 @@ const PrintReceipt = ({ sale, open, onClose }) => {
               </tr>
             </thead>
             <tbody>
-              {sale.SaleItems?.map((item, index) => (
+              {sale.saleItems?.map((item, index) => (
                 <tr key={index}>
-                  <td>{item.product_name}</td>
+                  <td>{item.medicineBrandName}</td>
                   <td className="text-right">{item.quantity}</td>
-                  <td className="text-right">{formatCurrency(item.price)}</td>
+                  <td className="text-right">{formatCurrency(item.unitPrice)}</td>
                   <td className="text-right">
-                    {formatCurrency(item.price * item.quantity)}
+                    {formatCurrency(item.subtotal || item.unitPrice * item.quantity)}
                   </td>
                 </tr>
               ))}
@@ -269,7 +313,7 @@ const PrintReceipt = ({ sale, open, onClose }) => {
           <div className="total">
             <div className="flex justify-between font-bold text-base">
               <span>TOTAL:</span>
-              <span>{formatCurrency(sale.final_amount || sale.total_amount)}</span>
+              <span>{formatCurrency(sale.totalAmount)}</span>
             </div>
           </div>
 
@@ -308,7 +352,7 @@ export const SalesPage = () => {
   });
   const [paymentFilter, setPaymentFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [sortConfig, setSortConfig] = useState({ key: 'created_at', direction: 'desc' });
+  const [sortConfig, setSortConfig] = useState({ key: 'createdAt', direction: 'desc' });
   const [stats, setStats] = useState({
     totalSales: 0,
     totalRevenue: 0,
@@ -356,10 +400,10 @@ export const SalesPage = () => {
 
       // Fetch data using your actual API endpoints
       const [dashboardResponse, salesResponse, paymentResponse, trendResponse] = await Promise.all([
-        ownerService.getSalesDashboard().catch(() => null),
-        ownerService.getSalesSummary().catch(() => null),
-        ownerService.getSalesPaymentDistribution().catch(() => null),
-        ownerService.getDashboardSalesTrend().catch(() => null)
+        ownerService.getSalesDashboard(filters).catch(() => null),
+        ownerService.getSalesSummary(filters).catch(() => null),
+        ownerService.getSalesPaymentDistribution(filters).catch(() => null),
+        ownerService.getSalesDailyTrend(filters).catch(() => null)
       ]);
 
       // Process dashboard data
@@ -371,7 +415,10 @@ export const SalesPage = () => {
             totalRevenue: parseFloat(dashboardResponse.summary.totalRevenue || 0),
             averageOrderValue: parseFloat(dashboardResponse.summary.averageOrderValue || 0),
             uniqueCustomers: dashboardResponse.summary.uniqueCustomers || 0,
-            totalItems: 0,
+            totalItems: (dashboardResponse.recentSales?.results || []).reduce((sum, sale) => {
+              const normalizedSale = normalizeSale(sale);
+              return sum + normalizedSale.saleItems.reduce((itemSum, item) => itemSum + item.quantity, 0);
+            }, 0),
             refundedAmount: 0
           });
         }
@@ -382,8 +429,8 @@ export const SalesPage = () => {
             ...prev,
             daily: dashboardResponse.salesTrend.labels.map((label, index) => ({
               date: label,
-              sales: dashboardResponse.salesTrend.data[index] || 0,
-              revenue: 0
+              sales: Number(dashboardResponse.salesTrend.data[index] || 0) > 0 ? 1 : 0,
+              revenue: Number(dashboardResponse.salesTrend.data[index] || 0)
             }))
           }));
         }
@@ -391,32 +438,39 @@ export const SalesPage = () => {
         if (dashboardResponse.paymentDistribution) {
           setChartData(prev => ({
             ...prev,
-            method: dashboardResponse.paymentDistribution.distribution || []
+            method: (dashboardResponse.paymentDistribution.distribution || []).map((item) => ({
+              name: item.method,
+              value: item.count,
+              percentage: item.percentage,
+              amount: Number(item.amount || 0),
+            }))
           }));
         }
 
         // Set sales from recentSales
         if (dashboardResponse.recentSales) {
-          setSales(dashboardResponse.recentSales.results || []);
-          setFilteredSales(dashboardResponse.recentSales.results || []);
+          const normalizedSales = extractSales(dashboardResponse.recentSales);
+          setSales(normalizedSales);
+          setFilteredSales(normalizedSales);
           setPagination({
             page: 1,
-            limit: dashboardResponse.recentSales.count || 0,
-            total: dashboardResponse.recentSales.count || 0,
+            limit: dashboardResponse.recentSales.count || normalizedSales.length || 20,
+            total: dashboardResponse.recentSales.count || normalizedSales.length,
             pages: 1
           });
         }
       }
 
       // Process sales list from getSalesSummary if available
-      if (salesResponse && salesResponse.results) {
-        setSales(salesResponse.results);
-        setFilteredSales(salesResponse.results);
+      const normalizedSalesSummary = extractSales(salesResponse);
+      if (normalizedSalesSummary.length > 0) {
+        setSales(normalizedSalesSummary);
+        setFilteredSales(normalizedSalesSummary);
         setPagination({
           page: salesResponse.page || 1,
           limit: salesResponse.page_size || 20,
-          total: salesResponse.count || 0,
-          pages: Math.ceil((salesResponse.count || 0) / (salesResponse.page_size || 20))
+          total: salesResponse.count || normalizedSalesSummary.length,
+          pages: Math.ceil((salesResponse.count || normalizedSalesSummary.length) / (salesResponse.page_size || 20))
         });
       }
 
@@ -470,10 +524,10 @@ export const SalesPage = () => {
     // Search filter
     if (searchTerm) {
       filtered = filtered.filter(sale =>
-        (sale.customer_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (sale.customer_phone || '').includes(searchTerm) ||
+        (sale.customerName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (sale.customerPhone || '').includes(searchTerm) ||
         (sale.id || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (sale.invoice_number || '').toLowerCase().includes(searchTerm.toLowerCase())
+        (sale.invoiceNumber || '').toLowerCase().includes(searchTerm.toLowerCase())
       );
     }
 
@@ -494,7 +548,7 @@ export const SalesPage = () => {
     // Date filter
     if (dateRange.from && dateRange.to) {
       filtered = filtered.filter(sale => {
-        const saleDate = new Date(sale.created_at || sale.createdAt);
+        const saleDate = new Date(sale.createdAt);
         return saleDate >= dateRange.from && saleDate <= dateRange.to;
       });
     }
@@ -504,14 +558,14 @@ export const SalesPage = () => {
       let aVal = a[sortConfig.key];
       let bVal = b[sortConfig.key];
       
-      if (sortConfig.key === 'total_amount' || sortConfig.key === 'final_amount') {
+      if (sortConfig.key === 'totalAmount' || sortConfig.key === 'paidAmount') {
         aVal = parseFloat(aVal || 0);
         bVal = parseFloat(bVal || 0);
       }
       
-      if (sortConfig.key === 'created_at') {
-        aVal = new Date(aVal || a.createdAt).getTime();
-        bVal = new Date(bVal || b.createdAt).getTime();
+      if (sortConfig.key === 'createdAt') {
+        aVal = new Date(aVal).getTime();
+        bVal = new Date(bVal).getTime();
       }
       
       if (aVal < bVal) return sortConfig.direction === 'asc' ? -1 : 1;
@@ -591,6 +645,8 @@ export const SalesPage = () => {
         return <Banknote className="h-4 w-4" />;
       case 'CARD':
         return <CreditCard className="h-4 w-4" />;
+      case 'BANK_TRANSFER':
+        return <CreditCard className="h-4 w-4" />;
       case 'MOBILE':
         return <Smartphone className="h-4 w-4" />;
       case 'INSURANCE':
@@ -603,6 +659,7 @@ export const SalesPage = () => {
   // Get status badge
   const getStatusBadge = (status) => {
     const variants = {
+      COMPLETED: 'default',
       FULL: 'default',
       PENDING: 'secondary',
       CANCELLED: 'destructive',
@@ -674,6 +731,7 @@ export const SalesPage = () => {
                   <SelectItem value="ALL">All Payment Methods</SelectItem>
                   <SelectItem value="CASH">Cash</SelectItem>
                   <SelectItem value="CARD">Card</SelectItem>
+                  <SelectItem value="BANK_TRANSFER">Bank Transfer</SelectItem>
                   <SelectItem value="MOBILE">Mobile Payment</SelectItem>
                   <SelectItem value="INSURANCE">Insurance</SelectItem>
                 </SelectContent>
@@ -888,7 +946,7 @@ export const SalesPage = () => {
                   <TableRow>
                     <TableHead className="w-12">#</TableHead>
                     <TableHead>
-                      <Button variant="ghost" onClick={() => handleSort('invoice_number')}>
+                      <Button variant="ghost" onClick={() => handleSort('invoiceNumber')}>
                         Invoice No.
                         <ArrowUpDown className="ml-2 h-4 w-4" />
                       </Button>
@@ -896,7 +954,7 @@ export const SalesPage = () => {
                     <TableHead>Customer</TableHead>
                     <TableHead>Items</TableHead>
                     <TableHead>
-                      <Button variant="ghost" onClick={() => handleSort('total_amount')}>
+                      <Button variant="ghost" onClick={() => handleSort('totalAmount')}>
                         Amount
                         <ArrowUpDown className="ml-2 h-4 w-4" />
                       </Button>
@@ -905,7 +963,7 @@ export const SalesPage = () => {
                     <TableHead>Status</TableHead>
                     <TableHead>Cashier</TableHead>
                     <TableHead>
-                      <Button variant="ghost" onClick={() => handleSort('created_at')}>
+                      <Button variant="ghost" onClick={() => handleSort('createdAt')}>
                         Date
                         <ArrowUpDown className="ml-2 h-4 w-4" />
                       </Button>
@@ -922,7 +980,7 @@ export const SalesPage = () => {
                     </TableRow>
                   ) : (
                     filteredSales.map((sale, index) => (
-                      <TableRow key={sale.id}>
+                      <TableRow key={sale.id || sale.saleId}>
                         <TableCell className="font-medium">
                           {((pagination.page - 1) * pagination.limit) + index + 1}
                         </TableCell>
@@ -943,16 +1001,16 @@ export const SalesPage = () => {
                         </TableCell>
                         <TableCell>
                           <Badge variant="outline">
-                            {sale.SaleItems?.length || 0} items
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <div className="font-medium">
-                            {formatCurrency(sale.paidAmount || sale.total_amount || 0)}
-                          </div>
-                          {sale.discount_amount > 0 && (
+                          {sale.saleItems?.length || 0} items
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="font-medium">
+                            {formatCurrency(sale.totalAmount || sale.paidAmount || 0)}
+                        </div>
+                          {sale.discountAmount > 0 && (
                             <div className="text-xs text-green-600">
-                              -{formatCurrency(sale.discount_amount)} off
+                              -{formatCurrency(sale.discountAmount)} off
                             </div>
                           )}
                         </TableCell>
@@ -965,14 +1023,14 @@ export const SalesPage = () => {
                           </div>
                         </TableCell>
                         <TableCell>
-                          {getStatusBadge(sale.paymentOption)}
+                          {getStatusBadge(sale.status)}
                         </TableCell>
                         <TableCell>
-                          {sale.Cashier?.name || sale.cashier_name || 'Unknown'}
+                          {sale.cashier?.name || 'Unknown'}
                         </TableCell>
                         <TableCell>
                           <div className="text-sm">
-                            {formatDateTime(sale.created_at || sale.createdAt)}
+                            {formatDateTime(sale.createdAt)}
                           </div>
                         </TableCell>
                         <TableCell className="text-right">

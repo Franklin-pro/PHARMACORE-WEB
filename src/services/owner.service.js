@@ -123,23 +123,23 @@ export const ownerService = {
   },
 
   // Sales
-  getSalesDashboard: async () => {
-    const response = await api.get('/owner/sales/');
+  getSalesDashboard: async (params = {}) => {
+    const response = await api.get('/owner/sales/', { params });
     return response.data;
   },
 
-  getSalesSummary: async () => {
-    const response = await api.get('/owner/sales/summary/');
+  getSalesSummary: async (params = {}) => {
+    const response = await api.get('/owner/sales/summary/', { params });
     return response.data;
   },
 
-  getSalesDailyTrend: async () => {
-    const response = await api.get('/owner/sales/daily-trend/');
+  getSalesDailyTrend: async (params = {}) => {
+    const response = await api.get('/owner/sales/daily-trend/', { params });
     return response.data;
   },
 
-  getSalesPaymentDistribution: async () => {
-    const response = await api.get('/owner/sales/payment-distribution/');
+  getSalesPaymentDistribution: async (params = {}) => {
+    const response = await api.get('/owner/sales/payment-distribution/', { params });
     return response.data;
   },
 

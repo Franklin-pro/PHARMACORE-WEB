@@ -54,6 +54,8 @@ import NotificationsPage from './pages/NotificationsPage';
 import { OwnerSubscriptionPage } from './pages/dashboard/owner/SubscriptionPage';
 import { PartialPayments } from './pages/dashboard/pharmacist/PartialPayments';
 import useSubscriptionStore from './store/subscription.store';
+import SupportCenter from './pages/dashboard/owner/SupportCenter';
+import AdminSupport from './pages/dashboard/admin/AdminSupport';
 
 
 // Loading component
@@ -197,6 +199,7 @@ function App() {
           <Route path="subscriptions" element={<SubscriptionsPage />} />
           <Route path="plans" element={<PlansPage />} />
           <Route path="audit-logs" element={<AuditLogsPage />} />
+          <Route path="support" element={<AdminSupport />} />
         </Route>
         
         <Route path="/dashboard/owner" element={<ProtectedRoute requiredRole="OWNER" />}>
@@ -211,6 +214,7 @@ function App() {
           <Route path="expiry" element={<ExpiryAlertsPage />} />
           <Route path="users" element={<UsersPage />} />
           <Route path="subscriptions" element={<OwnerSubscriptionPage />} />
+          <Route path="support" element={<SupportCenter />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
         

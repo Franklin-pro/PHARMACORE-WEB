@@ -845,7 +845,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-2xl font-bold">{formatCurrency(calculateTotal)}</div>
+                    <div className="text-lg font-bold">{formatCurrency(calculateTotal)}</div>
                   </div>
                 </div>
               </div>
@@ -859,7 +859,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
             type="submit"
             onClick={handleSubmit}
             disabled={selectedMedicines.length === 0 || loading}
-            className="w-full h-12 text-lg"
+            className="w-full h-12 text-sm"
             size="lg"
           >
             {loading ? (
@@ -871,9 +871,9 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
               <>
                 <ShoppingCart className="h-5 w-5 mr-2" />
                 {paymentOption === 'full' && 'Complete Sale'}
-                {paymentOption === 'partial' && 'Process Partial Payment'}
+                {paymentOption === 'partial' && 'Partial Payment'}
                 {paymentOption === 'credit' && 'Create Credit Sale'}
-                <span className="ml-2 font-bold">{formatCurrency(calculateTotal)}</span>
+                <span className="ml-2 font-bold text-sm">{formatCurrency(calculateTotal)}</span>
               </>
             )}
           </Button>
