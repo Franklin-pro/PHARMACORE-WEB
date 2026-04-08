@@ -285,21 +285,21 @@ const RetailDashboard = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             <StatCard
               title="Today's Revenue"
-              value={formatCompactNumber(dashboardData.today?.revenue || 0)}
+              value={formatCurrency(dashboardData.today?.revenue || 0)}
               icon={DollarSign}
               color="blue"
               subtitle={dashboardData.today?.sales_count > 0 ? `${dashboardData.today.sales_count} transactions` : 'No transactions today'}
             />
             <StatCard
               title="Today's Profit"
-              value={formatCompactNumber(dashboardData.today?.profit || 0)}
+              value={formatCurrency(dashboardData.today?.profit || 0)}
               icon={TrendingUp}
               color="green"
               subtitle={dashboardData.today?.profit > 0 ? 'Gross profit' : 'No profit data'}
             />
             <StatCard
               title="Inventory Value"
-              value={formatCompactNumber(dashboardData.stock?.total_stock_value || 0)}
+              value={formatCurrency(dashboardData.stock?.total_stock_value || 0)}
               icon={Package}
               color="purple"
               subtitle={`${dashboardData.stock?.total_medicines || 0} total items`}
@@ -669,7 +669,7 @@ const RetailDashboard = () => {
                   </div>
                   <div className="p-4 bg-green-50 rounded-md border border-green-100">
                     <p className="text-sm text-green-600 font-medium">Stock Value</p>
-                    <p className="text-2xl font-bold text-gray-900 mt-1">{formatCompactNumber(dashboardData.stock?.total_stock_value || 0)}</p>
+                    <p className="text-2xl font-bold text-gray-900 mt-1">{formatCurrency(dashboardData.stock?.total_stock_value || 0)}</p>
                     <p className="text-xs text-gray-500 mt-2">Total investment</p>
                   </div>
                   <div className="p-4 bg-amber-50 rounded-md border border-amber-100">
