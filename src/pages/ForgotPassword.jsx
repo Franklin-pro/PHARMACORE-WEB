@@ -868,7 +868,7 @@ const ForgotPassword = () => {
           <div className="fp-brand">
             <div className="fp-brand-icon"><Pill size={20} color="#34d399" /></div>
             <div>
-              <div className="fp-brand-name">PharmaCare</div>
+              <div className="fp-brand-name">PharmaLinkr</div>
               <div className="fp-brand-sub">Management System</div>
             </div>
           </div>

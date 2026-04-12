@@ -156,7 +156,7 @@ function BrandPanel() {
             <Pill className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h1 className="text-white font-bold text-xl tracking-tight leading-none">PharmaCare</h1>
+            <h1 className="text-white font-bold text-xl tracking-tight leading-none">PharmaLinkr</h1>
             <p className="text-emerald-400/60 text-xs tracking-widest uppercase mt-0.5">Management System</p>
           </div>
         </div>

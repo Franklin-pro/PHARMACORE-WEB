@@ -12,15 +12,18 @@ import { EmptyState } from '../../../components/ui/empty-state';
 import { Users, UserPlus, Search, Edit, Trash2, Shield } from 'lucide-react';
 import { toast } from 'sonner';
 import { ownerService } from '../../../services/owner.service';
+import { useAuth } from '../../../hooks/useAuth';
 
 export const UsersPage = () => {
+  const { tenantId } = useAuth();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
-    name: '', email: '', password: '', role: 'CASHIER', department: 'RETAIL'
+    name: '', email: '', role: 'CASHIER', department: 'RETAIL'
   });
 
   useEffect(() => {
@@ -42,26 +45,41 @@ export const UsersPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSubmitting(true);
     try {
       if (editingUser) {
         await ownerService.updateUser(editingUser.id, formData);
         toast.success('User updated successfully');
+        setDialogOpen(false);
+        resetForm();
+        loadUsers();
       } else {
-        await ownerService.createUser(formData);
-        toast.success('User created successfully');
+        const response = await ownerService.createUser({
+          name: formData.name,
+          email: formData.email,
+          role: formData.role,
+          department: formData.department,
+          department_type: formData.department,
+          pharmacyType: formData.department,
+          tenantId
+        });
+        if (response) {
+          toast.success('User created successfully');
+          setDialogOpen(false);
+          resetForm();
+          loadUsers();
+        }
       }
-      setDialogOpen(false);
-      resetForm();
-      loadUsers();
     } catch (error) {
-      toast.error('Operation failed');
+      toast.error(error.response?.data?.error || error.response?.data?.detail || 'Operation failed');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleDelete = async (id) => {
     if (confirm('Are you sure you want to delete this user?')) {
       try {
-        // Check if ownerService has a deleteUser method, otherwise show error
         if (ownerService.deleteUser) {
           await ownerService.deleteUser(id);
         } else {
@@ -81,7 +99,6 @@ export const UsersPage = () => {
     setFormData({
       name: user.name,
       email: user.email,
-      password: '',
       role: user.role,
       department:
         user.department ||
@@ -94,7 +111,7 @@ export const UsersPage = () => {
   };
 
   const resetForm = () => {
-    setFormData({ name: '', email: '', password: '', role: 'CASHIER', department: 'RETAIL' });
+    setFormData({ name: '', email: '', role: 'CASHIER', department: 'RETAIL' });
     setEditingUser(null);
   };
 
@@ -143,15 +160,6 @@ export const UsersPage = () => {
                   />
                 </div>
                 <div>
-                  <Label>Password {editingUser && '(leave blank to keep current)'}</Label>
-                  <Input
-                    type="password"
-                    value={formData.password}
-                    onChange={(e) => setFormData({...formData, password: e.target.value})}
-                    required={!editingUser}
-                  />
-                </div>
-                <div>
                   <Label>Role</Label>
                   <Select value={formData.role} onValueChange={(value) => setFormData({...formData, role: value})}>
                     <SelectTrigger>
@@ -161,6 +169,7 @@ export const UsersPage = () => {
                       <SelectItem value="OWNER">Owner</SelectItem>
                       <SelectItem value="ACCOUNTANT">Accountant</SelectItem>
                       <SelectItem value="CASHIER">Cashier</SelectItem>
+                      <SelectItem value="PHARMACIST">Pharmacist</SelectItem>
                       <SelectItem value="STORE_KEEPER">Store Keeper</SelectItem>
                     </SelectContent>
                   </Select>
@@ -177,8 +186,8 @@ export const UsersPage = () => {
                     </SelectContent>
                   </Select>
                 </div>
-                <Button type="submit" className="w-full">
-                  {editingUser ? 'Update' : 'Create'} User
+                <Button type="submit" className="w-full" disabled={submitting}>
+                  {submitting ? (editingUser ? 'Updating...' : 'Creating...') : (editingUser ? 'Update' : 'Create') + ' User'}
                 </Button>
               </form>
             </DialogContent>
