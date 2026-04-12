@@ -586,7 +586,7 @@ export const ChangePassword = () => {
           <div className="cp-brand">
             <div className="cp-brand-icon"><Pill size={20} color="#34d399" /></div>
             <div>
-              <div className="cp-brand-name">PharmaCare</div>
+              <div className="cp-brand-name">PharmaLinkr</div>
               <div className="cp-brand-sub">Security Center</div>
             </div>
           </div>
