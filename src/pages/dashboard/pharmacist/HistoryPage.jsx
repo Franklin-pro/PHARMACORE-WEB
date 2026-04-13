@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../..
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Badge } from '../../../components/ui/badge';
+import { UpgradeModal } from '../../../components/ui/UpgradeModal';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { 
@@ -27,6 +28,7 @@ import { paymentService } from '../../../services/payment.service';
 import { financeService } from '../../../services/finance.service';
 import { pharmacistService } from '../../../services/pharmacist.service';
 import { useNavigate } from 'react-router-dom';
+import useSubscriptionStore from '../../../store/subscription.store';
 
 export const HistoryPage = () => {
   const { formatCurrency } = useCurrency();
@@ -39,10 +41,18 @@ export const HistoryPage = () => {
   const [dateFilter, setDateFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [sortConfig, setSortConfig] = useState({ key: 'pharmacist_approved_at', direction: 'desc' });
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [tenantId, setTenantId] = useState(null);
 
   useEffect(() => {
     loadHistory();
   }, []);
+    const closeUpgradePrompt = useSubscriptionStore((state) => state.closeUpgradePrompt);
+
+   const handleUpgradeModalClose = () => {
+    closeUpgradePrompt();
+    window.location.href = '/dashboard/pharmacist/expiry';
+  };
 
   useEffect(() => {
     filterHistory();
@@ -116,7 +126,30 @@ export const HistoryPage = () => {
       setFilteredHistory(formattedHistory);
     } catch (error) {
       console.error('Failed to load pharmacist history:', error);
-      toast.error('Failed to load approval history');
+      
+      // Check if error is due to missing 'advanced_reports' feature
+      if (error?.response?.status === 403 || 
+          error?.response?.data?.detail?.includes('advanced_reports') ||
+          error?.response?.data?.detail?.includes('does not include')) {
+        
+        // Extract tenant ID from localStorage or context
+        const tenant = localStorage.getItem('selectedTenant');
+        if (tenant) {
+          try {
+            const tenantData = JSON.parse(tenant);
+            setTenantId(tenantData.id);
+          } catch (e) {
+            setTenantId(tenant);
+          }
+        }
+        
+        // Show upgrade modal
+        setShowUpgradeModal(true);
+        toast.error('Advanced Reports feature requires an upgrade');
+      } else {
+        toast.error('Failed to load approval history');
+      }
+      
       // Set empty array on error
       setHistory([]);
       setFilteredHistory([]);
@@ -414,6 +447,16 @@ export const HistoryPage = () => {
 
   return (
     <DashboardLayout>
+      {/* Upgrade Modal for Advanced Reports */}
+      <UpgradeModal
+        isOpen={showUpgradeModal}
+        onClose={() => handleUpgradeModalClose()}
+        tenantId={tenantId}
+        title="Advanced Reports Feature Locked"
+        description="The approval history and advanced reports feature requires a plan upgrade. Choose a plan that includes advanced reporting capabilities."
+        ctaText="Upgrade Plan"
+      />
+
       <div className="space-y-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">

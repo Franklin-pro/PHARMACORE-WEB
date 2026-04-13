@@ -782,7 +782,7 @@ const ForgotPassword = () => {
   const handleEmailSubmit = async (e) => {
     e.preventDefault(); setError(''); setSuccess(''); setLoading(true);
     try {
-      const res = await fetch('http://localhost:8000/api/auth/forgot-password/', {
+      const res = await fetch('http://localhost:8000/api/forgot-password/', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
       });
       const d = await res.json();
@@ -835,7 +835,7 @@ const ForgotPassword = () => {
   const resendOtp = async () => {
     if (!canResend) return; setLoading(true); setError('');
     try {
-      const res = await fetch('http://localhost:8000/api/auth/forgot-password/', {
+      const res = await fetch('http://localhost:8000/api/forgot-password/', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
       });
       const d = await res.json();

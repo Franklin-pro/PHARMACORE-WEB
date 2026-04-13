@@ -739,7 +739,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                         min={new Date().toISOString().split('T')[0]}
                       />
                     </div>
-                       <div>
+                       {/* <div>
                       <Label className="text-sm font-medium mb-2 flex items-center gap-2">
                         <Phone className="h-4 w-4" />
                         Accountant Number
@@ -751,7 +751,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                         placeholder="ex: 0790019543"
                       />
                       <p className='pt-2 text-xs '>this is accountant contact and payment received</p>
-                    </div>
+                    </div> */}
                   </>
                 )}
 

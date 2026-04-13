@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { ownerService } from '../../services/owner.service';
+import { notificationService } from '../../services/notification.service';
 import { accountantService } from '../../services/accountant.service';
 import { cashierService } from '../../services/cashier.service';
 import { storekeeperService } from '../../services/storekeeper.service';
@@ -49,7 +50,7 @@ import { Avatar, AvatarFallback } from '../ui/avatar';
 // ============================================================================
 // NOTIFICATION ITEM COMPONENT
 // ============================================================================
-const NotificationItem = ({ notification, onMarkAsRead }) => {
+const NotificationItem = ({ notification, onMarkAsRead, onDelete }) => {
   const getNotificationIcon = (title) => {
     const icons = {
       DELIVERY_READY: '🚚',
@@ -92,10 +93,10 @@ const NotificationItem = ({ notification, onMarkAsRead }) => {
   return (
     <div className="border-b last:border-b-0 border-gray-200 dark:border-gray-800 transition-all duration-200">
       <DropdownMenuItem 
-        className="p-4 cursor-pointer focus:bg-transparent hover:bg-gray-50 dark:hover:bg-gray-800/60 active:bg-gray-100 dark:active:bg-gray-800"
+        className="p-4 cursor-pointer focus:bg-transparent hover:bg-gray-50 dark:hover:bg-gray-800/60 active:bg-gray-100 dark:active:bg-gray-800 flex items-start justify-between"
         onClick={() => onMarkAsRead(notification.id)}
       >
-        <div className="flex items-start w-full gap-3">
+        <div className="flex items-start w-full gap-3 flex-1">
           {/* Icon */}
           <div className="flex-shrink-0 mt-0.5">
             <div className="h-10 w-10 rounded-full bg-primary/10 dark:bg-primary/20 flex items-center justify-center text-lg">
@@ -135,6 +136,20 @@ const NotificationItem = ({ notification, onMarkAsRead }) => {
             </p>
           </div>
         </div>
+
+        {/* Delete Button */}
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete(notification.id);
+          }}
+          className="ml-2 flex-shrink-0 text-gray-400 hover:text-red-600 transition-colors"
+          title="Delete notification"
+        >
+          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
       </DropdownMenuItem>
     </div>
   );
@@ -143,7 +158,7 @@ const NotificationItem = ({ notification, onMarkAsRead }) => {
 // ============================================================================
 // NOTIFICATIONS DROPDOWN COMPONENT
 // ============================================================================
-const NotificationsDropdown = ({ notifications, onMarkAsRead, onMarkAllAsRead }) => {
+const NotificationsDropdown = ({ notifications, onMarkAsRead, onMarkAllAsRead, onDelete }) => {
   const navigate = useNavigate();
 
   const unreadNotifications = notifications
@@ -214,6 +229,7 @@ const NotificationsDropdown = ({ notifications, onMarkAsRead, onMarkAllAsRead })
                 key={notification.id}
                 notification={notification}
                 onMarkAsRead={onMarkAsRead}
+                onDelete={onDelete}
               />
             ))
           ) : (
@@ -351,14 +367,16 @@ const UserMenu = ({ user, role, onLogout }) => {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => navigate('/profile')} className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700 transition-colors duration-200">
+        {/* <DropdownMenuItem onClick={() => navigate('/profile')} className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700 transition-colors duration-200">
           <User className="h-4 w-4 mr-2" />
           Profile
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => navigate('/settings')} className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700 transition-colors duration-200">
-          <Settings className="h-4 w-4 mr-2" />
-          Settings
-        </DropdownMenuItem>
+        </DropdownMenuItem> */}
+        {role === 'OWNER' && (
+          <DropdownMenuItem onClick={() => navigate('/dashboard/owner/settings')} className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700 transition-colors duration-200">
+            <Settings className="h-4 w-4 mr-2" />
+            Settings
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem 
           onClick={onLogout}
@@ -537,18 +555,71 @@ export const Header = () => {
   };
 
   const markNotificationAsRead = async (id) => {
-    // For now, just update locally
-    setNotifications(prev => prev.map(notification => 
-      notification.id === id ? { ...notification, is_read: true } : notification
-    ));
+    try {
+      // Call API to mark as read
+      if (role === 'OWNER') {
+        await ownerService.markNotificationAsRead(id);
+      } else if (role === 'ACCOUNTANT') {
+        await notificationService.markNotificationAsRead(id);
+      } else if (role === 'PHARMACIST') {
+        await notificationService.markNotificationAsRead(id);
+      } else if (role === 'CASHIER') {
+        await notificationService.markNotificationAsRead(id);
+      } else if (role === 'STORE_KEEPER') {
+        await notificationService.markNotificationAsRead(id);
+      }
+      
+      // Update local state
+      setNotifications(prev => prev.map(notification => 
+        notification.id === id ? { ...notification, is_read: true } : notification
+      ));
+    } catch (error) {
+      console.error('Failed to mark notification as read:', error);
+    }
+  };
+
+  const deleteNotification = async (id) => {
+    try {
+      // Call API to delete
+      if (role === 'OWNER') {
+        await ownerService.deleteNotification(id);
+      } else if (role === 'ACCOUNTANT') {
+        await notificationService.deleteNotification(id);
+      } else if (role === 'PHARMACIST') {
+        await notificationService.deleteNotification(id);
+      } else if (role === 'CASHIER') {
+        await notificationService.deleteNotification(id);
+      } else if (role === 'STORE_KEEPER') {
+        await notificationService.deleteNotification(id);
+      }
+      
+      // Remove from local state
+      setNotifications(prev => prev.filter(notification => notification.id !== id));
+    } catch (error) {
+      console.error('Failed to delete notification:', error);
+    }
   };
 
   const markAllNotificationsAsRead = async () => {
-    // For now, just update locally
-    setNotifications(prev => prev.map(notification => ({
-      ...notification,
-      is_read: true
-    })));
+    try {
+      // Call API for each unread notification
+      const unreadNotifications = notifications.filter(n => !n.is_read);
+      for (const notification of unreadNotifications) {
+        if (role === 'OWNER') {
+          await ownerService.markNotificationAsRead(notification.id);
+        } else {
+          await notificationService.markNotificationAsRead(notification.id);
+        }
+      }
+      
+      // Update local state
+      setNotifications(prev => prev.map(notification => ({
+        ...notification,
+        is_read: true
+      })));
+    } catch (error) {
+      console.error('Failed to mark all notifications as read:', error);
+    }
   };
 
   const getDashboardTitle = () => {
@@ -590,6 +661,7 @@ export const Header = () => {
               notifications={notifications}
               onMarkAsRead={markNotificationAsRead}
               onMarkAllAsRead={markAllNotificationsAsRead}
+              onDelete={deleteNotification}
             />
           )}
 
