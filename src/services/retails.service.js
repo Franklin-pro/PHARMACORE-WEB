@@ -34,6 +34,18 @@ export const retailsService = {
     const response = await api.get('/retails/expenses');
     return response.data;
   },
+  getExpenseDetail: async (expenseId) => {
+    const response = await api.get(`/retails/expenses/${expenseId}/`);
+    return response.data;
+  },
+  updateExpense: async (expenseId, expenseData) => {
+    const response = await api.put(`/retails/expenses/${expenseId}/`, expenseData);
+    return response.data;
+  },
+  deleteExpense: async (expenseId) => {
+    const response = await api.delete(`/retails/expenses/${expenseId}/`);
+    return response.data;
+  },
 
   // Stock management
   addStock: async (stockData) => {

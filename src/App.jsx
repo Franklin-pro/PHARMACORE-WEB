@@ -12,6 +12,7 @@ import { SalesPage } from './pages/dashboard/owner/SalesPage';
 import { InventoryPage } from './pages/dashboard/owner/InventoryPage';
 import { ReportsPage } from './pages/dashboard/owner/ReportsPage';
 import { UsersPage } from './pages/dashboard/owner/UsersPage';
+
 import { SettingsPage } from './pages/dashboard/owner/SettingsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { AdminDashboard } from './pages/dashboard/admin/AdminDashboard';
@@ -56,6 +57,7 @@ import { PartialPayments } from './pages/dashboard/pharmacist/PartialPayments';
 import useSubscriptionStore from './store/subscription.store';
 import SupportCenter from './pages/dashboard/owner/SupportCenter';
 import AdminSupport from './pages/dashboard/admin/AdminSupport';
+import UserPageAdmin from './pages/dashboard/admin/Users';
 
 
 // Loading component
@@ -195,7 +197,7 @@ function App() {
         <Route path="/dashboard/admin" element={<ProtectedRoute requiredRole="SUPER_ADMIN" />}>
           <Route index element={<AdminDashboard />} />
           <Route path="tenants" element={<TenantsPage />} />
-          <Route path="users" element={<UsersPage />} />
+          <Route path="users" element={<UserPageAdmin />} />
           <Route path="subscriptions" element={<SubscriptionsPage />} />
           <Route path="plans" element={<PlansPage />} />
           <Route path="audit-logs" element={<AuditLogsPage />} />

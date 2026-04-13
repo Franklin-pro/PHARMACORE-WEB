@@ -177,7 +177,7 @@ function BrandPanel() {
             </span>
           </h2>
           <p className="text-slate-400 text-base leading-relaxed max-w-sm">
-            Join 5+ pharmacies already managing operations efficiently. Set up in minutes, scale as you grow.
+            Join 500+ pharmacies already managing operations efficiently. Set up in minutes, scale as you grow.
           </p>
         </div>
 
@@ -888,7 +888,7 @@ export const Register = () => {
           </div>
 
           <p className="text-center text-xs text-white/70 mt-5">
-            Trusted by <span className="font-semibold text-white">5+</span> pharmacies across Africa
+            Trusted by <span className="font-semibold text-white">500+</span> pharmacies across Africa
           </p>
         </div>
       </div>

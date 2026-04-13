@@ -54,6 +54,20 @@ export const ownerService = {
     return response.data;
   },
 
+  // Mark notification as read (PATCH)
+  markNotificationAsRead: async (notificationId) => {
+    const response = await api.patch(`/owner/notifications/${notificationId}/`, {
+      isRead: true
+    });
+    return response.data;
+  },
+
+  // Delete notification (DELETE)
+  deleteNotification: async (notificationId) => {
+    const response = await api.delete(`/owner/notifications/${notificationId}/`);
+    return response.data;
+  },
+
   // Dashboard
   getDashboard: async () => {
     const response = await api.get('/owner/dashboard/');
@@ -119,6 +133,18 @@ export const ownerService = {
 
   getInventoryMedicineDetail: async (medicineId) => {
     const response = await api.get(`/owner/inventory/${medicineId}/`);
+    return response.data;
+  },
+
+  // Update medicine/inventory (PATCH)
+  updateMedicine: async (medicineId, medicineData) => {
+    const response = await api.patch(`/owner/inventory/${medicineId}/`, medicineData);
+    return response.data;
+  },
+
+  // Delete medicine/inventory (DELETE)
+  deleteMedicine: async (medicineId) => {
+    const response = await api.delete(`/owner/inventory/${medicineId}/`);
     return response.data;
   },
 
