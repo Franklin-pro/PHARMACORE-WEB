@@ -42,7 +42,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
   const [medicineBatches, setMedicineBatches] = useState({});
   
   // Payment states
-  const [paymentOption, setPaymentOption] = useState('full');
+  const [paymentOption, setPaymentOption] = useState('FULL');
   const [paidAmount, setPaidAmount] = useState(0);
   const [dueDate, setDueDate] = useState('');
   const [accountantNumber,setAccountantNumber] = useState('')
@@ -78,7 +78,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
 
   // FIXED: Simplified effective paid amount calculation
   const effectivePaidAmount = useMemo(() => {
-    if (paymentOption === 'full') {
+    if (paymentOption === 'FULL') {
       return calculateTotal;
     }
     return Math.max(0, Math.min(paidAmount, calculateTotal));
@@ -91,10 +91,10 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
 
   // FIXED: Handle payment option changes without causing infinite loop
   const handlePaymentOptionChange = useCallback((newPaymentOption) => {
-    if (newPaymentOption === 'full') {
-      setPaymentOption('full');
-    } else if (newPaymentOption === 'credit') {
-      setPaymentOption('credit');
+    if (newPaymentOption === 'FULL') {
+      setPaymentOption('FULL');
+    } else if (newPaymentOption === 'CREDIT') {
+      setPaymentOption('CREDIT');
       setPaidAmount(0);
       // Set default due date to 30 days from now if not set
       if (!dueDate) {
@@ -102,8 +102,8 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
         defaultDueDate.setDate(defaultDueDate.getDate() + 30);
         setDueDate(defaultDueDate.toISOString().split('T')[0]);
       }
-    } else if (newPaymentOption === 'partial') {
-      setPaymentOption('partial');
+    } else if (newPaymentOption === 'PARTIAL') {
+      setPaymentOption('PARTIAL');
       // Set default paid amount to 50% of total if not already set
       if (paidAmount === 0 || paidAmount >= calculateTotal) {
         setPaidAmount(calculateTotal * 0.5);
@@ -122,7 +122,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
     if (isInitialMount.current) {
       isInitialMount.current = false;
       // Initialize with full payment
-      setPaymentOption('full');
+      setPaymentOption('FULL');
     }
   }, []);
 
@@ -237,7 +237,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
   const handleQuickPayment = useCallback((percentage) => {
     const amount = calculateTotal * percentage;
     setPaidAmount(Math.round(amount * 100) / 100);
-    setPaymentOption('partial');
+    setPaymentOption('PARTIAL');
   }, [calculateTotal]);
 
   // Handle form submission - FIXED VERSION
@@ -250,7 +250,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
     }
     
     // Validate due date for partial/credit payments
-    if ((paymentOption === 'partial' || paymentOption === 'credit') && !dueDate) {
+    if ((paymentOption === 'PARTIAL' || paymentOption === 'CREDIT') && !dueDate) {
       alert('Please select a due date for partial/credit payments');
       return;
     }
@@ -271,11 +271,11 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
       // Determine actual payment option based on amounts
       let actualPaymentOption = paymentOption;
       if (effectivePaidAmount >= calculateTotal) {
-        actualPaymentOption = 'full';
+        actualPaymentOption = 'FULL';
       } else if (effectivePaidAmount > 0) {
-        actualPaymentOption = 'partial';
+        actualPaymentOption = 'PARTIAL';
       } else {
-        actualPaymentOption = 'credit';
+        actualPaymentOption = 'CREDIT';
       }
 
       const saleData = {
@@ -286,7 +286,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
         discount: parseFloat(discount) || 0,
         payment_method: paymentMethod,
         paidAmount: effectivePaidAmount,
-        due_date: (actualPaymentOption === 'partial' || actualPaymentOption === 'credit') && dueDate ? dueDate : null,
+        due_date: (actualPaymentOption === 'PARTIAL' || actualPaymentOption === 'CREDIT') && dueDate ? dueDate : null,
         accountantNumber: accountantNumber,
         notes: notes || `Invoice: ${invoiceNumber}`,
         payment_option: actualPaymentOption,
@@ -646,9 +646,9 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                   <div className="flex gap-2">
                     <Button
                       type="button"
-                      variant={paymentOption === 'full' ? "default" : "outline"}
+                      variant={paymentOption === 'FULL' ? "default" : "outline"}
                       size="sm"
-                      onClick={() => handlePaymentOptionChange('full')}
+                      onClick={() => handlePaymentOptionChange('FULL')}
                       className="flex-1"
                     >
                       <DollarSign className="h-4 w-4 mr-2" />
@@ -656,9 +656,9 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                     </Button>
                     <Button
                       type="button"
-                      variant={paymentOption === 'partial' ? "default" : "outline"}
+                      variant={paymentOption === 'PARTIAL' ? "default" : "outline"}
                       size="sm"
-                      onClick={() => handlePaymentOptionChange('partial')}
+                      onClick={() => handlePaymentOptionChange('PARTIAL')}
                       className="flex-1"
                     >
                       <Percent className="h-4 w-4 mr-2" />
@@ -666,9 +666,9 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                     </Button>
                     <Button
                       type="button"
-                      variant={paymentOption === 'credit' ? "default" : "outline"}
+                      variant={paymentOption === 'CREDIT' ? "default" : "outline"}
                       size="sm"
-                      onClick={() => handlePaymentOptionChange('credit')}
+                      onClick={() => handlePaymentOptionChange('CREDIT')}
                       className="flex-1"
                     >
                       <Clock className="h-4 w-4 mr-2" />
@@ -678,7 +678,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                 </div>
 
                 {/* Partial Payment Controls - Show paid amount input for partial/credit */}
-                {(paymentOption === 'partial' || paymentOption === 'credit') && (
+                {(paymentOption === 'PARTIAL' || paymentOption === 'CREDIT') && (
                   <>
                     <div>
                       <Label className="text-sm font-medium mb-2">
@@ -708,7 +708,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                       </div>
                       
                       {/* Quick Payment Buttons */}
-                      {paymentOption === 'partial' && (
+                      {paymentOption === 'PARTIAL' && (
                         <div className="flex gap-2 mt-2">
                           {quickPercentages.map((item) => (
                             <Button
@@ -839,9 +839,9 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                   <div>
                     <span className="font-semibold text-lg">Total Amount</span>
                     <div className="text-xs text-gray-500 mt-1">
-                      {paymentOption === 'full' && 'Fully paid'}
-                      {paymentOption === 'partial' && `Partial payment - ${formatCurrency(calculateDueAmount)} due`}
-                      {paymentOption === 'credit' && `Credit sale - ${formatCurrency(calculateDueAmount)} due`}
+                      {paymentOption === 'FULL' && 'Fully paid'}
+                      {paymentOption === 'PARTIAL' && `Partial payment - ${formatCurrency(calculateDueAmount)} due`}
+                      {paymentOption === 'CREDIT' && `Credit sale - ${formatCurrency(calculateDueAmount)} due`}
                     </div>
                   </div>
                   <div className="text-right">
@@ -870,9 +870,9 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
             ) : (
               <>
                 <ShoppingCart className="h-5 w-5 mr-2" />
-                {paymentOption === 'full' && 'Complete Sale'}
-                {paymentOption === 'partial' && 'Partial Payment'}
-                {paymentOption === 'credit' && 'Create Credit Sale'}
+                {paymentOption === 'FULL' && 'Complete Sale'}
+                {paymentOption === 'PARTIAL' && 'Partial Payment'}
+                {paymentOption === 'CREDIT' && 'Create Credit Sale'}
                 <span className="ml-2 font-bold text-sm">{formatCurrency(calculateTotal)}</span>
               </>
             )}
@@ -911,16 +911,16 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
           )}
 
           {/* Payment Information */}
-          {(paymentOption === 'partial' || paymentOption === 'credit') && calculateDueAmount > 0 && (
+          {(paymentOption === 'PARTIAL' || paymentOption === 'CREDIT') && calculateDueAmount > 0 && (
             <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg">
               <div className="flex items-start gap-2">
                 <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5" />
                 <div>
                   <h4 className="font-medium text-amber-800 mb-1">
-                    {paymentOption === 'partial' ? 'Partial Payment' : 'Credit Sale'}
+                    {paymentOption === 'PARTIAL' ? 'Partial Payment' : 'Credit Sale'}
                   </h4>
                   <p className="text-sm text-amber-700">
-                    {paymentOption === 'partial' 
+                    {paymentOption === 'PARTIAL' 
                       ? `This sale will be recorded as a partial payment. The customer owes ${formatCurrency(calculateDueAmount)}. A payment record will be created.`
                       : `This will be recorded as a credit sale. The customer owes ${formatCurrency(calculateDueAmount)}. No payment will be collected now.`
                     }
@@ -936,7 +936,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
           )}
 
           {/* Full Payment Confirmation */}
-          {paymentOption === 'full' && (
+          {paymentOption === 'FULL' && (
             <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
               <div className="flex items-start gap-2">
                 <AlertCircle className="h-5 w-5 text-green-600 mt-0.5" />

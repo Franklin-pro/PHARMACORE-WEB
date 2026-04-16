@@ -29,7 +29,7 @@ const useAuthStore = create((set, get) => ({
     // If no tenant name, fetch from user profile
     if (!tenantName) {
       try {
-        const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8080/api'}/users/profile`, {
+        const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'}/users/profile`, {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json'
