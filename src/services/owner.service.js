@@ -202,7 +202,7 @@ export const ownerService = {
   },
 
   updatePharmacySettings: async (settingsData) => {
-    const response = await api.put('/owner/settings/pharmacy/', settingsData);
+    const response = await api.patch('/owner/settings/pharmacy/', settingsData);
     return response.data;
   },
 
