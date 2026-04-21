@@ -18,14 +18,10 @@ const getResponseMessages = (data) => {
 
 const isPlanUpgrade403 = (error) => {
   const responseStatus = error.response?.status;
-  if (responseStatus !== 403) {
-    return false;
-  }
+  if (responseStatus !== 403) return false;
 
   const { user } = useAuthStore.getState();
-  if (user?.role?.toUpperCase() === 'SUPER_ADMIN') {
-    return false;
-  }
+  if (user?.role?.toUpperCase() === 'SUPER_ADMIN') return false;
 
   const requestUrl = String(error.config?.url || '').toLowerCase();
   const ignoredRoutes = ['/login', '/register', '/change-password', '/forgot-password'];
@@ -50,19 +46,19 @@ const isPlanUpgrade403 = (error) => {
   );
 };
 
+// ✅ FIXED: NO FALLBACK TO LOCALHOST
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL|| 'http://localhost:8080/api',
+  baseURL: import.meta.env.VITE_API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Request interceptor to attach JWT token and tenantId
+// Request interceptor
 api.interceptors.request.use(
   (config) => {
-    // Get token from sessionStorage first, then fallback to localStorage
     let token = null;
-    
+
     const sessionData = sessionStorage.getItem('auth-data');
     if (sessionData) {
       try {
@@ -70,17 +66,16 @@ api.interceptors.request.use(
         token = authData.token;
       } catch (e) {}
     }
-    
-    // Fallback to legacy localStorage
+
     if (!token) {
       token = localStorage.getItem('token');
     }
-    
+
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    
-    // Extract tenantId from JWT token
+
+    // Decode tenantId from JWT
     let tenantId = null;
     if (token) {
       try {
@@ -89,7 +84,7 @@ api.interceptors.request.use(
         const jsonPayload = decodeURIComponent(
           atob(base64)
             .split('')
-            .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+            .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
             .join('')
         );
         const decoded = JSON.parse(jsonPayload);
@@ -98,21 +93,20 @@ api.interceptors.request.use(
         console.error('Failed to decode JWT token:', e);
       }
     }
-    
-    // Add tenantId as query parameter if available
+
     if (tenantId) {
       config.params = {
         ...config.params,
-        tenantId: tenantId
+        tenantId,
       };
     }
-    
+
     return config;
   },
   (error) => Promise.reject(error)
 );
 
-// Response interceptor for error handling
+// Response interceptor
 api.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -134,27 +128,24 @@ api.interceptors.response.use(
     }
 
     if (responseStatus === 401) {
-      // Clear all auth data
       sessionStorage.removeItem('auth-data');
       localStorage.removeItem('token');
       localStorage.removeItem('auth-storage');
       localStorage.removeItem('tenant_id');
       localStorage.removeItem('user');
-      
-      // Redirect to login without query params
+
       if (window.location.pathname !== '/login') {
         window.location.href = '/login';
       }
     }
+
     return Promise.reject(error);
   }
 );
 
 export default api;
 
-// Expose api globally so other modules (store) can update headers immediately
-try {
+// Optional global exposure
+if (typeof window !== 'undefined') {
   window.api = api;
-} catch (e) {
-  // ignore (e.g., server-side render)
 }
