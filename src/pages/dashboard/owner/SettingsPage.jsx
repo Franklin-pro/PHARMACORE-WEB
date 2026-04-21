@@ -203,87 +203,99 @@ export const SettingsPage = () => {
     }
   };
 
-  const handleTenantSelect = async (tenant) => {
-    const targetTenantId = tenant.tenantId || tenant.id;
-    
-    // If selecting a different tenant, switch to it
-    if (String(targetTenantId) !== String(tenantId)) {
-      try {
-        const response = await ownerService.switchTenant({ tenantId: targetTenantId });
-        const responseData = response?.data || response || {};
-        const payload = responseData?.data || responseData;
+const handleTenantSelect = async (tenant) => {
+  const targetTenantId = tenant.tenantId || tenant.id;
+  
+  // If selecting a different tenant, switch to it
+  if (String(targetTenantId) !== String(tenantId)) {
+    try {
+      const response = await ownerService.switchTenant({ tenantId: targetTenantId });
+      const responseData = response?.data || response || {};
+      const payload = responseData?.data || responseData;
 
-        const switchedTenant = payload?.tenant || tenant;
-        const switchedTenantId = switchedTenant?.id || targetTenantId;
-        const switchedTenantName = switchedTenant?.name || tenant.tenantName || tenant.name;
-        const switchedCurrency = switchedTenant?.currency || tenant.currency || 'RWF';
-        const accessToken = payload?.token?.access;
+      const switchedTenant = payload?.tenant || tenant;
+      const switchedTenantId = switchedTenant?.id || targetTenantId;
+      const switchedTenantName = switchedTenant?.name || tenant.tenantName || tenant.name;
+      const switchedCurrency = switchedTenant?.currency || tenant.currency || 'RWF';
+      const accessToken = payload?.token?.access;
 
-        const updatedUser = {
-          ...(user || {}),
-          tenant_id: switchedTenantId,
-          tenant_name: switchedTenantName,
-          currency: switchedCurrency
-        };
+      const updatedUser = {
+        ...(user || {}),
+        tenant_id: switchedTenantId,
+        tenant_name: switchedTenantName,
+        currency: switchedCurrency
+      };
 
-        if (accessToken) {
-          await setAuth(accessToken, updatedUser, switchedCurrency);
-        }
-
-        switchTenant(switchedTenantId, switchedTenantName, switchedCurrency);
-        toast.success(`Switched to ${switchedTenantName}`);
-        navigate(0);
-      } catch (error) {
-        console.error('Failed to switch tenant:', error);
-        toast.error('Failed to switch pharmacy');
+      if (accessToken) {
+        await setAuth(accessToken, updatedUser, switchedCurrency);
       }
+
+      switchTenant(switchedTenantId, switchedTenantName, switchedCurrency);
+      toast.success(`Switched to ${switchedTenantName}`);
+      navigate(0);
+    } catch (error) {
+      console.error('Failed to switch tenant:', error);
+      toast.error('Failed to switch pharmacy');
     }
+  }
 
-    setSelectedTenant({
-      id: targetTenantId,
-      name: tenant.tenantName || tenant.name,
-      email: tenant.email,
-      phone: tenant.phone,
-      address: tenant.address,
-      currency: normalizeCountryCurrency(tenant.country, tenant.currency).currency,
-      country: normalizeCountryCurrency(tenant.country, tenant.currency).country,
-      countryCode: normalizeCountryCurrency(tenant.country, tenant.currency).countryCode,
-      licenseNumber: tenant.licenseNumber,
-      taxRate: tenant.taxRate,
-      isActive: tenant.isActive !== false
-    });
+  // FIX: Get licenseNumber and taxRate from the selectedPharmacy in settingsOverview
+  const selectedPharmacyData = settingsOverview?.pharmacy?.selectedPharmacy;
+  const licenseNumber = tenant.licenseNumber || selectedPharmacyData?.licenseNumber || '';
+  const taxRate = tenant.taxRate || selectedPharmacyData?.taxRate || '';
 
-    setPharmacySettings({
-      name: tenant.tenantName || tenant.name || '',
-      address: tenant.address || '',
-      phone: tenant.phone || '',
-      email: tenant.email || '',
-      taxRate: tenant.taxRate || '',
-      currency: normalizeCountryCurrency(tenant.country, tenant.currency).currency,
-      licenseNumber: tenant.licenseNumber || '',
-      countryCode: normalizeCountryCurrency(tenant.country, tenant.currency).countryCode,
-      country: normalizeCountryCurrency(tenant.country, tenant.currency).country
-    });
-  };
+  setSelectedTenant({
+    id: targetTenantId,
+    name: tenant.tenantName || tenant.name,
+    email: tenant.email,
+    phone: tenant.phone,
+    address: tenant.address,
+    currency: normalizeCountryCurrency(tenant.country, tenant.currency).currency,
+    country: normalizeCountryCurrency(tenant.country, tenant.currency).country,
+    countryCode: normalizeCountryCurrency(tenant.country, tenant.currency).countryCode,
+    licenseNumber: licenseNumber,
+    taxRate: taxRate,
+    isActive: tenant.isActive !== false
+  });
+
+  setPharmacySettings({
+    name: tenant.tenantName || tenant.name || '',
+    address: tenant.address || '',
+    phone: tenant.phone || '',
+    email: tenant.email || '',
+    taxRate: taxRate, // Use the fixed taxRate
+    currency: normalizeCountryCurrency(tenant.country, tenant.currency).currency,
+    licenseNumber: licenseNumber, // Use the fixed licenseNumber
+    countryCode: normalizeCountryCurrency(tenant.country, tenant.currency).countryCode,
+    country: normalizeCountryCurrency(tenant.country, tenant.currency).country
+  });
+};
 
   // Keep selected tenant in sync with tenant switch in header
-  useEffect(() => {
-    const pharmacies = settingsOverview?.pharmacy?.pharmacies;
-    if (!Array.isArray(pharmacies) || pharmacies.length === 0) return;
+ // Keep selected tenant in sync with tenant switch in header
+useEffect(() => {
+  const pharmacies = settingsOverview?.pharmacy?.pharmacies;
+  const selectedPharmacy = settingsOverview?.pharmacy?.selectedPharmacy;
+  
+  if (!Array.isArray(pharmacies) || pharmacies.length === 0) return;
 
-    const matchedByAuthTenant = pharmacies.find(
-      (tenant) => String(tenant.tenantId || tenant.id) === String(tenantId || '')
-    );
+  const matchedByAuthTenant = pharmacies.find(
+    (tenant) => String(tenant.tenantId || tenant.id) === String(tenantId || '')
+  );
 
-    const fallbackSelected = settingsOverview?.pharmacy?.selectedPharmacy;
-    const targetTenant = matchedByAuthTenant || fallbackSelected || pharmacies[0];
-    if (!targetTenant) return;
+  const targetTenant = matchedByAuthTenant || selectedPharmacy || pharmacies[0];
+  if (!targetTenant) return;
 
-    const targetTenantId = targetTenant.tenantId || targetTenant.id;
-    if (String(selectedTenant?.id || '') !== String(targetTenantId || '')) {
+  const targetTenantId = targetTenant.tenantId || targetTenant.id;
+  if (String(selectedTenant?.id || '') !== String(targetTenantId || '')) {
+    // FIX: Use selectedPharmacy data if available
+    if (selectedPharmacy && String(selectedPharmacy.id) === String(targetTenantId)) {
+      handleTenantSelect(selectedPharmacy);
+    } else {
       handleTenantSelect(targetTenant);
     }
-  }, [settingsOverview, tenantId]);
+  }
+}, [settingsOverview, tenantId]);
 
   const handleCreateTenant = async (e) => {
     e.preventDefault();
