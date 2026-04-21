@@ -482,10 +482,6 @@ export const ReportsPage = () => {
                     <span className="text-sm text-muted-foreground">Total Categories</span>
                     <span className="font-medium">{summary.totalCategories}</span>
                   </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm text-muted-foreground">Currency</span>
-                    <span className="font-medium">{summary.currency}</span>
-                  </div>
                 </div>
               )}
             </CardContent>
