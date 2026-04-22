@@ -11,6 +11,7 @@ import { formatDate } from '../../../utils/dateFormat';
 import { useCurrency } from '../../../hooks/useCurrency';
 import { ApprovalDialog } from '../../../components/ui/ApprovalDialog';
 import { Badge } from '../../../components/ui/badge';
+import { ExpiryPage } from '../../../components/tables/ExpiryingTable';
 
 export const StoreKeeperDashboard = () => {
   const { formatCurrency } = useCurrency();
@@ -377,71 +378,7 @@ export const StoreKeeperDashboard = () => {
             )}
           </CardContent>
         </Card>
-
-        {/* Expiry Alerts */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Expiry Alerts</CardTitle>
-            <p className="text-sm text-muted-foreground">
-              Items expiring within the next 30 days
-            </p>
-          </CardHeader>
-          <CardContent>
-            {expiringItems.length === 0 ? (
-              <div className="text-center py-8">
-                <p className="text-muted-foreground">No expiring items found</p>
-              </div>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Medicine</TableHead>
-                    <TableHead>Batch Number</TableHead>
-                    <TableHead>Quantity</TableHead>
-                    <TableHead>Expiry Date</TableHead>
-                    <TableHead>Days Left</TableHead>
-                    <TableHead>Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {expiringItems.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="font-medium">{item.name}</TableCell>
-                      <TableCell>{item.batchNumber}</TableCell>
-                      <TableCell>
-                        <span className={`font-bold ${
-                          item.quantity < 10 ? 'text-destructive' : ''
-                        }`}>
-                          {item.quantity}
-                        </span>
-                      </TableCell>
-                      <TableCell>{item.expiryDate}</TableCell>
-                      <TableCell>
-                        <span className={`font-bold ${
-                          item.daysToExpiry <= 7 ? 'text-destructive' : 
-                          item.daysToExpiry <= 30 ? 'text-orange-500' : ''
-                        }`}>
-                          {item.daysToExpiry} days
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        {item.daysToExpiry <= 0 ? (
-                          <Badge variant="destructive">EXPIRED</Badge>
-                        ) : item.daysToExpiry <= 7 ? (
-                          <Badge variant="destructive">URGENT</Badge>
-                        ) : item.daysToExpiry <= 30 ? (
-                          <Badge variant="warning">WARNING</Badge>
-                        ) : (
-                          <Badge variant="success">OK</Badge>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
+        <ExpiryPage/>
 
         {/* Approval Dialog */}
         <ApprovalDialog

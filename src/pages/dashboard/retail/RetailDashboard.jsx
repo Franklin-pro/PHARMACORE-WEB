@@ -506,9 +506,9 @@ const RetailDashboard = () => {
                           </div>
                           <div className="text-right">
                             <p className="font-semibold text-blue-600 text-sm">
-                              {formatCompactNumber(medicine.total_revenue || 0)}
+                              {medicine.quantity || 0} in stock
                             </p>
-                            <p className="text-xs text-gray-400">revenue</p>
+                            <p className="text-xs text-gray-400">quantity</p>
                           </div>
                         </div>
                       </div>

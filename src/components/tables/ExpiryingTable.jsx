@@ -1,0 +1,189 @@
+import { useState, useEffect } from 'react';
+// import { DashboardLayout } from '../../../components/layout/DashboardLayout';
+import { medicineService } from '../../services/medicine.service';
+import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
+import { Input } from '../../components/ui/input';
+import { Label } from '../../components/ui/label';
+import { Button } from '../../components/ui/button';
+import { Skeleton } from '../../components/ui/skeleton';
+import { EmptyState } from '../../components/ui/empty-state';
+import { AlertCircle, Calendar, Package, Search } from 'lucide-react';
+import { toast } from 'sonner';
+import { format, isValid } from 'date-fns'; // Add isValid import
+import { storekeeperService } from '../../services/storekeeper.service';
+
+export const ExpiryPage = () => {
+  const [expiringMedicines, setExpiringMedicines] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [days, setDays] = useState(30);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  useEffect(() => {
+    loadExpiringMedicines();
+  }, [days]);
+
+  const loadExpiringMedicines = async () => {
+    try {
+      setLoading(true);
+      const data = await storekeeperService.getExpiryAlerts();
+      setExpiringMedicines(data.results || []);
+    } catch (error) {
+      console.error('Failed to load expiring medicines:', error);
+      toast.error('Failed to load expiry alerts');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filteredMedicines = expiringMedicines.filter(item =>
+    item.Medicine?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    item.Medicine?.generic_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    item.batch_number?.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  // Improved date parsing function
+  const parseExpiryDate = (dateValue) => {
+    if (!dateValue) return null;
+    const date = new Date(dateValue);
+    return isValid(date) ? date : null;
+  };
+
+  const getDaysUntilExpiry = (expiryDate) => {
+    const expiry = parseExpiryDate(expiryDate);
+    if (!expiry) return null;
+    
+    const today = new Date();
+    const diffTime = expiry - today;
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays;
+  };
+
+  const getExpiryStatus = (daysLeft) => {
+    if (daysLeft === null) return { text: 'Invalid Date', color: 'text-gray-600 bg-gray-50' };
+    if (daysLeft < 0) return { text: 'Expired', color: 'text-red-600 bg-red-50' };
+    if (daysLeft <= 7) return { text: `${daysLeft} days`, color: 'text-red-600 bg-red-50' };
+    if (daysLeft <= 30) return { text: `${daysLeft} days`, color: 'text-yellow-600 bg-yellow-50' };
+    return { text: `${daysLeft} days`, color: 'text-blue-600 bg-blue-50' };
+  };
+
+  // Safe count calculations
+  const expiredCount = expiringMedicines.filter(item => {
+    const days = getDaysUntilExpiry(item.expiry_date);
+    return days !== null && days < 0;
+  }).length;
+
+  const criticalCount = expiringMedicines.filter(item => {
+    const days = getDaysUntilExpiry(item.expiry_date);
+    return days !== null && days >= 0 && days <= 7;
+  }).length;
+
+  // Helper function to format date safely
+  const formatExpiryDate = (dateValue) => {
+    const date = parseExpiryDate(dateValue);
+    return date ? format(date, 'MMM dd, yyyy') : 'Invalid Date';
+  };
+
+  return (
+      <div className="space-y-6">
+
+        <Card>
+          <CardHeader>
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+              <CardTitle>Expiring soon Recently</CardTitle>
+              <div className="flex gap-4 w-full md:w-auto">
+                <div className="flex items-center gap-2">
+                  <Label>Days:</Label>
+                  <Input
+                    type="number"
+                    value={days}
+                    onChange={(e) => setDays(parseInt(e.target.value) || 30)}
+                    className="w-20"
+                    min="1"
+                  />
+                </div>
+                <div className="relative flex-1 md:w-64">
+                  <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-8"
+                  />
+                </div>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <div className="space-y-2">
+                {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+              </div>
+            ) : filteredMedicines.length === 0 ? (
+              <EmptyState
+                icon={Calendar}
+                title="No expiring medicines"
+                description={`No medicines expiring within ${days} days.`}
+              />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Medicine</TableHead>
+                    <TableHead>Generic Name</TableHead>
+                    <TableHead>Batch Number</TableHead>
+                    <TableHead>Quantity</TableHead>
+                    <TableHead>Expiry Date</TableHead>
+                    <TableHead>Days Left</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredMedicines.slice(0, 4).map((item) => {
+                    const daysLeft = getDaysUntilExpiry(item.expiryDate);
+                    const status = getExpiryStatus(daysLeft);
+                    return (
+                      <TableRow key={item.id}>
+                        <TableCell className="font-medium">{item.Medicine?.name || 'N/A'}</TableCell>
+                        <TableCell>{item.Medicine?.generic_name || 'N/A'}</TableCell>
+                        <TableCell>{item.batch_number || 'N/A'}</TableCell>
+                        <TableCell>{item.quantity || 0} {item.Medicine?.unit || ''}</TableCell>
+                        <TableCell>{formatExpiryDate(item.expiryDate)}</TableCell>
+                        <TableCell>
+                          <span className={`font-medium ${status.color.split(' ')[0]}`}>
+                            {daysLeft !== null ? status.text : 'N/A'}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${status.color}`}>
+                            {daysLeft === null ? 'Invalid' : daysLeft < 0 ? 'Expired' : daysLeft <= 7 ? 'Critical' : 'Warning'}
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+
+        {criticalCount > 0 && (
+          <Card className="border-red-200 bg-red-50">
+            <CardHeader>
+              <CardTitle className="text-red-600 flex items-center gap-2">
+                <AlertCircle className="h-5 w-5" />
+                Critical Alert
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-red-600">
+                You have {criticalCount} batch{criticalCount !== 1 ? 'es' : ''} expiring within 7 days. 
+                Please take immediate action to prevent stock loss.
+              </p>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+  );
+};

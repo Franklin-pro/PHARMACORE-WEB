@@ -10,7 +10,7 @@ import {
   Building, Lock, Mail, Shield, Eye, EyeOff, Pill,
   ChevronLeft, CheckCircle2, User, LogOut, Key,
   Home, BarChart3, Receipt, Package, FlaskConical, Settings,
-  ArrowRight, Sparkles
+  ArrowRight, Sparkles, Smartphone, Monitor, Download
 } from 'lucide-react';
 import { decodeJwt } from '../utils/decodeJwt';
 import { UpgradeModal } from '../components/ui/UpgradeModal';
@@ -139,7 +139,7 @@ function BrandPanel() {
   ];
 
   return (
-    <div className="hidden lg:flex lg:w-[52%] relative bg-[#0B1612] flex-col justify-center px-14 xl:px-20 py-16 overflow-hidden">
+    <div className="hidden lg:flex lg:w-[52%] relative bg-[#0B1612] flex-col justify-between px-14 xl:px-20 py-16 overflow-hidden">
       {/* grid texture */}
       <div
         className="absolute inset-0 opacity-[0.04]"
@@ -149,7 +149,7 @@ function BrandPanel() {
       <div className="absolute -top-40 -right-40 w-[500px] h-[500px] rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
       <div className="absolute -bottom-20 -left-20 w-[380px] h-[380px] rounded-full bg-teal-500/8 blur-3xl pointer-events-none" />
 
-      <div className="relative z-10 max-w-md">
+      <div className="relative z-10">
         {/* Logo */}
         <div className="flex items-center gap-3 mb-14">
           <div className="w-11 h-11 rounded-lg bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/30">
@@ -856,6 +856,48 @@ export const Login = () => {
                 ))}
               </div>
             )}
+
+            {/* Mobile & Desktop App Download Section */}
+            <div className="mt-6">
+              <div className="bg-white/90 backdrop-blur-sm rounded-xl p-4 shadow-lg border border-white/50">
+                <div className="flex items-center gap-2 mb-3">
+                  <Download className="w-4 h-4 text-emerald-600" />
+                  <span className="text-xs font-semibold text-slate-700 uppercase tracking-wider">Get the App</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <a
+                    href="https://apps.apple.com/app/your-pharmalinkr-app-id"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 transition-colors group"
+                  >
+                    <Smartphone className="w-4 h-4 text-white/80 group-hover:text-white" />
+                    <span className="text-xs font-medium text-white/90">iOS App</span>
+                  </a>
+                  <a
+                    href="https://play.google.com/store/apps/details?id=com.pharmalinkr.app"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 transition-colors group"
+                  >
+                    <Smartphone className="w-4 h-4 text-white/80 group-hover:text-white" />
+                    <span className="text-xs font-medium text-white/90">Android</span>
+                  </a>
+                  <a
+                    href="https://downloads.pharmalinkr.com/desktop/setup.exe"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 transition-colors group col-span-2"
+                  >
+                    <Monitor className="w-4 h-4 text-white/80 group-hover:text-white" />
+                    <span className="text-xs font-medium text-white/90">Download for Windows</span>
+                  </a>
+                </div>
+                <p className="text-xs text-slate-500 text-center mt-3">
+                  Available on iOS, Android, and Windows
+                </p>
+              </div>
+            </div>
 
             <p className="text-center text-xs text-white/70 mt-5">
               Trusted by <span className="font-semibold text-white">500+</span> pharmacies across Africa

@@ -169,6 +169,49 @@ function AccountantInvoices() {
     }
   }, [showApprovePaymentDialog]);
 
+  const getInvoiceDueDate = (invoice) =>
+    invoice?.dueDate ??
+    invoice?.due_date ??
+    invoice?.scheduleDueDate ??
+    invoice?.schedule_due_date ??
+    '';
+
+  const getDaysUntilDue = (invoice) => {
+    const dueDate = getInvoiceDueDate(invoice);
+    if (!dueDate) return null;
+
+    const due = new Date(dueDate);
+    if (Number.isNaN(due.getTime())) return null;
+
+    const today = new Date();
+    const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const startOfDue = new Date(due.getFullYear(), due.getMonth(), due.getDate());
+
+    return Math.ceil((startOfDue - startOfToday) / (1000 * 60 * 60 * 24));
+  };
+
+  const getOutstandingBalance = (invoice) => {
+    const dueAmount = parseFloat(invoice?.dueAmount ?? invoice?.remaining_amount ?? 0) || 0;
+    const totalAmount = parseFloat(invoice?.totalAmount ?? invoice?.total_amount ?? 0) || 0;
+    const paidAmount = parseFloat(invoice?.paidAmount ?? invoice?.approved_amount ?? 0) || 0;
+
+    return Math.max(dueAmount, totalAmount - paidAmount, 0);
+  };
+
+  const canSendPartialReminder = (invoice) => {
+    const paymentOption = invoice?.paymentOption || invoice?.payment_option || 'FULL';
+    const remainingAmount = getOutstandingBalance(invoice);
+    const daysUntilDue = getDaysUntilDue(invoice);
+
+    return (
+      paymentOption === 'PARTIAL' &&
+      remainingAmount > 0 &&
+      daysUntilDue !== null &&
+      daysUntilDue >= 0 &&
+      daysUntilDue <= 7
+    );
+  };
+
   const loadInvoices = async () => {
     try {
       setLoading(true);
@@ -188,7 +231,7 @@ function AccountantInvoices() {
         total_amount: inv.totalAmount,
         approved_amount: inv.paidAmount,
         remaining_amount: inv.dueAmount,
-        due_date: '', // Not in the API response
+        due_date: inv.dueDate || inv.due_date || inv.scheduleDueDate || inv.schedule_due_date || '',
         delivery_approved_at: inv.approvedAt,
         delivery_notes: inv.notes || '',
         payment_option: inv.paymentOption || 'FULL', // Add payment option from API
@@ -524,22 +567,33 @@ function AccountantInvoices() {
   const handleOpenReminder = (invoice) => {
     setSelectedInvoice(invoice);
     
-    const remainingAmount = parseFloat(invoice.dueAmount || 0);
+    const remainingAmount = getOutstandingBalance(invoice);
     const totalAmount = parseFloat(invoice.totalAmount || 1);
     const paidPercentage = ((totalAmount - remainingAmount) / totalAmount * 100).toFixed(0);
+    const dueDate = getInvoiceDueDate(invoice);
+    const daysUntilDue = getDaysUntilDue(invoice);
+    const dueDateLabel = dueDate ? formatDate(dueDate) : 'the scheduled due date';
+    const urgencyLine =
+      daysUntilDue === 0
+        ? 'This balance is due today.'
+        : daysUntilDue > 0
+          ? `This balance is due in ${daysUntilDue} day${daysUntilDue === 1 ? '' : 's'}.`
+          : 'This balance is already overdue.';
     
     let message = `OUTSTANDING BALANCE REMINDER\n\n`;
     message += `Dear ${invoice.client_name},\n\n`;
     
     message += `💰 PAYMENT STATUS\n`;
-    message += `• Invoice: ${currency} ${invoice.invoiceNumber}\n`;
+    message += `• Invoice Number: ${invoice.invoiceNumber}\n`;
     message += `• Invoice Amount: ${currency} ${totalAmount}\n`;
     message += `• Amount Paid: ${currency} ${invoice.paidAmount}\n`;
     message += `• Outstanding Balance: ${currency} ${remainingAmount}\n`;
     message += `• Payment Completion: ${paidPercentage}%\n\n`;
     
     message += `⚠️ ATTENTION REQUIRED\n`;
-    message += `The outstanding balance of ${currency} ${remainingAmount} requires immediate attention.\n\n`;
+    message += `The outstanding balance of ${currency} ${remainingAmount} requires immediate attention.\n`;
+    message += `• Due Date: ${dueDateLabel}\n`;
+    message += `• Reminder Window: ${urgencyLine}\n\n`;
     
     message += `💳 PAYMENT OPTIONS:\n`;
     message += `Please settle the balance using any of these methods:\n`;
@@ -877,10 +931,8 @@ function AccountantInvoices() {
             </div>
           )}
           
-          {/* Reminder - Only for PARTIAL payment option with remaining amount and not paid */}
-          {!isPaid && paymentOption === 'PARTIAL' && 
-           invoice.status === 'PARTIAL' && 
-           remainingAmount > 0 && (
+          {/* Reminder - only for PARTIAL invoices within 7 days of due date */}
+          {canSendPartialReminder(invoice) && (
             <DropdownMenuItem 
               onClick={() => handleOpenReminder(invoice)}
               className="text-red-600 hover:text-red-700 hover:bg-red-50"
@@ -888,7 +940,7 @@ function AccountantInvoices() {
               <Bell className="mr-2 h-4 w-4" />
               Send Reminder
               <div className="ml-auto text-xs font-semibold">
-               {currency} {remainingAmount}
+               {getDaysUntilDue(invoice)}d left
               </div>
             </DropdownMenuItem>
           )}
@@ -2109,10 +2161,8 @@ function AccountantInvoices() {
                   </div>
                 )}
                 
-                {/* Reminder button only for PARTIAL payment option */}
-                {selectedInvoice.paymentOption === 'PARTIAL' && 
-                 selectedInvoice.status === 'APPROVED (Pending Payment)' && 
-                 parseFloat(selectedInvoice.dueAmount) > 0 && (
+                {/* Reminder button only for PARTIAL invoices within 7 days of due date */}
+                {canSendPartialReminder(selectedInvoice) && (
                   <Button
                     variant="outline"
                     size={isMobile ? "sm" : "default"}
@@ -2123,7 +2173,7 @@ function AccountantInvoices() {
                     }}
                   >
                     <Bell className="h-4 w-4 mr-2" />
-                    {isMobile ? 'Remind' : 'Send Reminder'}
+                    {isMobile ? 'Remind' : `Remind Customer (${getDaysUntilDue(selectedInvoice)}d left)`}
                   </Button>
                 )}
                 <Button
@@ -2162,7 +2212,7 @@ function AccountantInvoices() {
                   <div className="min-w-0">
                     <div className="font-medium text-red-800">Outstanding Balance Due</div>
                     <div className="text-sm text-red-600 mt-1">
-                      Invoice {selectedInvoice.invoiceNumber} has an outstanding balance of {currency} {selectedInvoice.dueAmount}.
+                      Invoice {selectedInvoice.invoiceNumber} has an outstanding balance of {currency} {getOutstandingBalance(selectedInvoice)}.
                     </div>
                     <div className="text-xs text-gray-600 mt-1">
                       Payment Option: {selectedInvoice.paymentOption}
@@ -2188,7 +2238,7 @@ function AccountantInvoices() {
                     </div>
                     <div>
                       <div className="text-xs sm:text-sm font-medium text-gray-600">Balance Due:</div>
-                      <div className="font-bold text-red-600">{currency} {selectedInvoice.dueAmount}</div>
+                      <div className="font-bold text-red-600">{currency} {getOutstandingBalance(selectedInvoice)}</div>
                     </div>
                   </div>
                 </div>

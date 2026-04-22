@@ -31,8 +31,8 @@ export const accountantService = {
     const response = await api.get('/accountant/invoices/summary/');
     return response.data;
   },
-  sendReminder: async (saleId)=>{
-const response = await api.post(`/accountant/invoices/${saleId}/reminders/send/`)
+  sendReminder: async (saleId, reminderData = {})=>{
+const response = await api.post(`/accountant/invoices/${saleId}/reminders/send/`, reminderData)
     
     return response.data;
   } ,
