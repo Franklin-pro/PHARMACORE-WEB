@@ -40,20 +40,24 @@ export const AnalyticsPage = () => {
         accountantService.getAnalyticsInsights(filters)
       ]);
 
+      // Extract data from various possible response structures
+      const extractData = (result, defaultValue = {}) => {
+        if (result.status === 'fulfilled' && result.value) {
+          // Handle different response structures
+          if (result.value?.results) return result.value.results;
+          if (result.value?.data) return result.value.data;
+          return result.value;
+        }
+        return defaultValue;
+      };
+
       const newData = {
-        kpis: kpisResult.status === 'fulfilled' && kpisResult.value 
-          ? (kpisResult.value?.results || kpisResult.value?.data || {})
-          : {},
-        trendsAnalysis: trendsResult.status === 'fulfilled' && trendsResult.value
-          ? (trendsResult.value?.results || trendsResult.value?.data || {})
-          : {},
-        forecasts: forecastsResult.status === 'fulfilled' && forecastsResult.value
-          ? (forecastsResult.value?.results || forecastsResult.value?.data || {})
-          : {},
-        businessInsights: insightsResult.status === 'fulfilled' && insightsResult.value
-          ? (insightsResult.value?.results || insightsResult.value?.data || {})
-          : {}
-      }
+        kpis: extractData(kpisResult, {}),
+        trendsAnalysis: extractData(trendsResult, {}),
+        forecasts: extractData(forecastsResult, {}),
+        businessInsights: extractData(insightsResult, {})
+      };
+      
       setAnalyticsData(newData);
       
     } catch (error) {
@@ -64,25 +68,35 @@ export const AnalyticsPage = () => {
     }
   };
 
-  // Safe data extraction functions with logging
+  // Safe data extraction functions with proper handling of the actual data structure
   const getDailyRevenueData = () => {
     try {
-      const trends = analyticsData.trendsAnalysis;      
-      // Try different possible data structures
-      if (trends?.dailyRevenueTrend?.items) {
+      const trends = analyticsData.trendsAnalysis;
+      
+      // Check if we have the dailyRevenueTrend object with items array
+      if (trends?.dailyRevenueTrend?.items && Array.isArray(trends.dailyRevenueTrend.items)) {
         return trends.dailyRevenueTrend.items.map(item => ({
           date: new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          revenue: parseFloat(item.revenue),
-          transactions: item.transactions
+          revenue: typeof item.revenue === 'number' ? item.revenue : parseFloat(item.revenue || 0),
+          transactions: item.transactions || 0
         }));
       }
       
-      // Alternative structure
-      if (trends?.daily?.length > 0) {
+      // Check if trends is directly an array
+      if (Array.isArray(trends) && trends.length > 0) {
+        return trends.map(item => ({
+          date: new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          revenue: typeof item.revenue === 'number' ? item.revenue : parseFloat(item.revenue || 0),
+          transactions: item.transactions || 0
+        }));
+      }
+      
+      // Check for daily property
+      if (trends?.daily && Array.isArray(trends.daily)) {
         return trends.daily.map(item => ({
           date: new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          revenue: parseFloat(item.revenue),
-          transactions: item.transactions
+          revenue: typeof item.revenue === 'number' ? item.revenue : parseFloat(item.revenue || 0),
+          transactions: item.transactions || 0
         }));
       }
       
@@ -97,19 +111,19 @@ export const AnalyticsPage = () => {
     try {
       const trends = analyticsData.trendsAnalysis;
       
-      if (trends?.hourlySalesPattern?.items) {
+      if (trends?.hourlySalesPattern?.items && Array.isArray(trends.hourlySalesPattern.items)) {
         return trends.hourlySalesPattern.items.map(item => ({
-          hour: item.hour.substring(0, 5),
-          sales: item.sales,
-          revenue: parseFloat(item.revenue)
+          hour: item.hour ? item.hour.substring(0, 5) : '00:00',
+          sales: item.sales || 0,
+          revenue: typeof item.revenue === 'number' ? item.revenue : parseFloat(item.revenue || 0)
         }));
       }
       
-      if (trends?.hourly?.length > 0) {
+      if (trends?.hourly && Array.isArray(trends.hourly)) {
         return trends.hourly.map(item => ({
-          hour: item.hour.substring(0, 5),
-          sales: item.sales,
-          revenue: parseFloat(item.revenue)
+          hour: item.hour ? item.hour.substring(0, 5) : '00:00',
+          sales: item.sales || 0,
+          revenue: typeof item.revenue === 'number' ? item.revenue : parseFloat(item.revenue || 0)
         }));
       }
       
@@ -124,19 +138,27 @@ export const AnalyticsPage = () => {
     try {
       const trends = analyticsData.trendsAnalysis;
       
-      if (trends?.revenueVsTransactions?.items) {
+      if (trends?.revenueVsTransactions?.items && Array.isArray(trends.revenueVsTransactions.items)) {
         return trends.revenueVsTransactions.items.map(item => ({
           date: new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          revenue: parseFloat(item.revenue),
-          transactions: item.transactions
+          revenue: typeof item.revenue === 'number' ? item.revenue : parseFloat(item.revenue || 0),
+          transactions: item.transactions || 0
         }));
       }
       
-      if (trends?.daily?.length > 0) {
+      if (Array.isArray(trends) && trends.length > 0) {
+        return trends.map(item => ({
+          date: new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          revenue: typeof item.revenue === 'number' ? item.revenue : parseFloat(item.revenue || 0),
+          transactions: item.transactions || 0
+        }));
+      }
+      
+      if (trends?.daily && Array.isArray(trends.daily)) {
         return trends.daily.map(item => ({
           date: new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          revenue: parseFloat(item.revenue),
-          transactions: item.transactions
+          revenue: typeof item.revenue === 'number' ? item.revenue : parseFloat(item.revenue || 0),
+          transactions: item.transactions || 0
         }));
       }
       
@@ -151,19 +173,27 @@ export const AnalyticsPage = () => {
     try {
       const forecast = analyticsData.forecasts;
       
-      if (forecast?.items) {
+      if (forecast?.items && Array.isArray(forecast.items)) {
         return forecast.items.map(item => ({
           date: new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          revenue: parseFloat(item.forecastedRevenue),
-          confidence: parseFloat(item.confidence)
+          revenue: typeof item.forecastedRevenue === 'number' ? item.forecastedRevenue : parseFloat(item.forecastedRevenue || 0),
+          confidence: typeof item.confidence === 'number' ? item.confidence : parseFloat(item.confidence || 85)
         }));
       }
       
-      if (forecast?.data?.length > 0) {
+      if (forecast?.data && Array.isArray(forecast.data)) {
         return forecast.data.map(item => ({
           date: new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          revenue: parseFloat(item.revenue),
-          confidence: parseFloat(item.confidence)
+          revenue: typeof item.revenue === 'number' ? item.revenue : parseFloat(item.revenue || 0),
+          confidence: typeof item.confidence === 'number' ? item.confidence : parseFloat(item.confidence || 85)
+        }));
+      }
+      
+      if (Array.isArray(forecast)) {
+        return forecast.map(item => ({
+          date: new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          revenue: typeof item.forecastedRevenue === 'number' ? item.forecastedRevenue : parseFloat(item.forecastedRevenue || 0),
+          confidence: typeof item.confidence === 'number' ? item.confidence : parseFloat(item.confidence || 85)
         }));
       }
       
@@ -172,6 +202,31 @@ export const AnalyticsPage = () => {
       console.error('Error parsing forecast data:', error);
       return [];
     }
+  };
+
+  const getKPIs = () => {
+    const kpis = analyticsData.kpis;
+    return {
+      revenue: typeof kpis?.revenue === 'number' ? kpis.revenue : parseFloat(kpis?.revenue || 0),
+      percentChange: typeof kpis?.percentChange === 'number' ? kpis.percentChange : parseFloat(kpis?.percentChange || 0),
+      avgOrderValue: typeof kpis?.avgOrderValue === 'number' ? kpis.avgOrderValue : parseFloat(kpis?.avgOrderValue || 0),
+      uniqueCustomers: kpis?.uniqueCustomers || 0,
+      inventoryTurnover: typeof kpis?.inventoryTurnover === 'number' ? kpis.inventoryTurnover : parseFloat(kpis?.inventoryTurnover || 0)
+    };
+  };
+
+  const getInsights = () => {
+    const insights = analyticsData.businessInsights;
+    
+    if (insights?.insights && Array.isArray(insights.insights)) {
+      return insights.insights;
+    }
+    
+    if (Array.isArray(insights)) {
+      return insights;
+    }
+    
+    return [];
   };
 
   if (loading) {
@@ -189,7 +244,8 @@ export const AnalyticsPage = () => {
   const hourlyData = getHourlySalesData();
   const rvtData = getRevenueVsTransactionsData();
   const forecastData = getForecastData();
-  const insights = analyticsData.businessInsights?.insights || [];
+  const kpis = getKPIs();
+  const insights = getInsights();
 
   return (
     <DashboardLayout>
@@ -216,7 +272,7 @@ export const AnalyticsPage = () => {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium">Revenue</CardTitle>
-              {parseFloat(analyticsData.kpis?.percentChange || 0) >= 0 ? (
+              {kpis.percentChange >= 0 ? (
                 <TrendingUp className="h-4 w-4 text-green-500" />
               ) : (
                 <TrendingDown className="h-4 w-4 text-red-500" />
@@ -224,13 +280,12 @@ export const AnalyticsPage = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                {formatCurrency(parseFloat(analyticsData.kpis?.revenue || 0))}
+                {formatCurrency(kpis.revenue)}
               </div>
               <p className={`text-xs ${
-                parseFloat(analyticsData.kpis?.percentChange || 0) >= 0 ? 'text-green-600' : 'text-red-600'
+                kpis.percentChange >= 0 ? 'text-green-600' : 'text-red-600'
               }`}>
-                {parseFloat(analyticsData.kpis?.percentChange || 0) >= 0 ? '+' : ''}
-                {analyticsData.kpis?.percentChange || 0}% from previous period
+                {kpis.percentChange >= 0 ? '+' : ''}{kpis.percentChange}% from previous period
               </p>
             </CardContent>
           </Card>
@@ -242,7 +297,7 @@ export const AnalyticsPage = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                {formatCurrency(parseFloat(analyticsData.kpis?.avgOrderValue || 0))}
+                {formatCurrency(kpis.avgOrderValue)}
               </div>
               <p className="text-xs text-muted-foreground">Per transaction</p>
             </CardContent>
@@ -255,7 +310,7 @@ export const AnalyticsPage = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                {analyticsData.kpis?.uniqueCustomers || 0}
+                {kpis.uniqueCustomers}
               </div>
               <p className="text-xs text-muted-foreground">In selected period</p>
             </CardContent>
@@ -268,10 +323,10 @@ export const AnalyticsPage = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                {analyticsData.kpis?.inventoryTurnover || '0.00'}
+                {kpis.inventoryTurnover.toFixed(2)}
               </div>
               <p className="text-xs text-muted-foreground">
-                {parseFloat(analyticsData.kpis?.inventoryTurnover || 0) > 1 ? 'Good turnover rate' : 'Low turnover rate'}
+                {kpis.inventoryTurnover > 1 ? 'Good turnover rate' : 'Low turnover rate'}
               </p>
             </CardContent>
           </Card>
@@ -285,69 +340,84 @@ export const AnalyticsPage = () => {
           </TabsList>
 
           <TabsContent value="trends" className="space-y-6">
-            {dailyData.length === 0 ? (
+            {dailyData.length === 0 && hourlyData.length === 0 && rvtData.length === 0 ? (
               <Card>
                 <CardContent className="text-center py-12">
+                  <BarChart3 className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                   <p className="text-muted-foreground">No trend data available for this period</p>
+                  <p className="text-sm text-muted-foreground mt-2">Try selecting a different timeframe</p>
                 </CardContent>
               </Card>
             ) : (
               <>
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {(dailyData.length > 0 || hourlyData.length > 0) && (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {dailyData.length > 0 && (
+                      <Card>
+                        <CardHeader>
+                          <CardTitle>Daily Revenue Trend</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <ResponsiveContainer width="100%" height={300}>
+                            <AreaChart data={dailyData}>
+                              <CartesianGrid strokeDasharray="3 3" />
+                              <XAxis dataKey="date" />
+                              <YAxis tickFormatter={(value) => formatCurrency(value).replace('KES', '')} />
+                              <Tooltip formatter={(value) => [formatCurrency(value), 'Revenue']} />
+                              <Area type="monotone" dataKey="revenue" stroke="#10B981" fill="#10B981" fillOpacity={0.3} />
+                            </AreaChart>
+                          </ResponsiveContainer>
+                        </CardContent>
+                      </Card>
+                    )}
+
+                    {hourlyData.length > 0 && (
+                      <Card>
+                        <CardHeader>
+                          <CardTitle>Hourly Sales Pattern</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <ResponsiveContainer width="100%" height={300}>
+                            <BarChart data={hourlyData}>
+                              <CartesianGrid strokeDasharray="3 3" />
+                              <XAxis dataKey="hour" />
+                              <YAxis />
+                              <Tooltip formatter={(value, name) => [value, name === 'sales' ? 'Sales Count' : 'Revenue']} />
+                              <Bar dataKey="sales" fill="#10B981" name="Sales Count" />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </CardContent>
+                      </Card>
+                    )}
+                  </div>
+                )}
+
+                {rvtData.length > 0 && (
                   <Card>
                     <CardHeader>
-                      <CardTitle>Daily Revenue Trend</CardTitle>
+                      <CardTitle>Revenue vs Transactions</CardTitle>
                     </CardHeader>
                     <CardContent>
-                      <ResponsiveContainer width="100%" height={300}>
-                        <AreaChart data={dailyData}>
+                      <ResponsiveContainer width="100%" height={400}>
+                        <ComposedChart data={rvtData}>
                           <CartesianGrid strokeDasharray="3 3" />
                           <XAxis dataKey="date" />
-                          <YAxis />
-                          <Tooltip formatter={(value) => [formatCurrency(value), 'Revenue']} />
-                          <Area type="monotone" dataKey="revenue" stroke="#10B981" fill="#10B981" fillOpacity={0.3} />
-                        </AreaChart>
+                          <YAxis yAxisId="left" tickFormatter={(value) => formatCurrency(value).replace('KES', '')} />
+                          <YAxis yAxisId="right" orientation="right" />
+                          <Tooltip 
+                            formatter={(value, name, props) => {
+                              if (name === 'revenue') return [formatCurrency(value), 'Revenue'];
+                              return [value, 'Transactions'];
+                            }}
+                          />
+                          <Legend />
+                          <Bar yAxisId="right" dataKey="transactions" fill="#F59E0B" name="Transactions" />
+                          <Line yAxisId="left" type="monotone" dataKey="revenue" stroke="#3B82F6" strokeWidth={2} name="Revenue" />
+                        </ComposedChart>
                       </ResponsiveContainer>
                     </CardContent>
                   </Card>
-
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Hourly Sales Pattern</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <ResponsiveContainer width="100%" height={300}>
-                        <BarChart data={hourlyData}>
-                          <CartesianGrid strokeDasharray="3 3" />
-                          <XAxis dataKey="hour" />
-                          <YAxis />
-                          <Tooltip />
-                          <Bar dataKey="sales" fill="#10B981" />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </CardContent>
-                  </Card>
-                </div>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Revenue vs Transactions</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ResponsiveContainer width="100%" height={400}>
-                      <ComposedChart data={rvtData}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="date" />
-                        <YAxis yAxisId="left" />
-                        <YAxis yAxisId="right" orientation="right" />
-                        <Tooltip />
-                        <Legend />
-                        <Bar yAxisId="right" dataKey="transactions" fill="#F59E0B" name="Transactions" />
-                        <Line yAxisId="left" type="monotone" dataKey="revenue" stroke="#3B82F6" strokeWidth={2} name="Revenue" />
-                      </ComposedChart>
-                    </ResponsiveContainer>
-                  </CardContent>
-                </Card>
+                )}
               </>
             )}
           </TabsContent>
@@ -356,20 +426,25 @@ export const AnalyticsPage = () => {
             {forecastData.length === 0 ? (
               <Card>
                 <CardContent className="text-center py-12">
-                  <p className="text-muted-foreground">No forecast data available</p>
+                  <BarChart3 className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                  <h3 className="text-lg font-medium mb-2">No Forecast Data Available</h3>
+                  <p className="text-muted-foreground">
+                    Forecast data will appear as more historical data becomes available.
+                  </p>
+                  <p className="text-sm text-muted-foreground mt-2">Try selecting a longer timeframe</p>
                 </CardContent>
               </Card>
             ) : (
               <Card>
                 <CardHeader>
-                  <CardTitle>7-Day Revenue Forecast</CardTitle>
+                  <CardTitle>Revenue Forecast</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <ResponsiveContainer width="100%" height={400}>
                     <AreaChart data={forecastData}>
                       <CartesianGrid strokeDasharray="3 3" />
                       <XAxis dataKey="date" />
-                      <YAxis />
+                      <YAxis tickFormatter={(value) => formatCurrency(value).replace('KES', '')} />
                       <Tooltip formatter={(value) => [formatCurrency(value), 'Forecasted Revenue']} />
                       <Area 
                         type="monotone" 
@@ -377,14 +452,13 @@ export const AnalyticsPage = () => {
                         stroke="#8B5CF6" 
                         fill="#8B5CF6" 
                         fillOpacity={0.2}
-                        strokeDasharray="5 5"
                       />
                     </AreaChart>
                   </ResponsiveContainer>
                   
                   <div className="mt-6 grid grid-cols-2 gap-4">
                     <div className="p-4 bg-purple-50 rounded-lg">
-                      <p className="text-sm text-purple-600 font-medium">Next 7 Days Forecast</p>
+                      <p className="text-sm text-purple-600 font-medium">Total Forecasted Revenue</p>
                       <p className="text-2xl font-bold text-purple-900">
                         {formatCurrency(forecastData.reduce((sum, item) => sum + item.revenue, 0))}
                       </p>
@@ -392,9 +466,7 @@ export const AnalyticsPage = () => {
                     <div className="p-4 bg-blue-50 rounded-lg">
                       <p className="text-sm text-blue-600 font-medium">Average Confidence</p>
                       <p className="text-2xl font-bold text-blue-900">
-                        {forecastData.length > 0 
-                          ? (forecastData.reduce((sum, item) => sum + item.confidence, 0) / forecastData.length).toFixed(0)
-                          : 85}%
+                        {(forecastData.reduce((sum, item) => sum + item.confidence, 0) / forecastData.length).toFixed(0)}%
                       </p>
                     </div>
                   </div>
@@ -412,6 +484,7 @@ export const AnalyticsPage = () => {
                   <p className="text-muted-foreground">
                     Insights will appear as more data becomes available.
                   </p>
+                  <p className="text-sm text-muted-foreground mt-2">Check back after more transactions have been processed</p>
                 </CardContent>
               </Card>
             ) : (
@@ -436,10 +509,12 @@ export const AnalyticsPage = () => {
                           {insight.metric}
                         </Badge>
                       </div>
-                      <div className="p-3 bg-gray-50 rounded-lg">
-                        <p className="text-sm font-medium">Recommended Action:</p>
-                        <p className="text-sm text-muted-foreground mt-1">{insight.recommendation}</p>
-                      </div>
+                      {insight.recommendation && (
+                        <div className="p-3 bg-gray-50 rounded-lg">
+                          <p className="text-sm font-medium">Recommended Action:</p>
+                          <p className="text-sm text-muted-foreground mt-1">{insight.recommendation}</p>
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 ))}

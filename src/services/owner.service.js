@@ -88,7 +88,10 @@ export const ownerService = {
     const response = await api.get('/owner/dashboard/partial-invoices/');
     return response.data;
   },
-
+updateNotificationSettings: async (settingsData) => {
+    const response = await api.patch('/owner/notifications/settings/', settingsData);
+    return response.data;
+  },
   // Invoices
   getInvoices: async () => {
     const response = await api.get('/owner/invoices/');
