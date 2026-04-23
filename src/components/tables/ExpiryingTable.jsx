@@ -98,7 +98,6 @@ export const ExpiryPage = () => {
                     type="number"
                     value={days}
                     onChange={(e) => setDays(parseInt(e.target.value) || 30)}
-                    className="w-20"
                     min="1"
                   />
                 </div>
