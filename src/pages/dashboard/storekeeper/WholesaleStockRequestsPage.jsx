@@ -153,6 +153,13 @@ const WholesaleStockRequestsPage = () => {
     );
   }, [requests, statusFilter]);
 
+  const formatDateAndHour = (dateString) => {
+    if (!dateString) return '-';
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return '-';
+    return date.toLocaleString();
+  };
+
   const roleTitleMap = {
     OWNER: 'Owner Retail Requests',
     STORE_KEEPER: 'Storekeeper Retail Requests',
@@ -295,14 +302,14 @@ const WholesaleStockRequestsPage = () => {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Date</TableHead>
+                    <TableHead>Request Date</TableHead>
                     <TableHead>Medicine</TableHead>
                     <TableHead>Qty</TableHead>
                     <TableHead>Requested By</TableHead>
                     <TableHead>Source Department</TableHead>
                     <TableHead>Target</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Comment</TableHead>
+                     <TableHead>Approved Date</TableHead>
                     <TableHead className="text-right">Action</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -323,7 +330,7 @@ const WholesaleStockRequestsPage = () => {
                         <TableRow key={request.id}>
                           <TableCell>
                             {request.createdAt || request.created_at
-                              ? new Date(request.createdAt || request.created_at).toLocaleDateString()
+                              ? formatDateAndHour(request.createdAt || request.created_at)
                               : '-'}
                           </TableCell>
                           <TableCell className="font-medium">
@@ -352,24 +359,12 @@ const WholesaleStockRequestsPage = () => {
                           <TableCell>
                             <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
                           </TableCell>
-                          <TableCell className="max-w-[260px]">
-                            {actionConfig ? (
-                              <div className="space-y-2">
-                                <Input
-                                  placeholder={actionConfig.notePlaceholder || 'Add note'}
-                                  value={decisionComment[request.id] || ''}
-                                  onChange={(event) =>
-                                    setDecisionComment((prev) => ({
-                                      ...prev,
-                                      [request.id]: event.target.value
-                                    }))
-                                  }
-                                />
-                              </div>
-                            ) : (
-                              request.decisionNote || request.decision_note || request.note || request.notes || request.comment || '-'
-                            )}
+                                 <TableCell>
+                            {request.decidedAt 
+                              ? formatDateAndHour(request.decidedAt)
+                              : '-'}
                           </TableCell>
+                   
                           <TableCell className="text-right">
                             {actionConfig ? (
                               <div className="flex justify-end gap-2">

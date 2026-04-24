@@ -36,6 +36,16 @@ export const SalesPage = () => {
     loadSalesData();
   }, []);
 
+  const formatNumberCompact = (value) => {
+  if (value >= 1000000) {
+    return (value / 1000000).toFixed(1) + 'M';
+  }
+  if (value >= 1000) {
+    return (value / 1000).toFixed(1) + 'K';
+  }
+  return value.toFixed(0);
+};
+
   useEffect(() => {
     filterSales();
   }, [sales, searchTerm, dateFilter, paymentFilter]);
@@ -403,7 +413,7 @@ export const SalesPage = () => {
                 <LineChart data={chartData.daily}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="date" />
-                  <YAxis />
+                  <YAxis tickFormatter={formatNumberCompact} />
                   <Tooltip 
                     formatter={(value) => value}
                     labelFormatter={(label) => `Date: ${label}`}
@@ -478,8 +488,8 @@ export const SalesPage = () => {
               <LineChart data={chartData.monthly}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="month" />
-                <YAxis yAxisId="left" />
-                <YAxis yAxisId="right" orientation="right" />
+                <YAxis yAxisId="left" tickFormatter={formatNumberCompact} />
+                <YAxis yAxisId="right" orientation="right" tickFormatter={formatNumberCompact} />
                 <Tooltip 
                   formatter={(value, name) => {
                     if (name === 'revenue') return [{currency} (value), 'Revenue'];

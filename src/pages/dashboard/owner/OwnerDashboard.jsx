@@ -39,6 +39,16 @@ export const OwnerDashboard = () => {
     loadPartialPayment();
   });
 
+  const formatNumberCompact = (value) => {
+  if (value >= 1000000) {
+    return (value / 1000000).toFixed(1) + 'M';
+  }
+  if (value >= 1000) {
+    return (value / 1000).toFixed(1) + 'K';
+  }
+  return value.toFixed(0);
+};
+
   const loadDashboardData = async () => {
     try {
       setLoading(true);
@@ -406,7 +416,7 @@ export const OwnerDashboard = () => {
                 <LineChart data={salesData}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="date" />
-                  <YAxis />
+                  <YAxis tickFormatter={formatNumberCompact}/>
                   <Tooltip formatter={(value) => [formatCurrency(value), 'Sales']} />
                   <Line 
                     type="monotone" 
