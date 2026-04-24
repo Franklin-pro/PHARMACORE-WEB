@@ -858,7 +858,7 @@ export const Login = () => {
             )}
 
             {/* Mobile & Desktop App Download Section */}
-            <div className="mt-6">
+            {/* <div className="mt-6">
               <div className="bg-white/90 backdrop-blur-sm rounded-xl p-4 shadow-lg border border-white/50">
                 <div className="flex items-center gap-2 mb-3">
                   <Download className="w-4 h-4 text-emerald-600" />
@@ -897,7 +897,7 @@ export const Login = () => {
                   Available on iOS, Android, and Windows
                 </p>
               </div>
-            </div>
+            </div> */}
 
             <p className="text-center text-xs text-white/70 mt-5">
               Trusted by <span className="font-semibold text-white">500+</span> pharmacies across Africa
