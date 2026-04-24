@@ -79,6 +79,14 @@ function NotificationsPage() {
     return `${Math.floor(diffInMinutes / 1440)}d ago`
   }
 
+  const formatDateHour = (date) => {
+    const options = { 
+      year: 'numeric', month: 'short', day: 'numeric',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    }
+    return new Date(date).toLocaleDateString(undefined, options)
+  }
+
   const getNotificationIcon = (type) => {
     const iconClass = "w-5 h-5"
     switch(type) {
@@ -215,9 +223,14 @@ function NotificationsPage() {
                         <h3 className="text-base font-semibold text-gray-900 dark:text-white">
                           {notification.title}
                         </h3>
-                        <span className="text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                 <div className='flex items-end flex-col gap-2'>
+                         <span className="text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
                           {getTimeAgo(notification.createdAt)}
                         </span>
+                        <span className="text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                          {formatDateHour(notification.createdAt)}
+                        </span>
+                 </div>
                       </div>
                       <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
                         {notification.message}

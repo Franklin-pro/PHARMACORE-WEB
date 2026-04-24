@@ -48,6 +48,17 @@ import { toast } from 'sonner';
 import { useCurrency } from '../../../hooks/useCurrency';
 import { formatDateTime, formatDate } from '../../../utils/dateFormat';
 
+// Format numbers with K (thousands) and M (millions)
+const formatNumberCompact = (value) => {
+  if (value >= 1000000) {
+    return (value / 1000000).toFixed(1) + 'M';
+  }
+  if (value >= 1000) {
+    return (value / 1000).toFixed(1) + 'K';
+  }
+  return value.toFixed(0);
+};
+
 const normalizeSaleItem = (item = {}) => ({
   id: item.id,
   medicineId: item.medicineId || item.medicine_id,
@@ -97,7 +108,7 @@ const SimpleDateRangePicker = ({ value, onChange, className }) => {
   return (
     <div className={`flex gap-2 ${className}`}>
       <div className="flex-1">
-        <label className="text-xs text-muted-foreground">From</label>
+        {/* <label className="text-xs text-muted-foreground">From</label> */}
         <Input
           type="date"
           value={value.from ? formatDate(value.from) : ''}
@@ -105,10 +116,11 @@ const SimpleDateRangePicker = ({ value, onChange, className }) => {
             ...value, 
             from: e.target.value ? new Date(e.target.value) : null 
           })}
+          placeholder="Start Date"
         />
       </div>
       <div className="flex-1">
-        <label className="text-xs text-muted-foreground">To</label>
+        {/* <label className="text-xs text-muted-foreground">To</label> */}
         <Input
           type="date"
           value={value.to ? formatDate(value.to) : ''}
@@ -116,6 +128,7 @@ const SimpleDateRangePicker = ({ value, onChange, className }) => {
             ...value, 
             to: e.target.value ? new Date(e.target.value) : null 
           })}
+          placeholder="End Date"
         />
       </div>
     </div>
@@ -430,7 +443,7 @@ export const SalesPage = () => {
             daily: dashboardResponse.salesTrend.labels.map((label, index) => ({
               date: label,
               sales: Number(dashboardResponse.salesTrend.data[index] || 0) > 0 ? 1 : 0,
-              revenue: Number(dashboardResponse.salesTrend.data[index] || 0)
+              revenue: formatCurrency(Number(dashboardResponse.salesTrend.data[index] || 0))
             }))
           }));
         }
@@ -482,7 +495,7 @@ export const SalesPage = () => {
             name: item.method,
             value: item.count,
             percentage: item.percentage,
-            amount: item.amount
+            amount: formatCurrency(Number(item.amount || 0))
           }))
         }));
       }
@@ -849,10 +862,10 @@ export const SalesPage = () => {
                 <LineChart data={chartData.daily}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="date" />
-                  <YAxis />
+                  <YAxis tickFormatter={formatNumberCompact} />
                   <Tooltip 
                     formatter={(value, name) => [
-                      name === 'revenue' ? formatCurrency(value) : value,
+                      name === 'revenue' ? formatCurrency(value) : formatCurrency(value),
                       name === 'revenue' ? 'Revenue' : 'Sales Count'
                     ]}
                   />
@@ -903,7 +916,22 @@ export const SalesPage = () => {
                         <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                       ))}
                     </Pie>
-                    <Tooltip />
+                    <Tooltip 
+                      formatter={(value, name) => {
+                        if (name === 'amount') {
+                          return [formatCurrency(value), 'Amount'];
+                        }
+                        if (name === 'value') {
+                          return [value, 'Count'];
+                        }
+                        return [value, name];
+                      }}
+                      contentStyle={{ 
+                        backgroundColor: 'rgba(255, 255, 255, 0.95)', 
+                        border: '1px solid #ccc',
+                        borderRadius: '4px'
+                      }}
+                    />
                     <Legend />
                   </PieChart>
                 </ResponsiveContainer>

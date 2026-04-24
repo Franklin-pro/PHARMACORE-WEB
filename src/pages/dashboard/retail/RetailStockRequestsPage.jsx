@@ -364,6 +364,14 @@ const handleAdvanceRequest = async (requestId, status) => {
     }));
   };
 
+
+    const formatDateAndHour = (dateString) => {
+    if (!dateString) return '-';
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return '-';
+    return date.toLocaleString();
+  };
+
   const clearPaymentProof = (requestId) => {
     setPaymentProofFiles((prev) => {
       const next = { ...prev };
@@ -482,10 +490,10 @@ const handleAdvanceRequest = async (requestId, status) => {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Date</TableHead>
+                    <TableHead>Request Date</TableHead>
                     <TableHead>Medicine(s)</TableHead>
                     <TableHead>Total Qty</TableHead>
-                    <TableHead>Priority</TableHead>
+                    <TableHead>Approved Date</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Notes</TableHead>
                     <TableHead>Action</TableHead>
@@ -515,7 +523,7 @@ const handleAdvanceRequest = async (requestId, status) => {
                         <TableRow key={request.id}>
                           <TableCell>
                             {request.createdAt || request.created_at
-                              ? new Date(request.createdAt || request.created_at).toLocaleDateString()
+                              ? formatDateAndHour(request.createdAt || request.created_at)
                               : '-'}
                           </TableCell>
                           <TableCell className="font-medium">
@@ -534,7 +542,7 @@ const handleAdvanceRequest = async (requestId, status) => {
                           <TableCell>
                             {getRequestTotalQuantity(request)}
                           </TableCell>
-                          <TableCell>{request.priority || 'NORMAL'}</TableCell>
+                          <TableCell>{formatDateAndHour(request.decidedAt)}</TableCell>
                           <TableCell>
                             <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
                           </TableCell>
