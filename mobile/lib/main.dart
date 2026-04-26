@@ -13,6 +13,7 @@ import 'src/data/repositories/medicine_repository.dart';
 import 'src/data/repositories/notification_repository.dart';
 import 'src/data/repositories/sales_repository.dart';
 import 'src/features/auth/login_screen.dart';
+import 'src/features/auth/register_screen.dart';
 import 'src/features/auth/splash_screen.dart';
 import 'src/features/dashboard/home_shell.dart';
 import 'src/features/sales/new_sale_screen.dart';
@@ -93,6 +94,7 @@ class PharmaLinkrApp extends StatelessWidget {
         routes: {
           '/': (_) => const SplashScreen(),
           '/login': (_) => const LoginScreen(),
+          '/register': (_) => const RegisterScreen(),
           '/home': (_) => const HomeShell(),
           '/sync': (_) => const SyncStatusScreen(),
           '/sales/new': (_) => const NewSaleScreen(),

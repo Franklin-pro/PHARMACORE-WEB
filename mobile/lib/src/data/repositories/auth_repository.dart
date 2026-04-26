@@ -71,11 +71,38 @@ class AuthRepository extends ChangeNotifier {
     return user;
   }
 
-  Future<void> register(Map<String, dynamic> payload) async {
+  Future<AppUser?> register(Map<String, dynamic> payload) async {
     final res = await api.post<Map<String, dynamic>>('/register-tenant/', data: payload);
     if (res.statusCode == null || res.statusCode! >= 400) {
       throw _readableError(res);
     }
+
+    // The web response is wrapped: { data: { token: { access }, user, tenant } }
+    // but some backends return the inner shape directly. Handle both.
+    final body = res.data ?? const <String, dynamic>{};
+    final inner = (body['data'] is Map ? body['data'] as Map : body).cast<String, dynamic>();
+
+    final tokenField = inner['token'];
+    final token = tokenField is Map
+        ? (tokenField['access'] ?? tokenField['accessToken']) as String?
+        : tokenField as String?;
+    if (token == null) return null;
+
+    await storage.saveToken(token);
+
+    final userJson = (inner['user'] as Map?)?.cast<String, dynamic>();
+    if (userJson == null) return null;
+    final user = AppUser.fromJson(userJson);
+    _user = user;
+    await storage.box(HiveBoxes.auth).put('user', user.toJson());
+
+    final tenant = inner['tenant'];
+    if (tenant is Map) {
+      await storage.box(HiveBoxes.auth).put('tenant', Map<String, dynamic>.from(tenant));
+    }
+
+    notifyListeners();
+    return user;
   }
 
   Future<void> logout() async {
