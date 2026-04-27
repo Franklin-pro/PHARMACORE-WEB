@@ -1,6 +1,6 @@
 // src/App.jsx
 import { useEffect, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import useAuthStore from './store/auth.store';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
@@ -58,6 +58,82 @@ import useSubscriptionStore from './store/subscription.store';
 import SupportCenter from './pages/dashboard/owner/SupportCenter';
 import AdminSupport from './pages/dashboard/admin/AdminSupport';
 import UserPageAdmin from './pages/dashboard/admin/Users';
+
+const APP_TITLE = 'PHARMALINKR-SYSTEM';
+const ROUTE_TITLES = {
+  '/login': 'Login',
+  '/register': 'Register',
+  '/pricing': 'Pricing',
+  '/change-password': 'Change Password',
+  '/forgot-password': 'Forgot Password',
+  '/unauthorized': 'Unauthorized',
+  '/profile': 'Profile',
+  '/notifications': 'Notifications',
+  '/dashboard/admin': 'Admin Dashboard',
+  '/dashboard/admin/tenants': 'Tenants',
+  '/dashboard/admin/users': 'Users',
+  '/dashboard/admin/subscriptions': 'Subscriptions',
+  '/dashboard/admin/plans': 'Plans',
+  '/dashboard/admin/audit-logs': 'Audit Logs',
+  '/dashboard/admin/support': 'Support',
+  '/dashboard/owner': 'Owner Dashboard',
+  '/dashboard/owner/sales': 'Sales',
+  '/dashboard/owner/inventory': 'Inventory',
+  '/dashboard/owner/reports': 'Reports',
+  '/dashboard/owner/invoices': 'Invoices',
+  '/dashboard/owner/retail-requests': 'Retail Requests',
+  '/dashboard/owner/notifications': 'Notifications',
+  '/dashboard/owner/expenses': 'Expenses',
+  '/dashboard/owner/expiry': 'Expiry Alerts',
+  '/dashboard/owner/users': 'Users',
+  '/dashboard/owner/subscriptions': 'Subscriptions',
+  '/dashboard/owner/support': 'Support',
+  '/dashboard/owner/settings': 'Settings',
+  '/dashboard/accountant': 'Accountant Dashboard',
+  '/dashboard/accountant/sales': 'Sales',
+  '/dashboard/accountant/reports': 'Reports',
+  '/dashboard/accountant/invoices': 'Invoices',
+  '/dashboard/accountant/retail-requests': 'Retail Requests',
+  '/dashboard/accountant/analytics': 'Analytics',
+  '/dashboard/accountant/history': 'History',
+  '/dashboard/accountant/expenses': 'Expenses',
+  '/dashboard/cashier': 'Cashier Dashboard',
+  '/dashboard/cashier/new-sale': 'New Sale',
+  '/dashboard/cashier/sales': 'Sales',
+  '/dashboard/cashier/history': 'History',
+  '/dashboard/cashier/inventory': 'Inventory',
+  '/dashboard/storekeeper': 'Storekeeper Dashboard',
+  '/dashboard/storekeeper/inventory': 'Inventory',
+  '/dashboard/storekeeper/add-stock': 'Add Stock',
+  '/dashboard/storekeeper/request': 'Pending Request',
+  '/dashboard/storekeeper/stock-requests': 'Stock Requests',
+  '/dashboard/storekeeper/retail-requests': 'Retail Requests',
+  '/dashboard/storekeeper/expiry': 'Expiry Alerts',
+  '/dashboard/pharmacist': 'Pharmacist Dashboard',
+  '/dashboard/pharmacist/history': 'History',
+  '/dashboard/pharmacist/partial': 'Partial Payments',
+  '/dashboard/pharmacist/invoices': 'Invoices',
+  '/dashboard/pharmacist/retail-requests': 'Retail Requests',
+  '/dashboard/pharmacist/expiry': 'Expiry Alerts',
+  '/dashboard/retail': 'Retail Dashboard',
+  '/dashboard/retail/medicines': 'Medicines',
+  '/dashboard/retail/sales': 'Sales',
+  '/dashboard/retail/expiring': 'Expiring Stock',
+  '/dashboard/retail/stock-requests': 'Stock Requests',
+  '/dashboard/retail/expenses': 'Expenses',
+  '/dashboard/retail/reports': 'Reports',
+};
+
+const RouteTitleManager = () => {
+  const location = useLocation();
+
+  useEffect(() => {
+    const pageTitle = ROUTE_TITLES[location.pathname] || APP_TITLE;
+    document.title = pageTitle === APP_TITLE ? APP_TITLE : `${pageTitle} | ${APP_TITLE}`;
+  }, [location.pathname]);
+
+  return null;
+};
 
 
 // Loading component
@@ -166,6 +242,7 @@ function App() {
 
   return (
     <Router>
+      <RouteTitleManager />
       <Toaster />
       {/* Display overlay if subscription expired */}
       <SubscriptionStatusGuard />
