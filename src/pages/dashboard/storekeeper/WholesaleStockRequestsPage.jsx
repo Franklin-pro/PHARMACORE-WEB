@@ -7,7 +7,7 @@ import { Badge } from '../../../components/ui/badge';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
-import { RefreshCw } from 'lucide-react';
+import { AlertCircle, CheckCircle, MessageCircle, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { stockService } from '../../../services/stock.service';
 import { useAuth } from '../../../hooks/useAuth';
@@ -246,7 +246,6 @@ const WholesaleStockRequestsPage = () => {
   };
 
   const openApproveDialog = (request) => {
-    console.log("request:", request);
     setApproveDialogRequest(request);
   };
 
@@ -596,60 +595,135 @@ const WholesaleStockRequestsPage = () => {
                   This will submit the configured workflow action for this role and move the request to the next backend-managed step.
                 </p>
 
-                {normalizeRetailRequestStatus(approveDialogRequest.status) === 'PAID_PENDING_CONFIRMATION' && (
-                  <div className="space-y-3 rounded-lg border p-4">
-                    <div>
-                      <h3 className="text-sm font-semibold">Payment Proof Review</h3>
-                      <p className="text-xs text-muted-foreground">
-                        Review the uploaded proof of payment before confirming this request.
-                      </p>
-                    </div>
+           {normalizeRetailRequestStatus(approveDialogRequest.status) === 'PAID_PENDING_CONFIRMATION' && (
+  <div className="space-y-4 rounded-xl border bg-white p-5 shadow-sm">
+    {/* Header Section */}
+    <div className="flex items-start gap-3 pb-2 border-b">
+      <div className="rounded-full bg-amber-50 p-2">
+        <MessageCircle className="h-4 w-4 text-amber-600" />
+      </div>
+      <div className="flex-1">
+        <h3 className="text-sm font-semibold text-gray-900">Payment Confirmation Required</h3>
+        <p className="text-xs text-gray-500 mt-0.5">
+          Review the payment details and proof before confirming this request
+        </p>
+      </div>
+    </div>
 
-                    {getRequestPaymentProofUrl(approveDialogRequest) ? (
-                      <div className="space-y-3">
-                        {isImageProof(getRequestPaymentProofUrl(approveDialogRequest)) ? (
-                          <button
-                            type="button"
-                            className="block overflow-hidden rounded-md border bg-muted/20"
-                            onClick={() => window.open(getRequestPaymentProofUrl(approveDialogRequest), '_blank', 'noopener,noreferrer')}
-                          >
-                            <img
-                              src={getRequestPaymentProofUrl(approveDialogRequest)}
-                              alt="Proof of payment"
-                              className="max-h-[360px] w-full object-contain"
-                            />
-                          </button>
-                        ) : (
-                          <div className="rounded-md border bg-muted/20 p-4 text-sm text-muted-foreground">
-                            Preview is not available for this file type.
-                          </div>
-                        )}
+    {/* Payment Message Section */}
+    <div className="space-y-1.5 bg-gray-50 rounded-lg p-3">
+      <div className="flex items-center gap-1.5">
+        <span className="text-xs font-medium text-gray-700 uppercase tracking-wide">Payment Message</span>
+        <span className="inline-flex items-center rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-medium text-blue-700">
+          From Customer
+        </span>
+      </div>
+      <p className="text-sm text-gray-900 leading-relaxed">
+        {getRequestDisplayValue(approveDialogRequest.note, approveDialogRequest.decisionNote, approveDialogRequest.comment) || "No payment message provided"}
+      </p>
+    </div>
 
-                        <div className="flex items-center justify-between gap-3 rounded-md border bg-muted/20 p-3">
-                          <div className="min-w-0">
-                            <div className="text-sm font-medium truncate">
-                              {getRequestPaymentProofName(approveDialogRequest)}
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              Click open to review the original file.
-                            </div>
-                          </div>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => window.open(getRequestPaymentProofUrl(approveDialogRequest), '_blank', 'noopener,noreferrer')}
-                          >
-                            Open Proof
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-                        No proof of payment was found on this request.
-                      </div>
-                    )}
-                  </div>
-                )}
+    {/* Payment Proof Section */}
+    <div className="space-y-3">
+      <div className="flex items-baseline justify-between">
+        <div>
+          <h4 className="text-sm font-semibold text-gray-900">Payment Proof</h4>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Verify the uploaded proof matches the transaction
+          </p>
+        </div>
+        {getRequestPaymentProofUrl(approveDialogRequest) && (
+          <Badge variant="secondary" className="text-[10px]">
+            Attachment
+          </Badge>
+        )}
+      </div>
+
+      {getRequestPaymentProofUrl(approveDialogRequest) ? (
+        <div className="space-y-3">
+          {/* Preview Area */}
+          <div className="overflow-hidden rounded-lg border bg-gray-50">
+            {isImageProof(getRequestPaymentProofUrl(approveDialogRequest)) ? (
+              <button
+                type="button"
+                className="relative group w-full cursor-pointer"
+                onClick={() => window.open(getRequestPaymentProofUrl(approveDialogRequest), '_blank', 'noopener,noreferrer')}
+              >
+                <img
+                  src={getRequestPaymentProofUrl(approveDialogRequest)}
+                  alt="Payment proof preview"
+                  className="max-h-[320px] w-full object-contain bg-gray-100"
+                />
+                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <span className="text-white text-sm font-medium bg-black/60 px-3 py-1.5 rounded-md">
+                    Click to enlarge
+                  </span>
+                </div>
+              </button>
+            ) : (
+              <div className="flex flex-col items-center justify-center gap-2 py-12 px-4">
+                <FileText className="h-10 w-10 text-gray-400" />
+                <p className="text-sm text-gray-500">Preview not available for this file type</p>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  onClick={() => window.open(getRequestPaymentProofUrl(approveDialogRequest), '_blank', 'noopener,noreferrer')}
+                >
+                  Open in new tab →
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {/* File Info Card */}
+          <div className="flex items-center justify-between rounded-lg border bg-white p-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="rounded-md bg-gray-100 p-2 flex-shrink-0">
+                <Paperclip className="h-4 w-4 text-gray-500" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-gray-900 truncate">
+                  {getRequestPaymentProofName(approveDialogRequest)}
+                </p>
+                <p className="text-xs text-gray-500">
+                  Click to review the original file
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => window.open(getRequestPaymentProofUrl(approveDialogRequest), '_blank', 'noopener,noreferrer')}
+              className="flex-shrink-0"
+            >
+              Open File
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed bg-gray-50 py-8 px-4">
+          <AlertCircle className="h-8 w-8 text-gray-400" />
+          <div className="text-center">
+            <p className="text-sm font-medium text-gray-700">No proof of payment uploaded</p>
+            <p className="text-xs text-gray-500 mt-0.5">
+              The customer hasn't provided any proof for this transaction
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+
+    {/* Action Hints */}
+    <div className="rounded-md bg-blue-50 p-3">
+      <div className="flex gap-2 text-xs text-blue-800">
+        <CheckCircle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
+        <span>After reviewing, confirm the payment has been received to proceed with the request.</span>
+      </div>
+    </div>
+  </div>
+)}
 
                 {normalizeRetailRequestStatus(approveDialogRequest.status) === 'STOCK_CONFIRMED' && (
                   <div className="space-y-3 rounded-lg border p-4">

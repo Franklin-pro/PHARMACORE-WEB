@@ -107,6 +107,10 @@ updateNotificationSettings: async (settingsData) => {
     const response = await api.get('/owner/invoices/summary/');
     return response.data;
   },
+  changePassword: async (passwordData) => {
+    const response = await api.post('/change-password/', passwordData);
+    return response.data;
+  },
 
   getInvoiceDetail: async (invoiceId) => {
     const response = await api.get(`/owner/invoices/${invoiceId}/`);
