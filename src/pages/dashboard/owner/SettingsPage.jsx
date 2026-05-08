@@ -479,8 +479,10 @@ useEffect(() => {
       setSaveStatus(prev => ({ ...prev, password: 'saving' }));
       
       await ownerService.changePassword({
-        current_password: securitySettings.currentPassword,
-        new_password: securitySettings.newPassword
+        email: user.email,
+        old_password: securitySettings.currentPassword,
+        new_password: securitySettings.newPassword,
+        confirm_password: securitySettings.confirmPassword
       });
       
       setSaveStatus(prev => ({ ...prev, password: 'success' }));

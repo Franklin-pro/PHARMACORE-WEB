@@ -66,6 +66,7 @@ export const StoreKeeperInventoryPage = () => {
   const [stockDialogOpen, setStockDialogOpen] = useState(false);
   const [editingMedicine, setEditingMedicine] = useState(null);
   const [selectedMedicine, setSelectedMedicine] = useState(null);
+  const [detailMedicine, setDetailMedicine] = useState(null);
   const [medicineFormData, setMedicineFormData] = useState({
     brand_name: '', 
     generic_name: '', 
@@ -206,8 +207,7 @@ export const StoreKeeperInventoryPage = () => {
   };
 
   const handleViewDetails = (medicine) => {
-    setSelectedMedicine(medicine);
-    toast.info(`Viewing details for ${medicine.brand_name}`);
+    setDetailMedicine(medicine);
   };
 
   const resetMedicineForm = () => {
@@ -278,6 +278,16 @@ export const StoreKeeperInventoryPage = () => {
         new Date(b.created_at) - new Date(a.created_at)
       );
       return sortedBatches[0].selling_price;
+    }
+    return null;
+  };
+
+  const getCurrentBatch = (medicine) => {
+    if (medicine.batches && medicine.batches.length > 0) {
+      const sortedBatches = [...medicine.batches].sort((a, b) =>
+        new Date(b.created_at) - new Date(a.created_at)
+      );
+      return sortedBatches[0];
     }
     return null;
   };
@@ -626,6 +636,151 @@ export const StoreKeeperInventoryPage = () => {
                 </form>
               </DialogContent>
             </Dialog>
+
+            <Dialog open={Boolean(detailMedicine)} onOpenChange={(open) => !open && setDetailMedicine(null)}>
+              <DialogContent className="max-h-[90vh] max-w-7xl overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>{detailMedicine?.brand_name || 'Medicine'} Details</DialogTitle>
+                </DialogHeader>
+
+                {detailMedicine && (
+                  <div className="space-y-6">
+                    {(() => {
+                      const currentBatch = getCurrentBatch(detailMedicine);
+                      const manufactureDate = currentBatch?.manufactureDate || currentBatch?.manufacture_date;
+                      const expiryDate = currentBatch?.expiryDate || currentBatch?.expiry_date;
+
+                      return (
+                        <>
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm font-medium">Total Stock</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="text-2xl font-bold">{calculateTotalQuantity(detailMedicine)}</div>
+                          <p className="text-xs text-muted-foreground">Units across all batches</p>
+                        </CardContent>
+                      </Card>
+
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm font-medium">Total Value</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="text-2xl font-bold">{formatCurrency(calculateTotalValue(detailMedicine))}</div>
+                          <p className="text-xs text-muted-foreground">Based on selling price</p>
+                        </CardContent>
+                      </Card>
+
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm font-medium">Batches</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="text-2xl font-bold">{detailMedicine.batches?.length || 0}</div>
+                          <p className="text-xs text-muted-foreground">Stock batches recorded</p>
+                        </CardContent>
+                      </Card>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      <div className="rounded-md border p-4">
+                        <h3 className="mb-3 font-medium">Medicine Information</h3>
+                        <div className="space-y-2 text-sm">
+                          <div className="flex justify-between gap-4">
+                            <span className="text-muted-foreground">Brand Name</span>
+                            <span className="text-right font-medium">{detailMedicine.brand_name || '-'}</span>
+                          </div>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-muted-foreground">Generic Name</span>
+                            <span className="text-right">{detailMedicine.generic_name || '-'}</span>
+                          </div>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-muted-foreground">Manufacturer</span>
+                            <span className="text-right">{detailMedicine.manufacturer || '-'}</span>
+                          </div>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-muted-foreground">Category</span>
+                            <span className="text-right">{detailMedicine.category || '-'}</span>
+                          </div>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-muted-foreground">Unit</span>
+                            <span className="text-right">{detailMedicine.unit || '-'}</span>
+                          </div>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-muted-foreground">Created At</span>
+                            <span className="text-right">
+                              {detailMedicine.created_at ? format(new Date(detailMedicine.created_at), 'PPP') : '-'}
+                            </span>
+                          </div>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-muted-foreground">Current Selling Price</span>
+                            <span className="text-right">
+                              {getCurrentSellingPrice(detailMedicine)
+                                ? formatCurrency(parseFloat(getCurrentSellingPrice(detailMedicine)))
+                                : '-'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="rounded-md border p-4">
+                        <h3 className="mb-3 font-medium">Record Details</h3>
+                        <div className="space-y-2 text-sm">
+                          <div className="flex justify-between gap-4">
+                            <span className="text-muted-foreground">Batch Number</span>
+                            <span className="text-right">
+                              {currentBatch?.batch_number || '-'}
+                            </span>
+                          </div>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-muted-foreground">Quantity</span>
+                            <span className="text-right">
+                              {currentBatch?.quantity ?? '-'}
+                            </span>
+                          </div>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-muted-foreground">Purchase Price</span>
+                            <span className="text-right">
+                              {currentBatch?.purchase_price ? formatCurrency(parseFloat(currentBatch.purchase_price)) : '-'}
+                            </span>
+                          </div>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-muted-foreground">Selling Price</span>
+                            <span className="text-right">
+                              {currentBatch?.selling_price ? formatCurrency(parseFloat(currentBatch.selling_price)) : '-'}
+                            </span>
+                          </div>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-muted-foreground">Manufacture Date</span>
+                            <span className="text-right">
+                              {manufactureDate ? format(new Date(manufactureDate), 'PPP') : '-'}
+                            </span>
+                          </div>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-muted-foreground">Expiry Date</span>
+                            <span className="text-right">
+                              {expiryDate ? format(new Date(expiryDate), 'PPP') : '-'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {detailMedicine.description && (
+                      <div className="rounded-md border bg-gray-50 p-4 text-sm">
+                        <span className="font-medium">Description:</span> {detailMedicine.description}
+                      </div>
+                    )}
+
+                        </>
+                      );
+                    })()}
+                  </div>
+                )}
+              </DialogContent>
+            </Dialog>
           </div>
         </div>
 
@@ -764,22 +919,22 @@ export const StoreKeeperInventoryPage = () => {
                               >
                                 <Eye className="h-4 w-4" />
                               </Button>
-                              <Button 
+                              {/* <Button 
                                 variant="ghost" 
                                 size="icon" 
                                 onClick={() => handleEdit(medicine)}
                                 title="Edit Medicine"
                               >
                                 <Edit className="h-4 w-4" />
-                              </Button>
-                              <Button 
+                              </Button> */}
+                              {/* <Button 
                                 variant="ghost" 
                                 size="icon" 
                                 onClick={() => handleAddStock(medicine)}
                                 title="Add Stock"
                               >
                                 <Plus className="h-4 w-4" />
-                              </Button>
+                              </Button> */}
                               <Button 
                                 variant="ghost" 
                                 size="icon" 

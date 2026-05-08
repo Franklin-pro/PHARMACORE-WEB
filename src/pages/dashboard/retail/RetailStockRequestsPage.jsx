@@ -547,7 +547,7 @@ const handleAdvanceRequest = async (requestId, status) => {
                             <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
                           </TableCell>
                           <TableCell className="max-w-[200px] truncate">
-                            {request.note || request.notes || request.comment || '-'}
+                            {request.note || request.notes || request.decisionNote || '-'}
                           </TableCell>
                           <TableCell className="min-w-[220px]">
                             {actionConfig ? (

@@ -18,12 +18,12 @@ export const STATUS_OPTIONS = [
 
 export const TITLE_OPTIONS_BY_TYPE = {
   bug: [
-    { value: 'System Error', label: 'System Error' },
-    { value: 'Bug Report', label: 'Bug Report' },
+    { value: 'System Error', label: 'System Error — Something is broken' },
+    { value: 'Bug Report', label: 'Bug Report — Unexpected behavior' },
   ],
   feature: [
-    { value: 'Improvement Request', label: 'Improvement Request' },
-    { value: 'Suggestion', label: 'Suggestion' },
+    { value: 'Improvement Request', label: 'Improvement — Make it better' },
+    { value: 'Suggestion', label: 'Suggestion — New idea or feature' },
   ],
 };
 

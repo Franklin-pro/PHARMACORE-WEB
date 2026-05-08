@@ -83,9 +83,8 @@ const roleNavigation = {
     { name: 'Dashboard', path: '/dashboard/storekeeper', icon: LayoutDashboard },
     { name: 'Inventory', path: '/dashboard/storekeeper/inventory', icon: Package },
     { name: 'Add Stock', path: '/dashboard/storekeeper/add-stock', icon: Package },
-    { name: 'Stock Requests', path: '/dashboard/storekeeper/stock-requests', icon: PackageCheck },
     { name: 'Retail Requests', path: '/dashboard/storekeeper/retail-requests', icon: User2 },
-    { name: 'Request', path: '/dashboard/storekeeper/request', icon: History },
+    // { name: 'Request', path: '/dashboard/storekeeper/request', icon: History },
     { name: 'Expiry Alerts', path: '/dashboard/storekeeper/expiry', icon: AlertCircle },
   ],
   PHARMACIST: [

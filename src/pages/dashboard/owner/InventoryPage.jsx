@@ -76,7 +76,17 @@ export const InventoryPage = () => {
   };
 
   const handleDelete = async (medicineId) => {
-    toast.info('Medicine deletion is not available in owner view');
+    try {
+      const res = await ownerService.deleteMedicine(medicineId);
+      if (res.success) {
+        toast.success('Medicine deleted successfully');
+        loadMedicines();
+      } else {
+        toast.error(res.message || 'Failed to delete medicine');
+      }
+    } catch (error) {
+      toast.error('Failed to delete medicine');
+    }
   };
 
   const handleEdit = (medicine) => {
