@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { DashboardLayout } from '../../../components/layout/DashboardLayout';
 import { medicineService } from '../../../services/medicine.service';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/card';
@@ -7,13 +7,10 @@ import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { Textarea } from '../../../components/ui/textarea';
-import { Skeleton } from '../../../components/ui/skeleton';
 import { Package, Plus, ArrowRight, ArrowLeft, Check } from 'lucide-react';
 import { toast } from 'sonner';
-import { storekeeperService } from '../../../services/storekeeper.service';
 
 export const AddStockPage = () => {
-  const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [batchCounter, setBatchCounter] = useState(1);
   const [currentStep, setCurrentStep] = useState(1);
@@ -86,8 +83,7 @@ export const AddStockPage = () => {
 
   const steps = [
     { number: 1, title: 'Medicine Info', description: 'Basic details' },
-    { number: 2, title: 'Stock Details', description: 'Pricing & quantity' },
-    { number: 3, title: 'Supplier Info', description: 'Supplier details' }
+    { number: 2, title: 'Stock Details', description: 'Pricing & quantity' }
   ];
 
   const handleSubmit = async (e) => {
@@ -156,7 +152,7 @@ export const AddStockPage = () => {
   };
 
   const nextStep = () => {
-    if (currentStep < 3) {
+    if (currentStep < steps.length) {
       setCurrentStep(currentStep + 1);
     }
   };
@@ -443,74 +439,6 @@ export const AddStockPage = () => {
                 </div>
               )}
 
-              {/* Step 3: Supplier Information */}
-              {currentStep === 3 && (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <Label>Supplier Name</Label>
-                      <Input
-                        value={formData.supplier_name}
-                        onChange={(e) => setFormData({...formData, supplier_name: e.target.value})}
-                        placeholder="Supplier name"
-                      />
-                    </div>
-                    <div>
-                      <Label>Supplier Phone</Label>
-                      <Input
-                        value={formData.supplier_phone}
-                        onChange={(e) => setFormData({...formData, supplier_phone: e.target.value})}
-                        placeholder="Contact number"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <Label>Supplier Email</Label>
-                      <Input
-                        type="email"
-                        value={formData.supplier_email}
-                        onChange={(e) => setFormData({...formData, supplier_email: e.target.value})}
-                        placeholder="supplier@example.com"
-                      />
-                    </div>
-                    <div>
-                      <Label>Supplier Address</Label>
-                      <Input
-                        value={formData.supplier_address}
-                        onChange={(e) => setFormData({...formData, supplier_address: e.target.value})}
-                        placeholder="Address"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Summary Preview */}
-                  <div className="mt-6 p-4 bg-gray-50 rounded-lg">
-                    <h4 className="font-semibold mb-3">Summary</h4>
-                    <div className="grid grid-cols-2 gap-2 text-sm">
-                      <div className="text-gray-600">Medicine:</div>
-                      <div className="font-medium">{formData.name || '-'}</div>
-                      
-                      <div className="text-gray-600">Category:</div>
-                      <div className="font-medium">{formData.category || '-'}</div>
-                      
-                      <div className="text-gray-600">Unit:</div>
-                      <div className="font-medium">{formData.unit || '-'}</div>
-                      
-                      <div className="text-gray-600">Batch:</div>
-                      <div className="font-medium">{formData.batch_number}</div>
-                      
-                      <div className="text-gray-600">Quantity:</div>
-                      <div className="font-medium">{formData.quantity || '-'}</div>
-                      
-                      <div className="text-gray-600">Selling Price:</div>
-                      <div className="font-medium">{formData.selling_price || '-'}</div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
               {/* Navigation Buttons */}
               <div className="flex gap-4 pt-4">
                 {currentStep > 1 && (
@@ -525,7 +453,7 @@ export const AddStockPage = () => {
                   </Button>
                 )}
                 
-                {currentStep < 3 ? (
+                {currentStep < steps.length ? (
                   <Button
                     type="button"
                     onClick={handleNext}

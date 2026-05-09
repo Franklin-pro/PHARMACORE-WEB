@@ -487,7 +487,7 @@ export const StoreKeeperInventoryPage = () => {
                         </div>
                       </div>
 
-                      <div className="space-y-4 pt-4 border-t">
+                      {/* <div className="space-y-4 pt-4 border-t">
                         <h3 className="font-medium">Supplier Information (Optional)</h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div>
@@ -543,7 +543,7 @@ export const StoreKeeperInventoryPage = () => {
                             </div>
                           </div>
                         </div>
-                      </div>
+                      </div> */}
                     </div>
                   )}
 
