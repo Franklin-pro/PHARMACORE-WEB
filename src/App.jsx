@@ -58,6 +58,10 @@ import useSubscriptionStore from './store/subscription.store';
 import SupportCenter from './pages/dashboard/owner/SupportCenter';
 import AdminSupport from './pages/dashboard/admin/AdminSupport';
 import UserPageAdmin from './pages/dashboard/admin/Users';
+import OwnerPendingRequest from './pages/dashboard/owner/InternalRequest';
+import AccountantPendingRequest from './pages/dashboard/accountant/InternalRequest';
+import PharmacistPendingRequest from './pages/dashboard/pharmacist/InternalRequest';
+import Support from './pages/support';
 
 const APP_TITLE = 'PHARMALINKR-SYSTEM';
 const ROUTE_TITLES = {
@@ -88,12 +92,14 @@ const ROUTE_TITLES = {
   '/dashboard/owner/users': 'Users',
   '/dashboard/owner/subscriptions': 'Subscriptions',
   '/dashboard/owner/support': 'Support',
+  '/dashboard/owner/request': 'Pending Request',
   '/dashboard/owner/settings': 'Settings',
   '/dashboard/accountant': 'Accountant Dashboard',
   '/dashboard/accountant/sales': 'Sales',
   '/dashboard/accountant/reports': 'Reports',
   '/dashboard/accountant/invoices': 'Invoices',
   '/dashboard/accountant/retail-requests': 'Retail Requests',
+  '/dashboard/accountant/request': 'Pending Request',
   '/dashboard/accountant/analytics': 'Analytics',
   '/dashboard/accountant/history': 'History',
   '/dashboard/accountant/expenses': 'Expenses',
@@ -114,6 +120,7 @@ const ROUTE_TITLES = {
   '/dashboard/pharmacist/partial': 'Partial Payments',
   '/dashboard/pharmacist/invoices': 'Invoices',
   '/dashboard/pharmacist/retail-requests': 'Retail Requests',
+  '/dashboard/pharmacist/request': 'Pending Request',
   '/dashboard/pharmacist/expiry': 'Expiry Alerts',
   '/dashboard/retail': 'Retail Dashboard',
   '/dashboard/retail/medicines': 'Medicines',
@@ -263,7 +270,9 @@ function App() {
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/change-password" element={<ChangePassword />} />
         <Route path="/forgot-password" element={<ForgotPassword/>} />
+        <Route path="/support" element={<Support />} />
         <Route path="/unauthorized" element={<Unauthorized />} />
+
         
         {/* Profile route - accessible to all authenticated users */}
         <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
@@ -295,6 +304,7 @@ function App() {
           <Route path="subscriptions" element={<OwnerSubscriptionPage />} />
           <Route path="support" element={<SupportCenter />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="request" element={<OwnerPendingRequest />} />
         </Route>
         
         <Route path="/dashboard/accountant" element={<ProtectedRoute requiredRole="ACCOUNTANT" />}>
@@ -306,6 +316,8 @@ function App() {
           <Route path="analytics" element={<AnalyticsPage />} />
           <Route path="history" element={<History />} />
           <Route path="expenses" element={<ExpensesPage />} />
+          <Route path="request" element={<AccountantPendingRequest />} />
+          <Route path="accountant-request" element={<Navigate to="/dashboard/accountant/request" replace />} />
         </Route>
         
         <Route path="/dashboard/cashier" element={<ProtectedRoute requiredRole="CASHIER" />}>
@@ -333,6 +345,7 @@ function App() {
           <Route path="invoices" element={<InvoicesPage />} />
           <Route path="retail-requests" element={<WholesaleStockRequestsPage />} />
           <Route path="expiry" element={<ExpiryAlertsPage />} />
+          <Route path="request" element={<PharmacistPendingRequest />} />
           <Route path="approvals" element={<Navigate to="/dashboard/pharmacist" replace />} />
         </Route>
 

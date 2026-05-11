@@ -456,7 +456,7 @@ export const Register = () => {
       <div
         className="flex-1 flex items-start justify-center px-5 py-10 relative overflow-y-auto"
         style={{
-          backgroundImage: 'url("https://images.pexels.com/photos/4041389/pexels-photo-4041389.jpeg?auto=compress&cs=tinysrgb&w=1600")',
+          backgroundImage: 'url("https://img.freepik.com/free-vector/hexagon-shapes-green-background_53876-99559.jpg?semt=ais_hybrid&w=740&q=80")',
           backgroundSize: 'cover',
           backgroundPosition: 'center',
         }}

@@ -57,11 +57,26 @@ export const StoreKeeperDashboard = () => {
       const formattedRetailRequests = requestsData.map(request => {
         const items = Array.isArray(request.items) ? request.items : [];
         const totalQuantity = items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
-        const totalValue = items.reduce((sum, item) => {
+        const calculatedTotalValue = items.reduce((sum, item) => {
           const quantity = Number(item.quantity) || 0;
           const unitPrice = Number(item.unitPrice || item.unit_price || 0);
           return sum + quantity * unitPrice;
         }, 0);
+        const totalValue = Number(request.totalAmount || request.total_amount || calculatedTotalValue);
+        const paidAmount = Number(request.paidAmount || request.paid_amount || 0);
+        const declaredPaidAmount = Number(
+          request.declaredPaidAmount ||
+          request.declared_paid_amount ||
+          request.declared_paid ||
+          0
+        );
+        const remainingAmount = Number(
+          request.remainingAmount ||
+          request.remaining_amount ||
+          request.dueAmount ||
+          request.due_amount ||
+          Math.max(0, totalValue - Math.max(paidAmount, declaredPaidAmount))
+        );
         
         return {
           id: request.id,
@@ -76,7 +91,10 @@ export const StoreKeeperDashboard = () => {
           status: request.status,
           paymentOption: request.paymentOption || request.payment_option,
           paymentMethod: request.paymentMethod || request.payment_method,
-          paidAmount: Number(request.paidAmount || request.paid_amount || 0),
+          paidAmount,
+          declaredPaidAmount,
+          remainingAmount,
+          dueDate: request.dueDate || request.due_date,
           createdAt: request.createdAt || request.created_at,
           note: request.note || request.notes || request.comment,
           original: request
@@ -324,7 +342,9 @@ export const StoreKeeperDashboard = () => {
                                 <p className="font-medium">{request.paymentMethod || '-'}</p>
                                 <div className="text-sm mt-1">
                                   <div>Option: {request.paymentOption || '-'}</div>
+                                  <div>Declared: {formatCurrency(request.declaredPaidAmount)}</div>
                                   <div>Paid: {formatCurrency(request.paidAmount)}</div>
+                                  <div>Due: {formatCurrency(request.remainingAmount)}</div>
                                 </div>
                               </div>
                             
@@ -437,6 +457,14 @@ export const StoreKeeperDashboard = () => {
                       <div className="flex justify-between gap-4">
                         <span className="text-muted-foreground">Paid Amount</span>
                         <span className="text-right">{formatCurrency(selectedRequest.paidAmount)}</span>
+                      </div>
+                      <div className="flex justify-between gap-4">
+                        <span className="text-muted-foreground">Declared Paid Amount</span>
+                        <span className="text-right">{formatCurrency(selectedRequest.declaredPaidAmount)}</span>
+                      </div>
+                      <div className="flex justify-between gap-4">
+                        <span className="text-muted-foreground">Remaining Amount</span>
+                        <span className="text-right">{formatCurrency(selectedRequest.remainingAmount)}</span>
                       </div>
                       <div className="flex justify-between gap-4">
                         <span className="text-muted-foreground">Total Quantity</span>

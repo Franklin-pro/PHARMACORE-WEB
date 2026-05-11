@@ -134,6 +134,43 @@ const getRequestTotalQuantity = (request) => {
   return getRequestItems(request).reduce((sum, item) => sum + (Number(item?.quantity) || 0), 0);
 };
 
+const toNumber = (value) => {
+  const amount = Number(value);
+  return Number.isFinite(amount) ? amount : 0;
+};
+
+const getRequestTotalAmount = (request) => {
+  const explicitTotal = toNumber(request?.totalAmount ?? request?.total_amount);
+  if (explicitTotal > 0) return explicitTotal;
+
+  return getRequestItems(request).reduce((sum, item) => {
+    const quantity = toNumber(item?.quantity || item?.requested_quantity);
+    const unitPrice = toNumber(item?.unitPrice || item?.unit_price || item?.price || item?.selling_price);
+    return sum + quantity * unitPrice;
+  }, 0);
+};
+
+const getRequestPaidAmount = (request) =>
+  toNumber(request?.paidAmount ?? request?.paid_amount ?? request?.amountPaid ?? request?.amount_paid);
+
+const getRequestDeclaredPaidAmount = (request) =>
+  toNumber(request?.declaredPaidAmount ?? request?.declared_paid_amount ?? request?.declared_paid);
+
+const getRequestBalancePaymentAmount = (request) =>
+  Math.max(getRequestPaidAmount(request), getRequestDeclaredPaidAmount(request));
+
+const getRequestDueAmount = (request) => {
+  const explicitDue = request?.dueAmount ?? request?.due_amount ?? request?.remainingAmount ?? request?.remaining_amount;
+  const balancePaymentAmount = getRequestBalancePaymentAmount(request);
+  const computedDue = Math.max(0, getRequestTotalAmount(request) - balancePaymentAmount);
+  if (explicitDue !== undefined && explicitDue !== null && explicitDue !== '') {
+    const normalizedDue = toNumber(explicitDue);
+    return balancePaymentAmount > 0 ? Math.min(normalizedDue, computedDue) : normalizedDue;
+  }
+
+  return computedDue;
+};
+
 const RetailStockRequestsPage = () => {
   const tenantId = useAuthStore((state) => state.tenantId);
   const [wholesaleInventory, setWholesaleInventory] = useState([]);
@@ -245,6 +282,15 @@ const RetailStockRequestsPage = () => {
         subtotal: Number(item.subtotal || 0),
         discount: Number(item.discount || 0)
       }));
+      const totalAmount = toNumber(
+        saleData?.totalAmount ??
+        requestItems.reduce((sum, item) => sum + toNumber(item.subtotal || item.quantity * item.unitPrice), 0)
+      );
+      const paymentOption = saleData?.payment_option || 'FULL';
+      const paidAmount = paymentOption === 'FULL'
+        ? totalAmount
+        : Math.min(toNumber(saleData?.paidAmount ?? saleData?.paid_amount), totalAmount);
+      const dueAmount = Math.max(0, toNumber(saleData?.dueAmount ?? saleData?.due_amount ?? totalAmount - paidAmount));
 
       const requestPayload = {
         tenantId,
@@ -252,8 +298,22 @@ const RetailStockRequestsPage = () => {
         items: requestItems,
         medicines: requestItems,
         priority: 'MEDIUM',
+        note: saleData?.notes?.trim() || `Invoice: ${saleData?.invoice_number || ''}`.trim(),
         notes: saleData?.notes?.trim() || `Invoice: ${saleData?.invoice_number || ''}`.trim(),
-        paymentOption: saleData?.payment_option || 'FULL',
+        totalAmount,
+        // total_amount: totalAmount,
+        declaredPaidAmount: paidAmount,
+        declared_paid_amount: paidAmount,
+        paidAmount,
+        // paid_amount: paidAmount,
+        dueAmount,
+        due_amount: dueAmount,
+        remainingAmount: dueAmount,
+        // remaining_amount: dueAmount,
+        dueDate: saleData?.due_date || null,
+        due_date: saleData?.due_date || null,
+        paymentOption,
+        payment_option: paymentOption,
         paymentMethod: saleData?.payment_method || 'CASH',
         payment_method: saleData?.payment_method || 'CASH',
         sourceDepartment: 'RETAIL',
@@ -297,23 +357,7 @@ const handleAdvanceRequest = async (requestId, status) => {
     if (currentStatus === 'AWAITING_PAYMENT') {
       // Find the specific request to get the total amount
       const request = requests.find((r) => r.id === requestId);
-      
-      // Calculate from items: quantity * unit_price
-      const items = getRequestItems(request);
-      const paidAmount = items.reduce((sum, item) => {
-        const quantity = Number(item?.quantity || item?.requested_quantity || 0);
-        // Try different possible price field names
-        const unitPrice = Number(
-          item?.unit_price || 
-          item?.unitPrice || 
-          item?.price || 
-          item?.selling_price || 
-          item?.subtotal_per_unit || 
-          0
-        );
-        const subtotal = quantity * unitPrice;
-        return sum + subtotal;
-      }, 0);
+      const paidAmount = getRequestDueAmount(request) || getRequestTotalAmount(request);
       
       if (!paidAmount || paidAmount <= 0) {
         toast.error('Unable to determine payment amount for this request');
@@ -325,6 +369,7 @@ const handleAdvanceRequest = async (requestId, status) => {
       payload.append('action', actionConfig.approveAction);
       payload.append('note', note);
       payload.append('paidAmount', paidAmount);
+      payload.append('paid_amount', paidAmount);
       payload.append('proof_of_payment', paymentProofFile);
     } else {
       payload = {
@@ -493,6 +538,7 @@ const handleAdvanceRequest = async (requestId, status) => {
                     <TableHead>Request Date</TableHead>
                     <TableHead>Medicine(s)</TableHead>
                     <TableHead>Total Qty</TableHead>
+                    <TableHead>Payment</TableHead>
                     <TableHead>Approved Date</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Notes</TableHead>
@@ -502,13 +548,13 @@ const handleAdvanceRequest = async (requestId, status) => {
                 <TableBody>
                   {loading ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
+                      <TableCell colSpan={8} className="text-center text-muted-foreground py-8">
                         Loading requests...
                       </TableCell>
                     </TableRow>
                   ) : requests.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
+                      <TableCell colSpan={8} className="text-center text-muted-foreground py-8">
                         No requests yet
                       </TableCell>
                     </TableRow>
@@ -541,6 +587,14 @@ const handleAdvanceRequest = async (requestId, status) => {
                           </TableCell>
                           <TableCell>
                             {getRequestTotalQuantity(request)}
+                          </TableCell>
+                          <TableCell>
+                            <div className="text-sm leading-5">
+                              <div>Total: {formatAmount(getRequestTotalAmount(request))}</div>
+                              <div className="text-blue-600">Declared: {formatAmount(getRequestDeclaredPaidAmount(request))}</div>
+                              <div className="text-green-600">Paid: {formatAmount(getRequestPaidAmount(request))}</div>
+                              <div className="text-amber-600">Due: {formatAmount(getRequestDueAmount(request))}</div>
+                            </div>
                           </TableCell>
                           <TableCell>{formatDateAndHour(request.decidedAt)}</TableCell>
                           <TableCell>

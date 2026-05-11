@@ -175,7 +175,7 @@ const css = `
     justify-content: center;
     padding: 40px 32px;
     position: relative;
-    background-image: url('https://images.pexels.com/photos/4041389/pexels-photo-4041389.jpeg?auto=compress&cs=tinysrgb&w=1600');
+    background-image: url('https://img.freepik.com/free-vector/hexagon-shapes-green-background_53876-99559.jpg?semt=ais_hybrid&w=740&q=80');
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;

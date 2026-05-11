@@ -52,6 +52,7 @@ const roleNavigation = {
     { name: 'Retail Requests', path: '/dashboard/owner/retail-requests', icon: User2 },
     { name: 'Notifications', path: '/dashboard/owner/notifications', icon: Bell },
     { name: 'Support Center', path: '/dashboard/owner/support', icon: LifeBuoy },
+     { name: 'Internal Request', path: '/dashboard/owner/request', icon: History },
     { name: 'Settings', path: '/dashboard/owner/settings', icon: Settings },
   ],
   ACCOUNTANT: [
@@ -63,6 +64,7 @@ const roleNavigation = {
     { name: 'Reports', path: '/dashboard/accountant/reports', icon: FileText },
     { name: 'History', path: '/dashboard/accountant/history', icon: History },
     { name: 'Analytics', path: '/dashboard/accountant/analytics', icon: BarChart3 },
+     { name: 'Internal Request', path: '/dashboard/accountant/request', icon: History },
     // { name: 'Billing', path: '/dashboard/accountant/billing', icon: WalletCards },
   ],
   CASHIER: [
@@ -84,7 +86,7 @@ const roleNavigation = {
     { name: 'Inventory', path: '/dashboard/storekeeper/inventory', icon: Package },
     { name: 'Add Stock', path: '/dashboard/storekeeper/add-stock', icon: Package },
     { name: 'Retail Requests', path: '/dashboard/storekeeper/retail-requests', icon: User2 },
-    // { name: 'Request', path: '/dashboard/storekeeper/request', icon: History },
+    { name: 'Internal Request', path: '/dashboard/storekeeper/request', icon: History },
     { name: 'Expiry Alerts', path: '/dashboard/storekeeper/expiry', icon: AlertCircle },
   ],
   PHARMACIST: [
@@ -93,6 +95,8 @@ const roleNavigation = {
     { name: 'History', path: '/dashboard/pharmacist/history', icon: History },
     { name: 'Expiring Medicine', path: '/dashboard/pharmacist/expiry', icon: AlertCircle },
     { name: 'Invoices', path: '/dashboard/pharmacist/invoices', icon: FileText },
+     { name: 'Internal Request', path: '/dashboard/pharmacist/request', icon: History },
+    { name: 'Inventory', path: '/dashboard/pharmacist/inventory', icon: Package },
     { name: 'Retail Requests', path: '/dashboard/pharmacist/retail-requests', icon: User2 },
   ],
   RETAIL: [
