@@ -6,7 +6,6 @@ function Support() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-        {/* Header with Brand */}
         <div className="text-center mb-12">
           <div className="inline-flex items-center justify-center mb-4">
             <div className="h-12 w-12 bg-gradient-to-br from-slate-800 to-slate-700 rounded-xl flex items-center justify-center shadow-lg">
@@ -20,8 +19,6 @@ function Support() {
             Get help with login, password recovery, or reach out to our support team
           </p>
         </div>
-
-        {/* Professional Tabs */}
         <div className="flex justify-center mb-10">
           <div className="bg-slate-100 p-1 rounded-2xl inline-flex gap-1">
             <button
@@ -57,10 +54,8 @@ function Support() {
           </div>
         </div>
 
-        {/* Main Content Card */}
         <div className="bg-white rounded-3xl shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-100">
-          
-          {/* Login Tab */}
+
           {activeTab === 'login' && (
             <div className="p-8 md:p-10">
               <div className="flex items-center gap-3 mb-6">
@@ -163,8 +158,6 @@ function Support() {
               </div>
             </div>
           )}
-
-          {/* Forgot Password Tab */}
           {activeTab === 'forgot' && (
             <div className="p-8 md:p-10">
               <div className="flex items-center gap-3 mb-6">
@@ -249,7 +242,6 @@ function Support() {
           )}
         </div>
 
-        {/* Professional Contact Footer */}
         <footer className="mt-12 bg-white rounded-2xl shadow-lg shadow-slate-200/50 border border-slate-100 overflow-hidden">
           <div className="grid md:grid-cols-4 gap-6 p-8">
             <div className="text-center group">
