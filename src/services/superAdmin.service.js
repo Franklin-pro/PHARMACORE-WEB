@@ -58,7 +58,7 @@ const superAdminService = {
   },
 
   createPlan: async (data) => {
-    return await api.post('/super-admin/plans', data);
+    return await api.post('/super-admin/plans/', data);
   },
 
   updatePlan: async (id, data) => {

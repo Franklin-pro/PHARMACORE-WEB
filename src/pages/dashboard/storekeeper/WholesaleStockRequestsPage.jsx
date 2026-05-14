@@ -7,7 +7,7 @@ import { Badge } from '../../../components/ui/badge';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
-import { AlertCircle, CheckCircle, MessageCircle, RefreshCw } from 'lucide-react';
+import { AlertCircle, CheckCircle, FileText, MessageCircle, Paperclip, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { stockService } from '../../../services/stock.service';
 import { useAuth } from '../../../hooks/useAuth';
@@ -110,6 +110,9 @@ const formatRequestPrice = (value) => {
 };
 
 const getRequestTotalPrice = (request) => {
+  const explicitTotal = Number(request?.totalAmount ?? request?.total_amount);
+  if (Number.isFinite(explicitTotal) && explicitTotal > 0) return explicitTotal;
+
   const items = getRequestItems(request);
 
   if (items.length > 0) {
@@ -123,6 +126,32 @@ const getRequestTotalPrice = (request) => {
   const quantity = Number(request?.quantity || request?.requested_quantity || 0);
   const unitPrice = Number(request?.unitPrice || request?.unit_price || request?.price || 0);
   return quantity * unitPrice;
+};
+
+const getRequestPaidAmount = (request) => {
+  const confirmedAmount = Number(request?.paidAmount ?? request?.paid_amount ?? request?.amountPaid ?? request?.amount_paid);
+  return Number.isFinite(confirmedAmount) ? confirmedAmount : 0;
+};
+
+const getRequestDeclaredPaidAmount = (request) => {
+  const declaredAmount = Number(request?.declaredPaidAmount ?? request?.declared_paid_amount ?? request?.declared_paid);
+  return Number.isFinite(declaredAmount) ? declaredAmount : 0;
+};
+
+const getRequestBalancePaymentAmount = (request) =>
+  Math.max(getRequestPaidAmount(request), getRequestDeclaredPaidAmount(request));
+
+const getRequestDueAmount = (request) => {
+  const explicitDue = request?.dueAmount ?? request?.due_amount ?? request?.remainingAmount ?? request?.remaining_amount;
+  const balancePaymentAmount = getRequestBalancePaymentAmount(request);
+  const computedDue = Math.max(0, getRequestTotalPrice(request) - balancePaymentAmount);
+  if (explicitDue !== undefined && explicitDue !== null && explicitDue !== '') {
+    const amount = Number(explicitDue);
+    const normalizedDue = Number.isFinite(amount) ? amount : 0;
+    return balancePaymentAmount > 0 ? Math.min(normalizedDue, computedDue) : normalizedDue;
+  }
+
+  return computedDue;
 };
 
 const getRequestDisplayValue = (...values) => {
@@ -436,6 +465,24 @@ const WholesaleStockRequestsPage = () => {
                     <span className="text-muted-foreground">total price</span>
                     <span className="font-medium text-right">
                       {formatCurrency(getRequestTotalPrice(approveDialogRequest))}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-4 text-sm">
+                    <span className="text-muted-foreground">Declared amount</span>
+                    <span className="font-medium text-right text-blue-600">
+                      {formatCurrency(getRequestDeclaredPaidAmount(approveDialogRequest))}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-4 text-sm">
+                    <span className="text-muted-foreground">Paid amount</span>
+                    <span className="font-medium text-right text-green-600">
+                      {formatCurrency(getRequestPaidAmount(approveDialogRequest))}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-4 text-sm">
+                    <span className="text-muted-foreground">Due amount</span>
+                    <span className="font-medium text-right text-amber-600">
+                      {formatCurrency(getRequestDueAmount(approveDialogRequest))}
                     </span>
                   </div>
                   <div className="flex justify-between gap-4 text-sm">

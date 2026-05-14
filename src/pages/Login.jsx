@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { decodeJwt } from '../utils/decodeJwt';
 import { UpgradeModal } from '../components/ui/UpgradeModal';
+import bgImage from '../../src/assets/third_screen.png';
 
 /* ─── tiny helpers ────────────────────────────────────────── */
 const generateAvatarColor = (email) => {
@@ -143,7 +144,7 @@ function BrandPanel() {
       {/* grid texture */}
       <div
         className="absolute inset-0 opacity-[0.04]"
-        style={{ backgroundImage: 'linear-gradient(rgba(110,231,183,1) 1px, transparent 1px), linear-gradient(90deg, rgba(110,231,183,1) 1px, transparent 1px)', backgroundSize: '48px 48px' }}
+        style={{ backgroundImage: ' linear-gradient(rgba(110,231,183,1) 1px, transparent 1px), linear-gradient(90deg, rgba(110,231,183,1) 1px, transparent 1px)', backgroundSize: '48px 48px' }}
       />
       {/* glow blobs */}
       <div className="absolute -top-40 -right-40 w-[500px] h-[500px] rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
@@ -533,7 +534,7 @@ export const Login = () => {
         {/* ── Right panel with background image ────────────────── */}
         <div className="flex-1 flex items-center justify-center px-5 py-12 relative overflow-hidden"
           style={{
-            backgroundImage: 'url("https://images.pexels.com/photos/4041389/pexels-photo-4041389.jpeg?auto=compress&cs=tinysrgb&w=1600")',
+            backgroundImage: `url(https://img.freepik.com/free-vector/hexagon-shapes-green-background_53876-99559.jpg?semt=ais_hybrid&w=740&q=80`,
             backgroundSize: 'cover',
             backgroundPosition: 'center',
             backgroundRepeat: 'no-repeat'

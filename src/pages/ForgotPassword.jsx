@@ -175,7 +175,7 @@ const css = `
     justify-content: center;
     padding: 40px 32px;
     position: relative;
-    background-image: url('https://images.pexels.com/photos/4041389/pexels-photo-4041389.jpeg?auto=compress&cs=tinysrgb&w=1600');
+    background-image: url('https://img.freepik.com/free-vector/hexagon-shapes-green-background_53876-99559.jpg?semt=ais_hybrid&w=740&q=80');
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
@@ -782,7 +782,7 @@ const ForgotPassword = () => {
   const handleEmailSubmit = async (e) => {
     e.preventDefault(); setError(''); setSuccess(''); setLoading(true);
     try {
-      const res = await fetch('https://api.pharmalinkr.com/api/forgot-password/', {
+      const res = await fetch('http://127.0.0.1:8000/api/forgot-password/', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
       });
       const d = await res.json();
@@ -796,7 +796,7 @@ const ForgotPassword = () => {
     try {
       const val = otp.join('');
       if (val.length !== 6) throw new Error('Enter the complete 6-digit code');
-      const res = await fetch('https://api.pharmalinkr.com/api/auth/verify-otp/', {
+      const res = await fetch('http://127.0.0.1:8000/api/auth/verify-otp/', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, otp: val }),
       });
       const d = await res.json();
@@ -813,7 +813,7 @@ const ForgotPassword = () => {
     try {
       const token = localStorage.getItem('resetToken');
       if (!token) throw new Error('Session expired. Please start over.');
-      const res = await fetch('https://api.pharmalinkr.com/api/auth/reset-password/', {
+      const res = await fetch('http://127.0.0.1:8000/api/auth/reset-password/', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ resetToken: token, newPassword: password }),
       });
       const d = await res.json();
@@ -835,7 +835,7 @@ const ForgotPassword = () => {
   const resendOtp = async () => {
     if (!canResend) return; setLoading(true); setError('');
     try {
-      const res = await fetch('https://api.pharmalinkr.com/api/forgot-password/', {
+      const res = await fetch('http://127.0.0.1:8000/api/forgot-password/', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
       });
       const d = await res.json();
