@@ -61,7 +61,7 @@ import UserPageAdmin from './pages/dashboard/admin/Users';
 import OwnerPendingRequest from './pages/dashboard/owner/InternalRequest';
 import AccountantPendingRequest from './pages/dashboard/accountant/InternalRequest';
 import PharmacistPendingRequest from './pages/dashboard/pharmacist/InternalRequest';
-import Support from './pages/support';
+import Support from './pages/Support';
 
 const APP_TITLE = 'PHARMALINKR-SYSTEM';
 const ROUTE_TITLES = {
