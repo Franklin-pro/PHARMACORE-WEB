@@ -1091,7 +1091,7 @@ const ForgotPassword = () => {
             </div>
 
             <div className="fp-support">
-              Need help? <a href="/support">Contact Support</a>
+              {/* Need help? <a href="/support">Contact Support</a> */}
             </div>
           </div>
         </div>
