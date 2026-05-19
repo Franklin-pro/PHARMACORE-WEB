@@ -98,7 +98,6 @@ export const SalesPage = () => {
           : 0,
         uniqueCustomers: new Set(salesData.map(sale => sale.customerName).filter(Boolean)).size
       };
-      console.log('Sales summary:', summary);
       
       // Process daily trend data
       const dailyTrend = dailyTrendResponse || {

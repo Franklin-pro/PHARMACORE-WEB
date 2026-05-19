@@ -423,438 +423,437 @@ const WholesaleStockRequestsPage = () => {
           </CardContent>
         </Card>
 
-        <Dialog
-          open={Boolean(approveDialogRequest)}
-          onOpenChange={(open) => {
-            if (!open && !approvingRequestId) {
-              setApproveDialogRequest(null);
-            }
-          }}
-        >
-          <DialogContent className="sm:max-w-7xl">
-            <DialogHeader>
-              <DialogTitle>Confirm Approval</DialogTitle>
-            </DialogHeader>
-            {approveDialogRequest && (
-              <div className="space-y-4">
-                <div className="rounded-lg border bg-muted/30 p-4 space-y-2">
-                  <div className="flex justify-between gap-4 text-sm">
-                    <span className="text-muted-foreground">Medicine</span>
+    <Dialog
+  open={Boolean(approveDialogRequest)}
+  onOpenChange={(open) => {
+    if (!open && !approvingRequestId) {
+      setApproveDialogRequest(null);
+    }
+  }}
+>
+  <DialogContent className="sm:max-w-7xl max-h-[90vh] flex flex-col p-0">
+    <DialogHeader className="px-6 pt-6 pb-4 border-b flex-shrink-0">
+      <DialogTitle>Confirm Approval</DialogTitle>
+    </DialogHeader>
+    
+    <div className="flex-1 overflow-y-auto px-6 py-4">
+      {approveDialogRequest && (
+        <div className="space-y-4">
+          <div className="rounded-lg border bg-muted/30 p-4 space-y-2">
+            <div className="flex justify-between gap-4 text-sm flex-wrap">
+              <span className="text-muted-foreground">Medicine</span>
+              <span className="font-medium text-right">
+                {getRequestMedicineSummary(approveDialogRequest)}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4 text-sm flex-wrap">
+              <span className="text-muted-foreground">Quantity</span>
+              <span className="font-medium">
+                {getRequestTotalQuantity(approveDialogRequest)}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4 text-sm flex-wrap">
+              <span className="text-muted-foreground">Requested By</span>
+              <span className="font-medium text-right">
+                {getRequestDisplayValue(
+                  approveDialogRequest.requestedByName,
+                  approveDialogRequest.requested_by_name,
+                  approveDialogRequest.requestedBy,
+                  approveDialogRequest.requested_by
+                )}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4 text-sm flex-wrap">
+              <span className="text-muted-foreground">total price</span>
+              <span className="font-medium text-right">
+                {formatCurrency(getRequestTotalPrice(approveDialogRequest))}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4 text-sm flex-wrap">
+              <span className="text-muted-foreground">Declared amount</span>
+              <span className="font-medium text-right text-blue-600">
+                {formatCurrency(getRequestDeclaredPaidAmount(approveDialogRequest))}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4 text-sm flex-wrap">
+              <span className="text-muted-foreground">Paid amount</span>
+              <span className="font-medium text-right text-green-600">
+                {formatCurrency(getRequestPaidAmount(approveDialogRequest))}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4 text-sm flex-wrap">
+              <span className="text-muted-foreground">Due amount</span>
+              <span className="font-medium text-right text-amber-600">
+                {formatCurrency(getRequestDueAmount(approveDialogRequest))}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4 text-sm flex-wrap">
+              <span className="text-muted-foreground">Status</span>
+              <Badge variant={getRetailRequestStatusMeta(normalizeRetailRequestStatus(approveDialogRequest.status)).variant}>
+                {getRetailRequestStatusMeta(normalizeRetailRequestStatus(approveDialogRequest.status)).label}
+              </Badge>
+            </div>
+          </div>
+
+          {normalizeRetailRequestStatus(approveDialogRequest.status) === 'OWNER_APPROVED' && (
+            <div className="space-y-3 rounded-lg border p-4">
+              <div>
+                <h3 className="text-sm font-semibold">Owner Approval Review</h3>
+                <p className="text-xs text-muted-foreground">
+                  Review the approved request details before confirming stock availability.
+                </p>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="rounded-md border bg-muted/20 p-3 space-y-2 text-sm">
+                  <div className="flex justify-between gap-3 flex-wrap">
+                    <span className="text-muted-foreground">Retail Tenant</span>
                     <span className="font-medium text-right">
-                      {getRequestMedicineSummary(approveDialogRequest)}
+                      {getRequestDisplayValue(approveDialogRequest.tenantName, approveDialogRequest.tenant_name)}
                     </span>
                   </div>
-                  <div className="flex justify-between gap-4 text-sm">
-                    <span className="text-muted-foreground">Quantity</span>
-                    <span className="font-medium">
-                      {getRequestTotalQuantity(approveDialogRequest)}
+                  <div className="flex justify-between gap-3 flex-wrap">
+                    <span className="text-muted-foreground">Wholesale Tenant</span>
+                    <span className="font-medium text-right">
+                      {getRequestDisplayValue(
+                        approveDialogRequest.wholesaleTenantName,
+                        approveDialogRequest.wholesale_tenant_name
+                      )}
                     </span>
                   </div>
-                  <div className="flex justify-between gap-4 text-sm">
+                  <div className="flex justify-between gap-3 flex-wrap">
                     <span className="text-muted-foreground">Requested By</span>
                     <span className="font-medium text-right">
                       {getRequestDisplayValue(
                         approveDialogRequest.requestedByName,
-                        approveDialogRequest.requested_by_name,
-                        approveDialogRequest.requestedBy,
-                        approveDialogRequest.requested_by
+                        approveDialogRequest.requested_by_name
                       )}
                     </span>
                   </div>
-                  <div className="flex justify-between gap-4 text-sm">
-                    <span className="text-muted-foreground">total price</span>
+                  <div className="flex justify-between gap-3 flex-wrap">
+                    <span className="text-muted-foreground">Created At</span>
                     <span className="font-medium text-right">
-                      {formatCurrency(getRequestTotalPrice(approveDialogRequest))}
+                      {formatRequestDateTime(
+                        approveDialogRequest.createdAt || approveDialogRequest.created_at
+                      )}
                     </span>
-                  </div>
-                  <div className="flex justify-between gap-4 text-sm">
-                    <span className="text-muted-foreground">Declared amount</span>
-                    <span className="font-medium text-right text-blue-600">
-                      {formatCurrency(getRequestDeclaredPaidAmount(approveDialogRequest))}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-4 text-sm">
-                    <span className="text-muted-foreground">Paid amount</span>
-                    <span className="font-medium text-right text-green-600">
-                      {formatCurrency(getRequestPaidAmount(approveDialogRequest))}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-4 text-sm">
-                    <span className="text-muted-foreground">Due amount</span>
-                    <span className="font-medium text-right text-amber-600">
-                      {formatCurrency(getRequestDueAmount(approveDialogRequest))}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-4 text-sm">
-                    <span className="text-muted-foreground">Status</span>
-                    <Badge variant={getRetailRequestStatusMeta(normalizeRetailRequestStatus(approveDialogRequest.status)).variant}>
-                      {getRetailRequestStatusMeta(normalizeRetailRequestStatus(approveDialogRequest.status)).label}
-                    </Badge>
                   </div>
                 </div>
 
-                {normalizeRetailRequestStatus(approveDialogRequest.status) === 'OWNER_APPROVED' && (
-                  <div className="space-y-3 rounded-lg border p-4">
-                    <div>
-                      <h3 className="text-sm font-semibold">Owner Approval Review</h3>
-                      <p className="text-xs text-muted-foreground">
-                        Review the approved request details before confirming stock availability.
+                <div className="rounded-md border bg-muted/20 p-3 space-y-2 text-sm">
+                  <div className="flex justify-between gap-3 flex-wrap">
+                    <span className="text-muted-foreground">Decision By</span>
+                    <span className="font-medium text-right">
+                      {getRequestDisplayValue(
+                        approveDialogRequest.decidedByName,
+                        approveDialogRequest.decided_by_name,
+                        approveDialogRequest.decidedBy,
+                        approveDialogRequest.decided_by
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3 flex-wrap">
+                    <span className="text-muted-foreground">Decision Time</span>
+                    <span className="font-medium text-right">
+                      {formatRequestDateTime(
+                        approveDialogRequest.decidedAt || approveDialogRequest.decided_at
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3 flex-wrap">
+                    <span className="text-muted-foreground">Owner Note</span>
+                    <span className="font-medium text-right">
+                      {getRequestDisplayValue(
+                        approveDialogRequest.decisionNote,
+                        approveDialogRequest.decision_note
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3 flex-wrap">
+                    <span className="text-muted-foreground">Request Note</span>
+                    <span className="font-medium text-right">
+                      {getRequestDisplayValue(
+                        approveDialogRequest.note,
+                        approveDialogRequest.notes,
+                        approveDialogRequest.comment
+                      )}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-md border overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Medicine</TableHead>
+                      <TableHead>Generic</TableHead>
+                      <TableHead>Batch</TableHead>
+                      <TableHead>Qty</TableHead>
+                      <TableHead>Unit</TableHead>
+                      <TableHead>Unit Price</TableHead>
+                      <TableHead>Expiry</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {getRequestItems(approveDialogRequest).length > 0 ? (
+                      getRequestItems(approveDialogRequest).map((item, index) => (
+                        <TableRow key={item?.id || item?.medicineId || item?.medicine_id || index}>
+                          <TableCell className="font-medium">
+                            {getRequestDisplayValue(
+                              item?.medicineName,
+                              item?.medicine_name,
+                              item?.brand_name,
+                              item?.brandName
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {getRequestDisplayValue(item?.genericName, item?.generic_name)}
+                          </TableCell>
+                          <TableCell>
+                            {getRequestDisplayValue(item?.batchNumber, item?.batch_number)}
+                          </TableCell>
+                          <TableCell>{Number(item?.quantity || 0)}</TableCell>
+                          <TableCell>
+                            {getRequestDisplayValue(item?.unit)}
+                          </TableCell>
+                          <TableCell>
+                            {formatCurrency(item?.unitPrice || item?.unit_price || item?.price)}
+                          </TableCell>
+                          <TableCell>
+                            {item?.expiryDate || item?.expiry_date
+                              ? new Date(item?.expiryDate || item?.expiry_date).toLocaleDateString()
+                              : '-'}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    ) : (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center text-muted-foreground">
+                          No medicine items were attached to this request.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          )}
+
+          {normalizeRetailRequestStatus(approveDialogRequest.status) === 'PAID_PENDING_CONFIRMATION' && (
+            <div className="space-y-4 rounded-xl border bg-white p-5 shadow-sm">
+              <div className="flex items-start gap-3 pb-2 border-b flex-wrap">
+                <div className="rounded-full bg-amber-50 p-2">
+                  <MessageCircle className="h-4 w-4 text-amber-600" />
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-sm font-semibold text-gray-900">Payment Confirmation Required</h3>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Review the payment details and proof before confirming this request
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 bg-gray-50 rounded-lg p-3">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-xs font-medium text-gray-700 uppercase tracking-wide">Payment Message</span>
+                  <span className="inline-flex items-center rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-medium text-blue-700">
+                    From Customer
+                  </span>
+                </div>
+                <p className="text-sm text-gray-900 leading-relaxed break-words">
+                  {getRequestDisplayValue(approveDialogRequest.note, approveDialogRequest.decisionNote, approveDialogRequest.comment) || "No payment message provided"}
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-baseline justify-between flex-wrap gap-2">
+                  <div>
+                    <h4 className="text-sm font-semibold text-gray-900">Payment Proof</h4>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Verify the uploaded proof matches the transaction
+                    </p>
+                  </div>
+                  {getRequestPaymentProofUrl(approveDialogRequest) && (
+                    <Badge variant="secondary" className="text-[10px]">
+                      Attachment
+                    </Badge>
+                  )}
+                </div>
+
+                {getRequestPaymentProofUrl(approveDialogRequest) ? (
+                  <div className="space-y-3">
+                    <div className="overflow-hidden rounded-lg border bg-gray-50">
+                      {isImageProof(getRequestPaymentProofUrl(approveDialogRequest)) ? (
+                        <button
+                          type="button"
+                          className="relative group w-full cursor-pointer"
+                          onClick={() => window.open(getRequestPaymentProofUrl(approveDialogRequest), '_blank', 'noopener,noreferrer')}
+                        >
+                          <img
+                            src={getRequestPaymentProofUrl(approveDialogRequest)}
+                            alt="Payment proof preview"
+                            className="max-h-[320px] w-full object-contain bg-gray-100"
+                          />
+                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <span className="text-white text-sm font-medium bg-black/60 px-3 py-1.5 rounded-md">
+                              Click to enlarge
+                            </span>
+                          </div>
+                        </button>
+                      ) : (
+                        <div className="flex flex-col items-center justify-center gap-2 py-12 px-4">
+                          <FileText className="h-10 w-10 text-gray-400" />
+                          <p className="text-sm text-gray-500">Preview not available for this file type</p>
+                          <Button
+                            type="button"
+                            variant="link"
+                            size="sm"
+                            onClick={() => window.open(getRequestPaymentProofUrl(approveDialogRequest), '_blank', 'noopener,noreferrer')}
+                          >
+                            Open in new tab →
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between rounded-lg border bg-white p-3 flex-wrap gap-3">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="rounded-md bg-gray-100 p-2 flex-shrink-0">
+                          <Paperclip className="h-4 w-4 text-gray-500" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-gray-900 truncate">
+                            {getRequestPaymentProofName(approveDialogRequest)}
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            Click to review the original file
+                          </p>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => window.open(getRequestPaymentProofUrl(approveDialogRequest), '_blank', 'noopener,noreferrer')}
+                        className="flex-shrink-0"
+                      >
+                        Open File
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed bg-gray-50 py-8 px-4">
+                    <AlertCircle className="h-8 w-8 text-gray-400" />
+                    <div className="text-center">
+                      <p className="text-sm font-medium text-gray-700">No proof of payment uploaded</p>
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        The customer hasn't provided any proof for this transaction
                       </p>
-                    </div>
-
-                    <div className="grid gap-3 md:grid-cols-2">
-                      <div className="rounded-md border bg-muted/20 p-3 space-y-2 text-sm">
-                        <div className="flex justify-between gap-3">
-                          <span className="text-muted-foreground">Retail Tenant</span>
-                          <span className="font-medium text-right">
-                            {getRequestDisplayValue(approveDialogRequest.tenantName, approveDialogRequest.tenant_name)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between gap-3">
-                          <span className="text-muted-foreground">Wholesale Tenant</span>
-                          <span className="font-medium text-right">
-                            {getRequestDisplayValue(
-                              approveDialogRequest.wholesaleTenantName,
-                              approveDialogRequest.wholesale_tenant_name
-                            )}
-                          </span>
-                        </div>
-                        <div className="flex justify-between gap-3">
-                          <span className="text-muted-foreground">Requested By</span>
-                          <span className="font-medium text-right">
-                            {getRequestDisplayValue(
-                              approveDialogRequest.requestedByName,
-                              approveDialogRequest.requested_by_name
-                            )}
-                          </span>
-                        </div>
-                        <div className="flex justify-between gap-3">
-                          <span className="text-muted-foreground">Created At</span>
-                          <span className="font-medium text-right">
-                            {formatRequestDateTime(
-                              approveDialogRequest.createdAt || approveDialogRequest.created_at
-                            )}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="rounded-md border bg-muted/20 p-3 space-y-2 text-sm">
-                        <div className="flex justify-between gap-3">
-                          <span className="text-muted-foreground">Decision By</span>
-                          <span className="font-medium text-right">
-                            {getRequestDisplayValue(
-                              approveDialogRequest.decidedByName,
-                              approveDialogRequest.decided_by_name,
-                              approveDialogRequest.decidedBy,
-                              approveDialogRequest.decided_by
-                            )}
-                          </span>
-                        </div>
-                        <div className="flex justify-between gap-3">
-                          <span className="text-muted-foreground">Decision Time</span>
-                          <span className="font-medium text-right">
-                            {formatRequestDateTime(
-                              approveDialogRequest.decidedAt || approveDialogRequest.decided_at
-                            )}
-                          </span>
-                        </div>
-                        <div className="flex justify-between gap-3">
-                          <span className="text-muted-foreground">Owner Note</span>
-                          <span className="font-medium text-right">
-                            {getRequestDisplayValue(
-                              approveDialogRequest.decisionNote,
-                              approveDialogRequest.decision_note
-                            )}
-                          </span>
-                        </div>
-                        <div className="flex justify-between gap-3">
-                          <span className="text-muted-foreground">Request Note</span>
-                          <span className="font-medium text-right">
-                            {getRequestDisplayValue(
-                              approveDialogRequest.note,
-                              approveDialogRequest.notes,
-                              approveDialogRequest.comment
-                            )}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="rounded-md border">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Medicine</TableHead>
-                            <TableHead>Generic</TableHead>
-                            <TableHead>Batch</TableHead>
-                            <TableHead>Qty</TableHead>
-                            <TableHead>Unit</TableHead>
-                            <TableHead>Unit Price</TableHead>
-                            <TableHead>Expiry</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {getRequestItems(approveDialogRequest).length > 0 ? (
-                            getRequestItems(approveDialogRequest).map((item, index) => (
-                              <TableRow key={item?.id || item?.medicineId || item?.medicine_id || index}>
-                                <TableCell className="font-medium">
-                                  {getRequestDisplayValue(
-                                    item?.medicineName,
-                                    item?.medicine_name,
-                                    item?.brand_name,
-                                    item?.brandName
-                                  )}
-                                </TableCell>
-                                <TableCell>
-                                  {getRequestDisplayValue(item?.genericName, item?.generic_name)}
-                                </TableCell>
-                                <TableCell>
-                                  {getRequestDisplayValue(item?.batchNumber, item?.batch_number)}
-                                </TableCell>
-                                <TableCell>{Number(item?.quantity || 0)}</TableCell>
-                                <TableCell>
-                                  {getRequestDisplayValue(item?.unit)}
-                                </TableCell>
-                                <TableCell>
-                                  {formatCurrency(item?.unitPrice || item?.unit_price || item?.price)}
-                                </TableCell>
-                                <TableCell>
-                                  {item?.expiryDate || item?.expiry_date
-                                    ? new Date(item?.expiryDate || item?.expiry_date).toLocaleDateString()
-                                    : '-'}
-                                </TableCell>
-                              </TableRow>
-                            ))
-                          ) : (
-                            <TableRow>
-                              <TableCell colSpan={7} className="text-center text-muted-foreground">
-                                No medicine items were attached to this request.
-                              </TableCell>
-                            </TableRow>
-                          )}
-                        </TableBody>
-                      </Table>
                     </div>
                   </div>
                 )}
+              </div>
 
-                <p className="text-sm text-muted-foreground">
-                  This will submit the configured workflow action for this role and move the request to the next backend-managed step.
-                </p>
-
-           {normalizeRetailRequestStatus(approveDialogRequest.status) === 'PAID_PENDING_CONFIRMATION' && (
-  <div className="space-y-4 rounded-xl border bg-white p-5 shadow-sm">
-    {/* Header Section */}
-    <div className="flex items-start gap-3 pb-2 border-b">
-      <div className="rounded-full bg-amber-50 p-2">
-        <MessageCircle className="h-4 w-4 text-amber-600" />
-      </div>
-      <div className="flex-1">
-        <h3 className="text-sm font-semibold text-gray-900">Payment Confirmation Required</h3>
-        <p className="text-xs text-gray-500 mt-0.5">
-          Review the payment details and proof before confirming this request
-        </p>
-      </div>
-    </div>
-
-    {/* Payment Message Section */}
-    <div className="space-y-1.5 bg-gray-50 rounded-lg p-3">
-      <div className="flex items-center gap-1.5">
-        <span className="text-xs font-medium text-gray-700 uppercase tracking-wide">Payment Message</span>
-        <span className="inline-flex items-center rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-medium text-blue-700">
-          From Customer
-        </span>
-      </div>
-      <p className="text-sm text-gray-900 leading-relaxed">
-        {getRequestDisplayValue(approveDialogRequest.note, approveDialogRequest.decisionNote, approveDialogRequest.comment) || "No payment message provided"}
-      </p>
-    </div>
-
-    {/* Payment Proof Section */}
-    <div className="space-y-3">
-      <div className="flex items-baseline justify-between">
-        <div>
-          <h4 className="text-sm font-semibold text-gray-900">Payment Proof</h4>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Verify the uploaded proof matches the transaction
-          </p>
-        </div>
-        {getRequestPaymentProofUrl(approveDialogRequest) && (
-          <Badge variant="secondary" className="text-[10px]">
-            Attachment
-          </Badge>
-        )}
-      </div>
-
-      {getRequestPaymentProofUrl(approveDialogRequest) ? (
-        <div className="space-y-3">
-          {/* Preview Area */}
-          <div className="overflow-hidden rounded-lg border bg-gray-50">
-            {isImageProof(getRequestPaymentProofUrl(approveDialogRequest)) ? (
-              <button
-                type="button"
-                className="relative group w-full cursor-pointer"
-                onClick={() => window.open(getRequestPaymentProofUrl(approveDialogRequest), '_blank', 'noopener,noreferrer')}
-              >
-                <img
-                  src={getRequestPaymentProofUrl(approveDialogRequest)}
-                  alt="Payment proof preview"
-                  className="max-h-[320px] w-full object-contain bg-gray-100"
-                />
-                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                  <span className="text-white text-sm font-medium bg-black/60 px-3 py-1.5 rounded-md">
-                    Click to enlarge
-                  </span>
+              <div className="rounded-md bg-blue-50 p-3">
+                <div className="flex gap-2 text-xs text-blue-800">
+                  <CheckCircle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
+                  <span>After reviewing, confirm the payment has been received to proceed with the request.</span>
                 </div>
-              </button>
-            ) : (
-              <div className="flex flex-col items-center justify-center gap-2 py-12 px-4">
-                <FileText className="h-10 w-10 text-gray-400" />
-                <p className="text-sm text-gray-500">Preview not available for this file type</p>
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  onClick={() => window.open(getRequestPaymentProofUrl(approveDialogRequest), '_blank', 'noopener,noreferrer')}
-                >
-                  Open in new tab →
-                </Button>
-              </div>
-            )}
-          </div>
-
-          {/* File Info Card */}
-          <div className="flex items-center justify-between rounded-lg border bg-white p-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="rounded-md bg-gray-100 p-2 flex-shrink-0">
-                <Paperclip className="h-4 w-4 text-gray-500" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-gray-900 truncate">
-                  {getRequestPaymentProofName(approveDialogRequest)}
-                </p>
-                <p className="text-xs text-gray-500">
-                  Click to review the original file
-                </p>
               </div>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => window.open(getRequestPaymentProofUrl(approveDialogRequest), '_blank', 'noopener,noreferrer')}
-              className="flex-shrink-0"
-            >
-              Open File
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed bg-gray-50 py-8 px-4">
-          <AlertCircle className="h-8 w-8 text-gray-400" />
-          <div className="text-center">
-            <p className="text-sm font-medium text-gray-700">No proof of payment uploaded</p>
-            <p className="text-xs text-gray-500 mt-0.5">
-              The customer hasn't provided any proof for this transaction
-            </p>
-          </div>
+          )}
+
+          {normalizeRetailRequestStatus(approveDialogRequest.status) === 'STOCK_CONFIRMED' && (
+            <div className="space-y-3 rounded-lg border p-4">
+              <div>
+                <h3 className="text-sm font-semibold">Medicine Details Review</h3>
+                <p className="text-xs text-muted-foreground">
+                  Review the requested medicines and quantities before pharmacist approval.
+                </p>
+              </div>
+
+              <div className="rounded-md border overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Medicine</TableHead>
+                      <TableHead>Generic</TableHead>
+                      <TableHead>Batch</TableHead>
+                      <TableHead>Qty</TableHead>
+                      <TableHead>Unit Price</TableHead>
+                      <TableHead>Expiry</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {getRequestItems(approveDialogRequest).length > 0 ? (
+                      getRequestItems(approveDialogRequest).map((item, index) => (
+                        <TableRow key={item?.id || item?.medicineId || item?.medicine_id || index}>
+                          <TableCell className="font-medium">
+                            {item?.medicineName ||
+                              item?.medicine_name ||
+                              item?.brand_name ||
+                              item?.brandName ||
+                              `Medicine #${item?.medicineId || item?.medicine_id || '-'}`}
+                          </TableCell>
+                          <TableCell>
+                            {item?.generic_name || item?.genericName || '-'}
+                          </TableCell>
+                          <TableCell>
+                            {item?.batch_number || item?.batchNumber || '-'}
+                          </TableCell>
+                          <TableCell>
+                            {Number(item?.quantity || 0)}
+                          </TableCell>
+                          <TableCell>
+                            {formatCurrency(item?.unitPrice || item?.unit_price || item?.price)}
+                          </TableCell>
+                          <TableCell>
+                            {item?.expiry_date || item?.expiryDate
+                              ? new Date(item?.expiry_date || item?.expiryDate).toLocaleDateString()
+                              : '-'}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    ) : (
+                      <TableRow>
+                        <TableCell colSpan={6} className="text-center text-muted-foreground">
+                          No medicine details were included on this request.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          )}
+
+          <p className="text-sm text-muted-foreground">
+            This will submit the configured workflow action for this role and move the request to the next backend-managed step.
+          </p>
         </div>
       )}
     </div>
 
-    {/* Action Hints */}
-    <div className="rounded-md bg-blue-50 p-3">
-      <div className="flex gap-2 text-xs text-blue-800">
-        <CheckCircle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
-        <span>After reviewing, confirm the payment has been received to proceed with the request.</span>
-      </div>
+    <div className="px-6 py-4 border-t flex justify-end gap-2 flex-shrink-0 bg-background">
+      <Button
+        variant="outline"
+        disabled={Boolean(approvingRequestId)}
+        onClick={() => setApproveDialogRequest(null)}
+      >
+        Cancel
+      </Button>
+      {approveDialogRequest && (
+        <Button
+          disabled={Boolean(approvingRequestId)}
+          onClick={() => handleApprove(approveDialogRequest.id)}
+        >
+          {approvingRequestId === approveDialogRequest.id ? 'Confirming...' : 'Submit Action'}
+        </Button>
+      )}
     </div>
-  </div>
-)}
-
-                {normalizeRetailRequestStatus(approveDialogRequest.status) === 'STOCK_CONFIRMED' && (
-                  <div className="space-y-3 rounded-lg border p-4">
-                    <div>
-                      <h3 className="text-sm font-semibold">Medicine Details Review</h3>
-                      <p className="text-xs text-muted-foreground">
-                        Review the requested medicines and quantities before pharmacist approval.
-                      </p>
-                    </div>
-
-                    <div className="rounded-md border">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Medicine</TableHead>
-                            <TableHead>Generic</TableHead>
-                            <TableHead>Batch</TableHead>
-                            <TableHead>Qty</TableHead>
-                            <TableHead>Unit Price</TableHead>
-                            <TableHead>Expiry</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {getRequestItems(approveDialogRequest).length > 0 ? (
-                            getRequestItems(approveDialogRequest).map((item, index) => (
-                              <TableRow key={item?.id || item?.medicineId || item?.medicine_id || index}>
-                                <TableCell className="font-medium">
-                                  {item?.medicineName ||
-                                    item?.medicine_name ||
-                                    item?.brand_name ||
-                                    item?.brandName ||
-                                    `Medicine #${item?.medicineId || item?.medicine_id || '-'}`}
-                                </TableCell>
-                                <TableCell>
-                                  {item?.generic_name || item?.genericName || '-'}
-                                </TableCell>
-                                <TableCell>
-                                  {item?.batch_number || item?.batchNumber || '-'}
-                                </TableCell>
-                                <TableCell>
-                                  {Number(item?.quantity || 0)}
-                                </TableCell>
-                                <TableCell>
-                                  {formatCurrency(item?.unitPrice || item?.unit_price || item?.price)}
-                                </TableCell>
-                                <TableCell>
-                                  {item?.expiry_date || item?.expiryDate
-                                    ? new Date(item?.expiry_date || item?.expiryDate).toLocaleDateString()
-                                    : '-'}
-                                </TableCell>
-                              </TableRow>
-                            ))
-                          ) : (
-                            <TableRow>
-                              <TableCell colSpan={6} className="text-center text-muted-foreground">
-                                No medicine details were included on this request.
-                              </TableCell>
-                            </TableRow>
-                          )}
-                        </TableBody>
-                      </Table>
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex justify-end gap-2">
-                  <Button
-                    variant="outline"
-                    disabled={Boolean(approvingRequestId)}
-                    onClick={() => setApproveDialogRequest(null)}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    disabled={Boolean(approvingRequestId)}
-                    onClick={() => handleApprove(approveDialogRequest.id)}
-                  >
-                    {approvingRequestId === approveDialogRequest.id ? 'Confirming...' : 'Submit Action'}
-                  </Button>
-                </div>
-              </div>
-            )}
-          </DialogContent>
-        </Dialog>
+  </DialogContent>
+</Dialog>
       </div>
     </DashboardLayout>
   );

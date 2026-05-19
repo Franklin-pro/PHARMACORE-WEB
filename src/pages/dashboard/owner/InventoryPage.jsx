@@ -8,7 +8,7 @@ import { Input } from '../../../components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { Label } from '../../../components/ui/label';
 import { Skeleton } from '../../../components/ui/skeleton';
-import { Package, AlertCircle, Plus, Search, Edit, Trash2 } from 'lucide-react';
+import { Package, AlertCircle, Plus, Search, Edit, Trash2, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCurrency } from '../../../hooks/useCurrency';
 import { useTenantData } from '../../../hooks/useTenantData';
@@ -19,7 +19,10 @@ export const InventoryPage = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [editingMedicine, setEditingMedicine] = useState(null);
+  const [medicineToDelete, setMedicineToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [formData, setFormData] = useState({
     name: '', 
     generic_name: '', 
@@ -75,18 +78,39 @@ export const InventoryPage = () => {
     resetForm();
   };
 
-  const handleDelete = async (medicineId) => {
+  const handleDeleteClick = (medicine) => {
+    setMedicineToDelete(medicine);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!medicineToDelete) return;
+    
+    setDeleting(true);
     try {
+      const medicineId = medicineToDelete.medicineId || medicineToDelete.id;
       const res = await ownerService.deleteMedicine(medicineId);
+      
       if (res.success) {
         toast.success('Medicine deleted successfully');
-        loadMedicines();
+        setDeleteDialogOpen(false);
+        setMedicineToDelete(null);
+        // Refresh the list
+        await loadMedicines();
       } else {
         toast.error(res.message || 'Failed to delete medicine');
       }
     } catch (error) {
-      toast.error('Failed to delete medicine');
+      console.error('Delete error:', error);
+      toast.error(error.response?.data?.message || error.message || 'Failed to delete medicine');
+    } finally {
+      setDeleting(false);
     }
+  };
+
+  const handleCancelDelete = () => {
+    setDeleteDialogOpen(false);
+    setMedicineToDelete(null);
   };
 
   const handleEdit = (medicine) => {
@@ -328,7 +352,7 @@ export const InventoryPage = () => {
                           <Button 
                             variant="ghost" 
                             size="icon" 
-                            onClick={() => handleDelete(medicine.medicineId || medicine.id)}
+                            onClick={() => handleDeleteClick(medicine)}
                             title="Delete medicine"
                           >
                             <Trash2 className="h-4 w-4 text-destructive" />
@@ -343,6 +367,57 @@ export const InventoryPage = () => {
           </CardContent>
         </Card>
       </div>
+
+      {/* Delete Confirmation Modal */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+              Confirm Delete
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="py-4">
+            <p className="text-gray-700 dark:text-gray-300">
+              Are you sure you want to delete <span className="font-semibold">{medicineToDelete?.name}</span>?
+            </p>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
+              This action cannot be undone. This will permanently delete the medicine and all associated stock records.
+            </p>
+          </div>
+
+          <div className="flex gap-3 justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleCancelDelete}
+              disabled={deleting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmDelete}
+              disabled={deleting}
+              className="gap-2"
+            >
+              {deleting ? (
+                <>
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  Deleting...
+                </>
+              ) : (
+                <>
+                  <Trash2 className="h-4 w-4" />
+                  Delete
+                </>
+              )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };

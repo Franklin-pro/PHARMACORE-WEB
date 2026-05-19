@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Label } from '../../../components/ui/label';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { SearchableSelect } from '../../../components/ui/searchable-select';
-import { Package, AlertCircle, Plus, Search, Edit, Trash2, Eye, Calendar, Hash, DollarSign, Building, Phone, Mail, MapPin } from 'lucide-react';
+import { Package, AlertCircle, Plus, Search, Edit, Trash2, Eye, Calendar, Hash, DollarSign, Building, Phone, Mail, MapPin, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatCurrency } from '../../../utils/currency';
 import { format } from 'date-fns';
@@ -64,9 +64,14 @@ export const StoreKeeperInventoryPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [stockDialogOpen, setStockDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editingMedicine, setEditingMedicine] = useState(null);
   const [selectedMedicine, setSelectedMedicine] = useState(null);
   const [detailMedicine, setDetailMedicine] = useState(null);
+  const [medicineToDelete, setMedicineToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [medicineFormData, setMedicineFormData] = useState({
     brand_name: '', 
     generic_name: '', 
@@ -110,12 +115,23 @@ export const StoreKeeperInventoryPage = () => {
     e.preventDefault();
     try {
       if (editingMedicine) {
-        await medicineService.update(editingMedicine.id, medicineFormData);
+        // Update existing medicine
+        const updateData = {
+          brandName: medicineFormData.brand_name,
+          genericName: medicineFormData.generic_name,
+          manufacturer: medicineFormData.manufacturer,
+          category: medicineFormData.category,
+          unit: medicineFormData.unit,
+          description: medicineFormData.description
+        };
+        
+        await medicineService.update(editingMedicine.id, updateData);
         toast.success('Medicine updated successfully');
-        setDialogOpen(false);
+        setEditDialogOpen(false);
         resetMedicineForm();
         loadMedicines();
       } else {
+        // Create new medicine with stock
         const requestBody = {
           tenantId,
           medicine: {
@@ -164,19 +180,36 @@ export const StoreKeeperInventoryPage = () => {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (window.confirm('Are you sure you want to delete this medicine? This will also delete all associated stock records.')) {
-      try {
-        await medicineService.delete(id);
-        toast.success('Medicine deleted successfully');
-        loadMedicines();
-      } catch (error) {
-        toast.error(error.response?.data?.error || 'Failed to delete medicine');
-      }
+  const handleDeleteClick = (medicine) => {
+    setMedicineToDelete(medicine);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!medicineToDelete) return;
+    
+    setDeleting(true);
+    try {
+      await medicineService.delete(medicineToDelete.id);
+      toast.success('Medicine deleted successfully');
+      setDeleteDialogOpen(false);
+      setMedicineToDelete(null);
+      // Refresh the list
+      await loadMedicines();
+    } catch (error) {
+      console.error('Delete error:', error);
+      toast.error(error.response?.data?.error || 'Failed to delete medicine');
+    } finally {
+      setDeleting(false);
     }
   };
 
-  const handleEdit = (medicine) => {
+  const handleCancelDelete = () => {
+    setDeleteDialogOpen(false);
+    setMedicineToDelete(null);
+  };
+
+  const handleEditClick = (medicine) => {
     setEditingMedicine(medicine);
     setMedicineFormData({
       brand_name: medicine.brand_name || '',
@@ -186,7 +219,33 @@ export const StoreKeeperInventoryPage = () => {
       unit: medicine.unit || '',
       description: medicine.description || ''
     });
-    setDialogOpen(true);
+    setEditDialogOpen(true);
+  };
+
+  const handleUpdateMedicine = async (e) => {
+    e.preventDefault();
+    setEditing(true);
+    try {
+      const updateData = {
+        brandName: medicineFormData.brand_name,
+        genericName: medicineFormData.generic_name,
+        manufacturer: medicineFormData.manufacturer,
+        category: medicineFormData.category,
+        unit: medicineFormData.unit,
+        description: medicineFormData.description
+      };
+      
+      await medicineService.update(editingMedicine.id, updateData);
+      toast.success('Medicine updated successfully');
+      setEditDialogOpen(false);
+      resetMedicineForm();
+      await loadMedicines();
+    } catch (error) {
+      console.error('Update error:', error);
+      toast.error(error.response?.data?.error || 'Failed to update medicine');
+    } finally {
+      setEditing(false);
+    }
   };
 
   const handleAddStock = (medicine) => {
@@ -315,7 +374,7 @@ export const StoreKeeperInventoryPage = () => {
               <DialogContent className="max-h-[90vh] overflow-y-auto max-w-2xl">
                 <DialogHeader>
                   <DialogTitle>
-                    {editingMedicine ? 'Edit Medicine Details' : 'Add New Medicine with Initial Stock'}
+                    Add New Medicine with Initial Stock
                   </DialogTitle>
                 </DialogHeader>
                 <form onSubmit={handleSubmitMedicine} className="space-y-4">
@@ -392,163 +451,247 @@ export const StoreKeeperInventoryPage = () => {
                     </div>
                   </div>
 
-                  {!editingMedicine && (
-                    <div className="space-y-4 pt-4 border-t">
-                      <h3 className="font-medium">Initial Stock Information</h3>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                          <Label htmlFor="batch_number">Batch Number *</Label>
-                          <div className="flex items-center gap-2">
-                            <Hash className="h-4 w-4 text-muted-foreground" />
-                            <Input 
-                              id="batch_number"
-                              value={stockFormData.batch_number} 
-                              onChange={(e) => setStockFormData({...stockFormData, batch_number: e.target.value})} 
-                              required
-                              placeholder="e.g., BATCH-2024-001"
-                            />
-                          </div>
-                        </div>
-                        <div>
-                          <Label htmlFor="quantity">Quantity *</Label>
+                  <div className="space-y-4 pt-4 border-t">
+                    <h3 className="font-medium">Initial Stock Information</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="batch_number">Batch Number *</Label>
+                        <div className="flex items-center gap-2">
+                          <Hash className="h-4 w-4 text-muted-foreground" />
                           <Input 
-                            id="quantity"
-                            type="number" 
-                            min="1"
-                            value={stockFormData.quantity} 
-                            onChange={(e) => setStockFormData({...stockFormData, quantity: e.target.value})} 
+                            id="batch_number"
+                            value={stockFormData.batch_number} 
+                            onChange={(e) => setStockFormData({...stockFormData, batch_number: e.target.value})} 
                             required
-                            placeholder="e.g., 100"
+                            placeholder="e.g., BATCH-2024-001"
                           />
                         </div>
                       </div>
+                      <div>
+                        <Label htmlFor="quantity">Quantity *</Label>
+                        <Input 
+                          id="quantity"
+                          type="number" 
+                          min="1"
+                          value={stockFormData.quantity} 
+                          onChange={(e) => setStockFormData({...stockFormData, quantity: e.target.value})} 
+                          required
+                          placeholder="e.g., 100"
+                        />
+                      </div>
+                    </div>
 
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="purchase_price">Purchase Price *</Label>
+                        <div className="flex items-center gap-2">
+                          <DollarSign className="h-4 w-4 text-muted-foreground" />
+                          <Input 
+                            id="purchase_price"
+                            type="number" 
+                            step="0.01"
+                            min="0"
+                            value={stockFormData.purchase_price} 
+                            onChange={(e) => setStockFormData({...stockFormData, purchase_price: e.target.value})} 
+                            required
+                            placeholder="e.g., 5.50"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <Label htmlFor="selling_price">Selling Price *</Label>
+                        <div className="flex items-center gap-2">
+                          <DollarSign className="h-4 w-4 text-muted-foreground" />
+                          <Input 
+                            id="selling_price"
+                            type="number" 
+                            step="0.01"
+                            min="0"
+                            value={stockFormData.selling_price} 
+                            onChange={(e) => setStockFormData({...stockFormData, selling_price: e.target.value})} 
+                            required
+                            placeholder="e.g., 7.00"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="manufacture_date">Manufacture Date *</Label>
+                        <div className="flex items-center gap-2">
+                          <Calendar className="h-4 w-4 text-muted-foreground" />
+                          <Input 
+                            id="manufacture_date"
+                            type="date" 
+                            value={stockFormData.manufacture_date} 
+                            onChange={(e) => setStockFormData({...stockFormData, manufacture_date: e.target.value})} 
+                            required
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <Label htmlFor="expiry_date">Expiry Date *</Label>
+                        <div className="flex items-center gap-2">
+                          <Calendar className="h-4 w-4 text-muted-foreground" />
+                          <Input 
+                            id="expiry_date"
+                            type="date" 
+                            value={stockFormData.expiry_date} 
+                            onChange={(e) => setStockFormData({...stockFormData, expiry_date: e.target.value})} 
+                            required
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-4 pt-4 border-t">
+                      <h3 className="font-medium">Supplier Information (Optional)</h3>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                          <Label htmlFor="purchase_price">Purchase Price *</Label>
+                          <Label htmlFor="supplier_name">Supplier Name</Label>
                           <div className="flex items-center gap-2">
-                            <DollarSign className="h-4 w-4 text-muted-foreground" />
+                            <Building className="h-4 w-4 text-muted-foreground" />
                             <Input 
-                              id="purchase_price"
-                              type="number" 
-                              step="0.01"
-                              min="0"
-                              value={stockFormData.purchase_price} 
-                              onChange={(e) => setStockFormData({...stockFormData, purchase_price: e.target.value})} 
-                              required
-                              placeholder="e.g., 5.50"
+                              id="supplier_name"
+                              value={stockFormData.supplier_name} 
+                              onChange={(e) => setStockFormData({...stockFormData, supplier_name: e.target.value})} 
+                              placeholder="Supplier company name"
                             />
                           </div>
                         </div>
                         <div>
-                          <Label htmlFor="selling_price">Selling Price *</Label>
+                          <Label htmlFor="supplier_phone">Supplier Phone</Label>
                           <div className="flex items-center gap-2">
-                            <DollarSign className="h-4 w-4 text-muted-foreground" />
+                            <Phone className="h-4 w-4 text-muted-foreground" />
                             <Input 
-                              id="selling_price"
-                              type="number" 
-                              step="0.01"
-                              min="0"
-                              value={stockFormData.selling_price} 
-                              onChange={(e) => setStockFormData({...stockFormData, selling_price: e.target.value})} 
-                              required
-                              placeholder="e.g., 7.00"
+                              id="supplier_phone"
+                              value={stockFormData.supplier_phone} 
+                              onChange={(e) => setStockFormData({...stockFormData, supplier_phone: e.target.value})} 
+                              placeholder="e.g., +1234567890"
                             />
                           </div>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 gap-4">
                         <div>
-                          <Label htmlFor="manufacture_date">Manufacture Date *</Label>
+                          <Label htmlFor="supplier_address">Supplier Address</Label>
                           <div className="flex items-center gap-2">
-                            <Calendar className="h-4 w-4 text-muted-foreground" />
+                            <MapPin className="h-4 w-4 text-muted-foreground" />
                             <Input 
-                              id="manufacture_date"
-                              type="date" 
-                              value={stockFormData.manufacture_date} 
-                              onChange={(e) => setStockFormData({...stockFormData, manufacture_date: e.target.value})} 
-                              required
+                              id="supplier_address"
+                              value={stockFormData.supplier_address} 
+                              onChange={(e) => setStockFormData({...stockFormData, supplier_address: e.target.value})} 
+                              placeholder="Full address"
                             />
                           </div>
                         </div>
                         <div>
-                          <Label htmlFor="expiry_date">Expiry Date *</Label>
+                          <Label htmlFor="supplier_email">Supplier Email</Label>
                           <div className="flex items-center gap-2">
-                            <Calendar className="h-4 w-4 text-muted-foreground" />
+                            <Mail className="h-4 w-4 text-muted-foreground" />
                             <Input 
-                              id="expiry_date"
-                              type="date" 
-                              value={stockFormData.expiry_date} 
-                              onChange={(e) => setStockFormData({...stockFormData, expiry_date: e.target.value})} 
-                              required
+                              id="supplier_email"
+                              type="email"
+                              value={stockFormData.supplier_email} 
+                              onChange={(e) => setStockFormData({...stockFormData, supplier_email: e.target.value})} 
+                              placeholder="supplier@example.com"
                             />
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="space-y-4 pt-4 border-t">
-                        <h3 className="font-medium">Supplier Information (Optional)</h3>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          <div>
-                            <Label htmlFor="supplier_name">Supplier Name</Label>
-                            <div className="flex items-center gap-2">
-                              <Building className="h-4 w-4 text-muted-foreground" />
-                              <Input 
-                                id="supplier_name"
-                                value={stockFormData.supplier_name} 
-                                onChange={(e) => setStockFormData({...stockFormData, supplier_name: e.target.value})} 
-                                placeholder="Supplier company name"
-                              />
-                            </div>
-                          </div>
-                          <div>
-                            <Label htmlFor="supplier_phone">Supplier Phone</Label>
-                            <div className="flex items-center gap-2">
-                              <Phone className="h-4 w-4 text-muted-foreground" />
-                              <Input 
-                                id="supplier_phone"
-                                value={stockFormData.supplier_phone} 
-                                onChange={(e) => setStockFormData({...stockFormData, supplier_phone: e.target.value})} 
-                                placeholder="e.g., +1234567890"
-                              />
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-4">
-                          <div>
-                            <Label htmlFor="supplier_address">Supplier Address</Label>
-                            <div className="flex items-center gap-2">
-                              <MapPin className="h-4 w-4 text-muted-foreground" />
-                              <Input 
-                                id="supplier_address"
-                                value={stockFormData.supplier_address} 
-                                onChange={(e) => setStockFormData({...stockFormData, supplier_address: e.target.value})} 
-                                placeholder="Full address"
-                              />
-                            </div>
-                          </div>
-                          <div>
-                            <Label htmlFor="supplier_email">Supplier Email</Label>
-                            <div className="flex items-center gap-2">
-                              <Mail className="h-4 w-4 text-muted-foreground" />
-                              <Input 
-                                id="supplier_email"
-                                type="email"
-                                value={stockFormData.supplier_email} 
-                                onChange={(e) => setStockFormData({...stockFormData, supplier_email: e.target.value})} 
-                                placeholder="supplier@example.com"
-                              />
-                            </div>
                           </div>
                         </div>
                       </div>
                     </div>
-                  )}
+                  </div>
 
                   <Button type="submit" className="w-full">
-                    {editingMedicine ? 'Update Medicine' : 'Create Medicine with Stock'}
+                    Create Medicine with Stock
+                  </Button>
+                </form>
+              </DialogContent>
+            </Dialog>
+
+            {/* Edit Medicine Dialog */}
+            <Dialog open={editDialogOpen} onOpenChange={(open) => { setEditDialogOpen(open); if (!open) resetMedicineForm(); }}>
+              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>Edit Medicine</DialogTitle>
+                </DialogHeader>
+                <form onSubmit={handleUpdateMedicine} className="space-y-4">
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="edit_brand_name">Brand Name *</Label>
+                        <Input 
+                          id="edit_brand_name"
+                          value={medicineFormData.brand_name} 
+                          onChange={(e) => setMedicineFormData({...medicineFormData, brand_name: e.target.value})} 
+                          required 
+                          placeholder="e.g., Panadol"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="edit_generic_name">Generic Name *</Label>
+                        <Input 
+                          id="edit_generic_name"
+                          value={medicineFormData.generic_name} 
+                          onChange={(e) => setMedicineFormData({...medicineFormData, generic_name: e.target.value})} 
+                          required 
+                          placeholder="e.g., Paracetamol"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="edit_manufacturer">Manufacturer *</Label>
+                        <Input 
+                          id="edit_manufacturer"
+                          value={medicineFormData.manufacturer} 
+                          onChange={(e) => setMedicineFormData({...medicineFormData, manufacturer: e.target.value})} 
+                          required 
+                          placeholder="e.g., GSK Pharmaceuticals"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="edit_category">Category *</Label>
+                        <SearchableSelect
+                          id="edit_category"
+                          options={MEDICINE_CATEGORIES}
+                          value={medicineFormData.category}
+                          onValueChange={(value) => setMedicineFormData({...medicineFormData, category: value})}
+                          placeholder="Select category..."
+                          searchPlaceholder="Search categories..."
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="edit_unit">Unit *</Label>
+                        <SearchableSelect
+                          id="edit_unit"
+                          options={MEDICINE_UNITS}
+                          value={medicineFormData.unit}
+                          onValueChange={(value) => setMedicineFormData({...medicineFormData, unit: value})}
+                          placeholder="Select unit..."
+                          searchPlaceholder="Search units..."
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="edit_description">Description</Label>
+                        <Input 
+                          id="edit_description"
+                          value={medicineFormData.description} 
+                          onChange={(e) => setMedicineFormData({...medicineFormData, description: e.target.value})} 
+                          placeholder="Optional description"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <Button type="submit" className="w-full" disabled={editing}>
+                    {editing ? 'Updating...' : 'Update Medicine'}
                   </Button>
                 </form>
               </DialogContent>
@@ -919,26 +1062,18 @@ export const StoreKeeperInventoryPage = () => {
                               >
                                 <Eye className="h-4 w-4" />
                               </Button>
-                              {/* <Button 
-                                variant="ghost" 
-                                size="icon" 
-                                onClick={() => handleEdit(medicine)}
-                                title="Edit Medicine"
-                              >
-                                <Edit className="h-4 w-4" />
-                              </Button> */}
-                              {/* <Button 
-                                variant="ghost" 
-                                size="icon" 
-                                onClick={() => handleAddStock(medicine)}
-                                title="Add Stock"
-                              >
-                                <Plus className="h-4 w-4" />
-                              </Button> */}
                               <Button 
                                 variant="ghost" 
                                 size="icon" 
-                                onClick={() => handleDelete(medicine.id)}
+                                onClick={() => handleEditClick(medicine)}
+                                title="Edit Medicine"
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                onClick={() => handleDeleteClick(medicine)}
                                 title="Delete Medicine"
                               >
                                 <Trash2 className="h-4 w-4 text-destructive" />
@@ -955,6 +1090,57 @@ export const StoreKeeperInventoryPage = () => {
           </CardContent>
         </Card>
       </div>
+
+      {/* Delete Confirmation Modal */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+              Confirm Delete
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="py-4">
+            <p className="text-gray-700 dark:text-gray-300">
+              Are you sure you want to delete <span className="font-semibold">{medicineToDelete?.brand_name}</span>?
+            </p>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
+              This action cannot be undone. This will permanently delete the medicine and all associated stock records.
+            </p>
+          </div>
+
+          <div className="flex gap-3 justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleCancelDelete}
+              disabled={deleting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmDelete}
+              disabled={deleting}
+              className="gap-2"
+            >
+              {deleting ? (
+                <>
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  Deleting....
+                </>
+              ) : (
+                <>
+                  <Trash2 className="h-4 w-4" />
+                  Delete
+                </>
+              )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };
