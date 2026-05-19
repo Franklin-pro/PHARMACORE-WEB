@@ -293,8 +293,8 @@ function AccountantInvoices() {
     
     // Calculate overdue based on due_date (if available)
     const overdue = invoiceData.filter(inv => {
-      if (parseFloat(inv.dueAmount || 0) > 0 && inv.due_date) {
-        return new Date(inv.due_date) < new Date();
+      if (parseFloat(inv.dueAmount || 0) > 0 && inv.dueDate) {
+        return new Date(inv.dueDate) < new Date();
       }
       return false;
     }).length;
@@ -335,7 +335,7 @@ function AccountantInvoices() {
     }
 
     // Check if overdue (if due_date exists)
-    const isOverdue = invoice.due_date && new Date(invoice.due_date) < new Date() && 
+    const isOverdue = invoice.dueDate && new Date(invoice.dueDate) < new Date() && 
                     parseFloat(invoice.dueAmount || 0) > 0;
     
     if (isOverdue) {
@@ -695,7 +695,7 @@ function AccountantInvoices() {
     
     return invoices.filter(invoice => {
       if (filter === 'OVERDUE') {
-        return invoice.due_date && new Date(invoice.due_date) < new Date() && 
+        return invoice.dueDate && new Date(invoice.dueDate) < new Date() && 
               parseFloat(invoice.dueAmount || 0) > 0;
       }
       if (filter === 'APPROVED') {
@@ -1011,7 +1011,7 @@ function AccountantInvoices() {
 
   // Mobile invoice card view with dropdown
   const renderMobileInvoiceCard = (invoice) => {
-    const isOverdue = invoice.due_date && new Date(invoice.due_date) < new Date() && 
+    const isOverdue = invoice.dueDate && new Date(invoice.dueDate) < new Date() && 
                     parseFloat(invoice.dueAmount || 0) > 0;
     const paymentProgress = getPaymentProgress(invoice);
     const remainingAmount = parseFloat(invoice.dueAmount || 0);
@@ -1057,11 +1057,11 @@ function AccountantInvoices() {
                 <span className="text-gray-600">Created:</span>
                 <span className="font-medium">{formatDate(invoice.createdAt)}</span>
               </div>
-              {invoice.due_date && (
+              {invoice.dueDate && (
                 <div className="flex justify-between">
                   <span className="text-gray-600">Due Date:</span>
                   <span className={`font-medium ${isOverdue ? 'text-red-600' : ''}`}>
-                    {formatDate(invoice.due_date)}
+                    {formatDate(invoice.dueDate)}
                   </span>
                 </div>
               )}
@@ -1784,7 +1784,7 @@ function AccountantInvoices() {
                     </TableHeader>
                     <TableBody>
                       {filteredInvoices.map((invoice) => {
-                        const isOverdue = invoice.due_date && new Date(invoice.due_date) < new Date() && 
+                        const isOverdue = invoice.dueDate && new Date(invoice.dueDate) < new Date() && 
                                         parseFloat(invoice.dueAmount || 0) > 0;
                         const remainingAmount = parseFloat(invoice.dueAmount || 0);
                         const paidAmount = parseFloat(invoice.paidAmount || 0);
@@ -1849,6 +1849,7 @@ function AccountantInvoices() {
                         <TableHead className="px-4 py-3">Invoice #</TableHead>
                         <TableHead className="px-4 py-3">Client</TableHead>
                         <TableHead className="px-4 py-3">Date</TableHead>
+                        <TableHead className="px-4 py-3">Due Date</TableHead>
                         <TableHead className="px-4 py-3">Amount</TableHead>
                         <TableHead className="px-4 py-3">Paid</TableHead>
                         <TableHead className="px-4 py-3">Status/Payment</TableHead>
@@ -1859,7 +1860,7 @@ function AccountantInvoices() {
                     </TableHeader>
                     <TableBody>
                       {filteredInvoices.map((invoice) => {
-                        const isOverdue = invoice.due_date && new Date(invoice.due_date) < new Date() && 
+                        const isOverdue = invoice.dueDate && new Date(invoice.dueDate) < new Date() && 
                                         parseFloat(invoice.dueAmount || 0) > 0;
                         const paymentProgress = getPaymentProgress(invoice);
                         const remainingAmount = parseFloat(invoice.dueAmount || 0);
@@ -1888,6 +1889,9 @@ function AccountantInvoices() {
                             </TableCell>
                             <TableCell className="px-4 py-3">
                               {formatDate(invoice.createdAt)}
+                            </TableCell>
+                            <TableCell className="px-4 py-3">
+                              {invoice.dueDate ? formatDate(invoice.dueDate) : 'N/A'}
                             </TableCell>
                             <TableCell className="px-4 py-3 font-bold">
                              {currency} {invoice.totalAmount}
