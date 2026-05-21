@@ -46,6 +46,7 @@ import {
 } from 'recharts';
 import { toast } from 'sonner';
 import { useCurrency } from '../../../hooks/useCurrency';
+import { useAuth } from '../../../hooks/useAuth';
 import { formatDateTime, formatDate } from '../../../utils/dateFormat';
 
 // Format numbers with K (thousands) and M (millions)
@@ -84,6 +85,8 @@ const normalizeSale = (sale = {}) => {
     customerName: sale.customerName || sale.customer_name || 'Walk-in Customer',
     customerPhone: sale.customerPhone || sale.customer_phone || '',
     cashier: sale.cashier || sale.Cashier || {},
+    accountant: sale.accountant || sale.Accountant || sale.approvedBy || sale.approved_by || {},
+    accountantName: sale.accountantName || sale.accountant_name || sale.approvedByName || sale.approved_by_name || '',
     paymentMethod: sale.paymentMethod || sale.payment_method || 'CASH',
     paymentOption: sale.paymentOption || sale.payment_option || 'FULL',
     status: sale.status || 'COMPLETED',
@@ -102,6 +105,31 @@ const extractSales = (payload) => {
   if (Array.isArray(payload?.data?.results)) return payload.data.results.map(normalizeSale);
   return [];
 };
+
+const extractPharmacyInfo = (payload = {}, fallbackName = '') => {
+  const data = payload?.data || payload;
+  const pharmacy = data?.pharmacy?.selectedPharmacy || data?.selectedPharmacy || data?.pharmacy || data;
+
+  return {
+    name: pharmacy?.tenantName || pharmacy?.name || pharmacy?.pharmacy_name || fallbackName || 'Pharmacy',
+    address: pharmacy?.address || pharmacy?.pharmacy_address || '',
+    phone: pharmacy?.phone || pharmacy?.phoneNumber || pharmacy?.phone_number || pharmacy?.tenantPhone || pharmacy?.tenant_phone || '',
+  };
+};
+
+const getSaleStaffName = (sale = {}) => (
+  sale.cashier?.name ||
+  sale.Cashier?.name ||
+  sale.accountant?.name ||
+  sale.Accountant?.name ||
+  sale.accountantName ||
+  sale.accountant_name ||
+  sale.approvedBy?.name ||
+  sale.approved_by?.name ||
+  sale.createdBy?.name ||
+  sale.created_by?.name ||
+  'Unknown'
+);
 
 // Simple DateRangePicker component since the import is failing
 const SimpleDateRangePicker = ({ value, onChange, className }) => {
@@ -168,7 +196,7 @@ const SaleDetailsModal = ({ sale, open, onClose }) => {
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Cashier</p>
-              <p className="font-medium">{sale.cashier?.name || 'Unknown'}</p>
+              <p className="font-medium">{getSaleStaffName(sale)}</p>
             </div>
           </div>
 
@@ -242,10 +270,21 @@ const SaleDetailsModal = ({ sale, open, onClose }) => {
   );
 };
 
-const PrintReceipt = ({ sale, open, onClose }) => {
+const PrintReceipt = ({ sale, open, onClose, pharmacyInfo }) => {
   const { formatCurrency } = useCurrency();
   
   if (!open || !sale) return null;
+
+  const receiptPharmacy = {
+    name: pharmacyInfo?.name || 'Pharmacy',
+    address: pharmacyInfo?.address || '',
+    phone: pharmacyInfo?.phone || '',
+  };
+  const paidAmount = Number(sale.paidAmount || sale.paid_amount || 0);
+  const totalAmount = Number(sale.totalAmount || sale.total_amount || 0);
+  const dueAmount = Math.max(totalAmount - paidAmount, 0);
+  const paymentMethod = sale.paymentMethod || sale.payment_method || 'CASH';
+  const paymentOption = sale.paymentOption || sale.payment_option || 'FULL';
   
   const handlePrint = () => {
     const printContent = document.getElementById('receipt-content')?.innerHTML;
@@ -285,16 +324,16 @@ const PrintReceipt = ({ sale, open, onClose }) => {
         <div id="receipt-content" className="font-mono text-sm p-4">
           {/* Store Header */}
           <div className="header text-center mb-4">
-            <h2 className="font-bold text-lg">Pharmacy Name</h2>
-            <p>123 Main Street, City</p>
-            <p>Tel: (123) 456-7890</p>
+            <h2 className="font-bold text-lg">{receiptPharmacy.name}</h2>
+            {receiptPharmacy.address && <p>{receiptPharmacy.address}</p>}
+            {receiptPharmacy.phone && <p>Tel: {receiptPharmacy.phone}</p>}
           </div>
 
           {/* Receipt Info */}
           <div className="mb-4">
             <p>Receipt No: {sale.invoiceNumber || sale.id}</p>
             <p>Date: {formatDateTime(sale.createdAt)}</p>
-            <p>Cashier: {sale.cashier?.name || 'Unknown'}</p>
+            {/* <p>Cashier: {getSaleStaffName(sale)}</p> */}
             <p>Customer: {sale.customerName || 'Walk-in Customer'}</p>
           </div>
 
@@ -326,13 +365,24 @@ const PrintReceipt = ({ sale, open, onClose }) => {
           <div className="total">
             <div className="flex justify-between font-bold text-base">
               <span>TOTAL:</span>
-              <span>{formatCurrency(sale.totalAmount)}</span>
+              <span>{formatCurrency(totalAmount)}</span>
             </div>
+            <div className="flex justify-between">
+              <span>Paid:</span>
+              <span>{formatCurrency(paidAmount)}</span>
+            </div>
+            {dueAmount > 0 && (
+              <div className="flex justify-between">
+                <span>Due:</span>
+                <span>{formatCurrency(dueAmount)}</span>
+              </div>
+            )}
           </div>
 
           {/* Payment Info */}
           <div className="mt-4">
-            <p>Payment Method: {sale.paymentMethod || 'CASH'}</p>
+            <p>Payment Method: {paymentMethod}</p>
+            <p>Payment Option: {paymentOption}</p>
           </div>
 
           {/* Footer */}
@@ -356,6 +406,7 @@ const PrintReceipt = ({ sale, open, onClose }) => {
 
 export const SalesPage = () => {
   const { formatCurrency } = useCurrency();
+  const { currentTenantName, user, tenantSwitchVersion } = useAuth();
   const [sales, setSales] = useState([]);
   const [filteredSales, setFilteredSales] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -378,6 +429,7 @@ export const SalesPage = () => {
     daily: [],
     method: []
   });
+  const [pharmacyInfo, setPharmacyInfo] = useState(() => extractPharmacyInfo(user, currentTenantName));
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedSale, setSelectedSale] = useState(null);
@@ -391,6 +443,23 @@ export const SalesPage = () => {
   });
 
   const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
+
+  const loadPharmacyInfo = useCallback(async () => {
+    const fallbackName = currentTenantName || user?.tenant_name || user?.pharmacy_name || '';
+    setPharmacyInfo(extractPharmacyInfo(user, fallbackName));
+
+    try {
+      const response = await ownerService.getPharmacySettings();
+      setPharmacyInfo(extractPharmacyInfo(response, fallbackName));
+    } catch (settingsError) {
+      try {
+        const response = await ownerService.getSettingsConsolidated();
+        setPharmacyInfo(extractPharmacyInfo(response, fallbackName));
+      } catch (overviewError) {
+        console.error('Failed to load pharmacy receipt info:', overviewError);
+      }
+    }
+  }, [currentTenantName, user]);
 
   // Load sales data
   const loadSalesData = useCallback(async (page = 1) => {
@@ -527,6 +596,10 @@ export const SalesPage = () => {
   useEffect(() => {
     loadSalesData(1);
   }, []);
+
+  useEffect(() => {
+    loadPharmacyInfo();
+  }, [loadPharmacyInfo, tenantSwitchVersion]);
 
   // Filter sales locally
   useEffect(() => {
@@ -1054,7 +1127,7 @@ export const SalesPage = () => {
                           {getStatusBadge(sale.status)}
                         </TableCell>
                         <TableCell>
-                          {sale.cashier?.name || 'Unknown'}
+                          {getSaleStaffName(sale)}
                         </TableCell>
                         <TableCell>
                           <div className="text-sm">
@@ -1137,6 +1210,7 @@ export const SalesPage = () => {
             sale={selectedSale}
             open={showReceipt}
             onClose={() => setShowReceipt(false)}
+            pharmacyInfo={pharmacyInfo}
           />
         )}
       </div>

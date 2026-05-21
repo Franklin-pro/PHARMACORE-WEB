@@ -342,35 +342,36 @@ const handleAdvanceRequest = async (requestId, status) => {
 
   if (!actionConfig) return;
 
-  const paymentProofFile = paymentProofFiles[requestId];
-
-  if (currentStatus === 'AWAITING_PAYMENT' && !paymentProofFile) {
-    toast.error('Upload proof of payment before submitting this order payment.');
-    return;
-  }
-
   setSubmitting(true);
+
   try {
-    const note = (requestComments[requestId] || '').trim() || actionConfig.approveDefaultNote;
+    const note =
+      (requestComments[requestId] || '').trim() ||
+      actionConfig.approveDefaultNote;
+
     let payload;
 
     if (currentStatus === 'AWAITING_PAYMENT') {
-      // Find the specific request to get the total amount
       const request = requests.find((r) => r.id === requestId);
-      const paidAmount = getRequestDueAmount(request) || getRequestTotalAmount(request);
-      
+
+      const paidAmount =
+        getRequestDueAmount(request) ||
+        getRequestTotalAmount(request);
+
       if (!paidAmount || paidAmount <= 0) {
-        toast.error('Unable to determine payment amount for this request');
+        toast.error(
+          'Unable to determine payment amount for this request'
+        );
         setSubmitting(false);
         return;
       }
-      
-      payload = new FormData();
-      payload.append('action', actionConfig.approveAction);
-      payload.append('note', note);
-      payload.append('paidAmount', paidAmount);
-      payload.append('paid_amount', paidAmount);
-      payload.append('proof_of_payment', paymentProofFile);
+
+      payload = {
+        action: actionConfig.approveAction,
+        note,
+        paidAmount,
+        paid_amount: paidAmount
+      };
     } else {
       payload = {
         action: actionConfig.approveAction,
@@ -378,30 +379,31 @@ const handleAdvanceRequest = async (requestId, status) => {
       };
     }
 
-    await stockService.approveTransferRequest(requestId, payload);
+    await stockService.approveTransferRequest(
+      requestId,
+      payload
+    );
+
     toast.success(
       currentStatus === 'AWAITING_PAYMENT'
-        ? 'Payment submitted and sent for accountant confirmation.'
+        ? 'Payment submitted successfully.'
         : 'Order receipt confirmed successfully.'
     );
-    setPaymentProofFiles((prev) => {
-      const next = { ...prev };
-      delete next[requestId];
-      return next;
-    });
-    setPaymentPopoverOpen((prev) => ({
-      ...prev,
-      [requestId]: false
-    }));
+
     await loadData();
   } catch (error) {
     console.error('Failed to update request:', error);
-    toast.error(getApiErrorMessage(error, 'Failed to update request'));
+
+    toast.error(
+      getApiErrorMessage(
+        error,
+        'Failed to update request'
+      )
+    );
   } finally {
     setSubmitting(false);
   }
 };
-
   const handlePaymentProofChange = (requestId, file) => {
     setPaymentProofFiles((prev) => ({
       ...prev,
