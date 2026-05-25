@@ -423,7 +423,7 @@ const WholesaleStockRequestsPage = () => {
           </CardContent>
         </Card>
 
-    <Dialog
+<Dialog
   open={Boolean(approveDialogRequest)}
   onOpenChange={(open) => {
     if (!open && !approvingRequestId) {
@@ -441,15 +441,9 @@ const WholesaleStockRequestsPage = () => {
         <div className="space-y-4">
           <div className="rounded-lg border bg-muted/30 p-4 space-y-2">
             <div className="flex justify-between gap-4 text-sm flex-wrap">
-              <span className="text-muted-foreground">Medicine</span>
+              <span className="text-muted-foreground">Request ID</span>
               <span className="font-medium text-right">
-                {getRequestMedicineSummary(approveDialogRequest)}
-              </span>
-            </div>
-            <div className="flex justify-between gap-4 text-sm flex-wrap">
-              <span className="text-muted-foreground">Quantity</span>
-              <span className="font-medium">
-                {getRequestTotalQuantity(approveDialogRequest)}
+                {approveDialogRequest.id?.slice(0, 8) || '-'}
               </span>
             </div>
             <div className="flex justify-between gap-4 text-sm flex-wrap">
@@ -464,7 +458,13 @@ const WholesaleStockRequestsPage = () => {
               </span>
             </div>
             <div className="flex justify-between gap-4 text-sm flex-wrap">
-              <span className="text-muted-foreground">total price</span>
+              <span className="text-muted-foreground">Total Quantity</span>
+              <span className="font-medium">
+                {getRequestTotalQuantity(approveDialogRequest)} units
+              </span>
+            </div>
+            <div className="flex justify-between gap-4 text-sm flex-wrap">
+              <span className="text-muted-foreground">Total Price</span>
               <span className="font-medium text-right">
                 {formatCurrency(getRequestTotalPrice(approveDialogRequest))}
               </span>
@@ -495,6 +495,108 @@ const WholesaleStockRequestsPage = () => {
             </div>
           </div>
 
+          {/* Medicines Table - Always visible for all statuses */}
+          <div className="space-y-3 rounded-lg border p-4">
+            <div>
+              <h3 className="text-sm font-semibold">Requested Medicines</h3>
+              <p className="text-xs text-muted-foreground">
+                Review all medicines and their quantities before approval
+              </p>
+            </div>
+
+            <div className="rounded-md border overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>#</TableHead>
+                    <TableHead>Medicine Name</TableHead>
+                    <TableHead>Generic Name</TableHead>
+                    <TableHead>Batch Number</TableHead>
+                    <TableHead className="text-center">Quantity</TableHead>
+                    <TableHead>Unit</TableHead>
+                    <TableHead className="text-right">Unit Price</TableHead>
+                    <TableHead className="text-right">Total Price</TableHead>
+                    <TableHead>Expiry Date</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {getRequestItems(approveDialogRequest).length > 0 ? (
+                    getRequestItems(approveDialogRequest).map((item, index) => {
+                      const quantity = Number(item?.quantity || 0);
+                      const unitPrice = Number(item?.unitPrice || item?.unit_price || item?.price || 0);
+                      const totalPrice = quantity * unitPrice;
+                      
+                      return (
+                        <TableRow key={item?.id || item?.medicineId || item?.medicine_id || index}>
+                          <TableCell className="font-medium">{index + 1}</TableCell>
+                          <TableCell className="font-medium">
+                            {getRequestDisplayValue(
+                              item?.medicineName,
+                              item?.medicine_name,
+                              item?.brand_name,
+                              item?.brandName
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {getRequestDisplayValue(item?.genericName, item?.generic_name)}
+                          </TableCell>
+                          <TableCell>
+                            {getRequestDisplayValue(item?.batchNumber, item?.batch_number)}
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <Badge variant="secondary" className="font-mono">
+                              {quantity}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {getRequestDisplayValue(item?.unit)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {formatCurrency(unitPrice)}
+                          </TableCell>
+                          <TableCell className="text-right font-medium">
+                            {formatCurrency(totalPrice)}
+                          </TableCell>
+                          <TableCell>
+                            {item?.expiryDate || item?.expiry_date
+                              ? new Date(item?.expiryDate || item?.expiry_date).toLocaleDateString()
+                              : '-'}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={9} className="text-center text-muted-foreground py-8">
+                        No medicine items were attached to this request.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+                {getRequestItems(approveDialogRequest).length > 0 && (
+                  <tfoot className="bg-muted/50">
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-right font-semibold">
+                        Total
+                      </TableCell>
+                      <TableCell className="text-center font-semibold">
+                        <Badge variant="default" className="font-mono">
+                          {getRequestTotalQuantity(approveDialogRequest)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell></TableCell>
+                      <TableCell></TableCell>
+                      <TableCell className="text-right font-semibold">
+                        {formatCurrency(getRequestTotalPrice(approveDialogRequest))}
+                      </TableCell>
+                      <TableCell></TableCell>
+                    </TableRow>
+                  </tfoot>
+                )}
+              </Table>
+            </div>
+          </div>
+
           {normalizeRetailRequestStatus(approveDialogRequest.status) === 'OWNER_APPROVED' && (
             <div className="space-y-3 rounded-lg border p-4">
               <div>
@@ -518,15 +620,6 @@ const WholesaleStockRequestsPage = () => {
                       {getRequestDisplayValue(
                         approveDialogRequest.wholesaleTenantName,
                         approveDialogRequest.wholesale_tenant_name
-                      )}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-3 flex-wrap">
-                    <span className="text-muted-foreground">Requested By</span>
-                    <span className="font-medium text-right">
-                      {getRequestDisplayValue(
-                        approveDialogRequest.requestedByName,
-                        approveDialogRequest.requested_by_name
                       )}
                     </span>
                   </div>
@@ -569,73 +662,7 @@ const WholesaleStockRequestsPage = () => {
                       )}
                     </span>
                   </div>
-                  <div className="flex justify-between gap-3 flex-wrap">
-                    <span className="text-muted-foreground">Request Note</span>
-                    <span className="font-medium text-right">
-                      {getRequestDisplayValue(
-                        approveDialogRequest.note,
-                        approveDialogRequest.notes,
-                        approveDialogRequest.comment
-                      )}
-                    </span>
-                  </div>
                 </div>
-              </div>
-
-              <div className="rounded-md border overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Medicine</TableHead>
-                      <TableHead>Generic</TableHead>
-                      <TableHead>Batch</TableHead>
-                      <TableHead>Qty</TableHead>
-                      <TableHead>Unit</TableHead>
-                      <TableHead>Unit Price</TableHead>
-                      <TableHead>Expiry</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {getRequestItems(approveDialogRequest).length > 0 ? (
-                      getRequestItems(approveDialogRequest).map((item, index) => (
-                        <TableRow key={item?.id || item?.medicineId || item?.medicine_id || index}>
-                          <TableCell className="font-medium">
-                            {getRequestDisplayValue(
-                              item?.medicineName,
-                              item?.medicine_name,
-                              item?.brand_name,
-                              item?.brandName
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {getRequestDisplayValue(item?.genericName, item?.generic_name)}
-                          </TableCell>
-                          <TableCell>
-                            {getRequestDisplayValue(item?.batchNumber, item?.batch_number)}
-                          </TableCell>
-                          <TableCell>{Number(item?.quantity || 0)}</TableCell>
-                          <TableCell>
-                            {getRequestDisplayValue(item?.unit)}
-                          </TableCell>
-                          <TableCell>
-                            {formatCurrency(item?.unitPrice || item?.unit_price || item?.price)}
-                          </TableCell>
-                          <TableCell>
-                            {item?.expiryDate || item?.expiry_date
-                              ? new Date(item?.expiryDate || item?.expiry_date).toLocaleDateString()
-                              : '-'}
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    ) : (
-                      <TableRow>
-                        <TableCell colSpan={7} className="text-center text-muted-foreground">
-                          No medicine items were attached to this request.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
               </div>
             </div>
           )}
@@ -760,70 +787,6 @@ const WholesaleStockRequestsPage = () => {
                   <CheckCircle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
                   <span>After reviewing, confirm the payment has been received to proceed with the request.</span>
                 </div>
-              </div>
-            </div>
-          )}
-
-          {normalizeRetailRequestStatus(approveDialogRequest.status) === 'STOCK_CONFIRMED' && (
-            <div className="space-y-3 rounded-lg border p-4">
-              <div>
-                <h3 className="text-sm font-semibold">Medicine Details Review</h3>
-                <p className="text-xs text-muted-foreground">
-                  Review the requested medicines and quantities before pharmacist approval.
-                </p>
-              </div>
-
-              <div className="rounded-md border overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Medicine</TableHead>
-                      <TableHead>Generic</TableHead>
-                      <TableHead>Batch</TableHead>
-                      <TableHead>Qty</TableHead>
-                      <TableHead>Unit Price</TableHead>
-                      <TableHead>Expiry</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {getRequestItems(approveDialogRequest).length > 0 ? (
-                      getRequestItems(approveDialogRequest).map((item, index) => (
-                        <TableRow key={item?.id || item?.medicineId || item?.medicine_id || index}>
-                          <TableCell className="font-medium">
-                            {item?.medicineName ||
-                              item?.medicine_name ||
-                              item?.brand_name ||
-                              item?.brandName ||
-                              `Medicine #${item?.medicineId || item?.medicine_id || '-'}`}
-                          </TableCell>
-                          <TableCell>
-                            {item?.generic_name || item?.genericName || '-'}
-                          </TableCell>
-                          <TableCell>
-                            {item?.batch_number || item?.batchNumber || '-'}
-                          </TableCell>
-                          <TableCell>
-                            {Number(item?.quantity || 0)}
-                          </TableCell>
-                          <TableCell>
-                            {formatCurrency(item?.unitPrice || item?.unit_price || item?.price)}
-                          </TableCell>
-                          <TableCell>
-                            {item?.expiry_date || item?.expiryDate
-                              ? new Date(item?.expiry_date || item?.expiryDate).toLocaleDateString()
-                              : '-'}
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    ) : (
-                      <TableRow>
-                        <TableCell colSpan={6} className="text-center text-muted-foreground">
-                          No medicine details were included on this request.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
               </div>
             </div>
           )}
