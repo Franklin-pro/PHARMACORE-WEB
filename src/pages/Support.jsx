@@ -3,6 +3,18 @@ import React, { useState } from 'react';
 function Support() {
   const [activeTab, setActiveTab] = useState('login');
 
+  // WhatsApp message with proper encoding
+  const whatsappMessage = encodeURIComponent(
+    "Hey! I'm a user of Pharmalinkr.\n\n" +
+    "I have some questions/issues:\n" +
+    "- [Please describe your problem here]\n\n" +
+    "OR\n\n" +
+    "I'm a new user and want to learn more about how Pharmalinkr works."
+  );
+
+  const whatsappNumber = "250783446449";
+  const whatsappLink = `https://wa.me/${whatsappNumber}?text=${whatsappMessage}`;
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
@@ -262,7 +274,12 @@ function Support() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                 </svg>
               </div>
-              <a href="https://wa.me/250783446449" className="text-slate-700 font-medium hover:text-green-600 transition-colors">
+              <a 
+                href={whatsappLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-slate-700 font-medium hover:text-green-600 transition-colors"
+              >
                 WhatsApp Support
               </a>
               <p className="text-xs text-slate-400 mt-1">Live Chat</p>
