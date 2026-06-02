@@ -795,21 +795,6 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                     })}
                   </div>
                 </div>
-
-                <div>
-                  <Label className="text-sm font-medium mb-2 flex items-center gap-2">
-                    <Tag className="h-4 w-4" />
-                    Discount
-                  </Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={discount}
-                    onChange={(e) => setDiscount(parseFloat(e.target.value) || 0)}
-                    className="text-right"
-                  />
-                </div>
               </div>
 
               <Separator />
@@ -819,10 +804,6 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-600">Subtotal ({selectedMedicines.length} items)</span>
                   <span className="font-medium">{formatCurrency(calculateSubtotal)}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">Discount</span>
-                  <span className="text-red-600 font-medium">-{formatCurrency(discount)}</span>
                 </div>
                 
                 <div className="flex justify-between text-sm">
