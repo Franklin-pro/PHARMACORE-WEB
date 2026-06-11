@@ -93,16 +93,14 @@ function BrandPanel() {
   );
 }
 
-/* ─── Right Panel — Hello, Friend! (matches Login exactly) ─── */
 function WelcomePanel() {
   return (
     <div className="hidden lg:flex lg:w-[52%] relative bg-gradient-to-br from-[#2ba044] to-[#2B7A78] flex-col justify-center items-center px-16 overflow-hidden">
-      {/* Decorative circles */}
+     
       <div className="absolute top-0 right-0 w-[400px] h-[400px] rounded-full bg-white/5 -translate-y-1/2 translate-x-1/4" />
       <div className="absolute bottom-0 left-0 w-[300px] h-[300px] rounded-full bg-white/5 translate-y-1/2 -translate-x-1/4" />
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full bg-white/[0.03]" />
       
-      {/* Geometric accent */}
       <div className="absolute top-0 right-0 w-0 h-0 border-l-[200px] border-l-transparent border-t-[200px] border-t-[#FF6B6B]/20" />
       <div className="absolute bottom-0 left-0 w-0 h-0 border-r-[150px] border-r-transparent border-b-[150px] border-b-[#FFE66D]/20" />
 
@@ -110,11 +108,15 @@ function WelcomePanel() {
         <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-white/10 flex items-center justify-center">
           <Key className="w-8 h-8 text-white" />
         </div>
-        <h2 className="text-4xl xl:text-5xl font-bold text-white mb-4 tracking-tight">
-          Hello, Friend!
+        <h2 className="text-3xl xl:text-4xl font-bold text-white mb-4 tracking-tight">
+          SECURE RECOVERY,
         </h2>
+             <h2 className="text-3xl xl:text-4xl font-bold text-white leading-[1.1] tracking-tight mb-4">
+            Reset Your<br />
+            <span className="text-2xl xl:text-3xl font-bold text-black mb-4 tracking-tight">Password Securely</span>
+          </h2>
         <p className="text-white/80 text-base leading-relaxed mb-10">
-          Enter your personal details and start your journey with us
+            Multi-step verification ensures only you can reset your credentials. Every step is encrypted and time-limited.
         </p>
         
         <Link

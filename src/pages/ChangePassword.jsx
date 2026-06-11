@@ -92,12 +92,12 @@ function BrandPanel() {
 function WelcomePanel() {
   return (
     <div className="hidden lg:flex lg:w-[52%] relative bg-gradient-to-br from-[#2ba044] to-[#2B7A78] flex-col justify-center items-center px-16 overflow-hidden">
-      {/* Decorative circles */}
+      
       <div className="absolute top-0 right-0 w-[400px] h-[400px] rounded-full bg-white/5 -translate-y-1/2 translate-x-1/4" />
       <div className="absolute bottom-0 left-0 w-[300px] h-[300px] rounded-full bg-white/5 translate-y-1/2 -translate-x-1/4" />
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full bg-white/[0.03]" />
       
-      {/* Geometric accent */}
+      
       <div className="absolute top-0 right-0 w-0 h-0 border-l-[200px] border-l-transparent border-t-[200px] border-t-[#FF6B6B]/20" />
       <div className="absolute bottom-0 left-0 w-0 h-0 border-r-[150px] border-r-transparent border-b-[150px] border-b-[#FFE66D]/20" />
 
@@ -118,7 +118,6 @@ function WelcomePanel() {
         </div>
       </div>
 
-      {/* Floating decorative elements */}
       <div className="absolute top-20 left-20 w-3 h-3 rounded-full bg-white/20 animate-pulse" />
       <div className="absolute bottom-32 right-24 w-2 h-2 rounded-full bg-white/30 animate-pulse delay-300" />
       <div className="absolute top-40 right-16 w-4 h-4 rounded-full bg-white/10 animate-pulse delay-700" />
