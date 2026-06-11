@@ -1,6 +1,3 @@
-// src/pages/Login.jsx
-// Improved UI — React + Tailwind CSS
-// Drop-in replacement: all logic preserved, only presentation improved.
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
@@ -10,16 +7,16 @@ import {
   Building, Lock, Mail, Shield, Eye, EyeOff, Pill,
   ChevronLeft, CheckCircle2, User, LogOut, Key,
   Home, BarChart3, Receipt, Package, FlaskConical, Settings,
-  ArrowRight, Sparkles, Smartphone, Monitor, Download
+  ArrowRight, Sparkles, Smartphone, Monitor, Download, AlertCircle,
+  Facebook, Chrome, Linkedin
 } from 'lucide-react';
 import { decodeJwt } from '../utils/decodeJwt';
 import { UpgradeModal } from '../components/ui/UpgradeModal';
-import bgImage from '../../src/assets/third_screen.png';
 
 /* ─── tiny helpers ────────────────────────────────────────── */
 const generateAvatarColor = (email) => {
   const palette = [
-    'from-emerald-400 to-teal-500',
+    'from-green-400 to-teal-500',
     'from-blue-400 to-indigo-500',
     'from-violet-400 to-purple-500',
     'from-rose-400 to-pink-500',
@@ -32,12 +29,12 @@ const generateAvatarColor = (email) => {
 
 const ROLE_META = {
   SUPER_ADMIN:  { icon: Settings,    label: 'Super Admin',  color: 'text-slate-500'   },
-  OWNER:        { icon: Home,        label: 'Owner',        color: 'text-emerald-600' },
+  OWNER:        { icon: Home,        label: 'Owner',        color: 'text-green-600' },
   ACCOUNTANT:   { icon: BarChart3,   label: 'Accountant',   color: 'text-blue-600'    },
   CASHIER:      { icon: Receipt,     label: 'Cashier',      color: 'text-amber-600'   },
   STORE_KEEPER: { icon: Package,     label: 'Store Keeper', color: 'text-violet-600'  },
   PHARMACIST:   { icon: FlaskConical,label: 'Pharmacist',   color: 'text-teal-600'    },
-   RETAIL:   { icon: FlaskConical,label: 'Retail',   color: 'text-teal-600'    },
+  RETAIL:       { icon: FlaskConical,label: 'Retail',       color: 'text-teal-600'    },
 };
 
 const getRoleMeta = (role) => ROLE_META[role?.toUpperCase()] ?? { icon: User, label: role ?? 'User', color: 'text-gray-500' };
@@ -63,16 +60,12 @@ const normalizeAuthUser = (user = {}, fallback = {}) => {
     ''
   ).toString().toUpperCase();
 
-  if (businessType) {
-    normalizedUser.business_type = businessType;
-  }
-
+  if (businessType) normalizedUser.business_type = businessType;
   if (department) {
     normalizedUser.department = department;
     normalizedUser.department_type = normalizedUser.department_type || department;
     normalizedUser.departmentType = normalizedUser.departmentType || department;
   }
-
   return normalizedUser;
 };
 
@@ -93,123 +86,72 @@ const applyCollaborativeRetailFlag = (user = {}, responseData = {}) => ({
 function RoleBadge({ role, className = '' }) {
   const { icon: Icon, label, color } = getRoleMeta(role);
   return (
-    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100 ${className}`}>
+    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-100 ${className}`}>
       <Icon className={`w-3 h-3 ${color}`} />
       {label}
     </span>
   );
 }
 
-function FormInput({ icon: Icon, label, rightEl, ...props }) {
-  return (
-    <div className="space-y-1.5">
-      <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-        <Icon className="w-3.5 h-3.5 text-emerald-500" />
-        {label}
-      </label>
-      <div className="relative">
-        <Icon className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300 pointer-events-none" />
-        <input
-          {...props}
-          className="w-full h-12 pl-10 pr-10 rounded-lg border border-slate-200 bg-white/80 backdrop-blur-sm text-slate-800 text-sm placeholder:text-slate-400 outline-none transition-all focus:bg-white focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 disabled:opacity-50 disabled:cursor-not-allowed"
-        />
-        {rightEl}
-      </div>
-    </div>
-  );
-}
-
 function ErrorBanner({ message }) {
   if (!message) return null;
   return (
-    <div className="flex items-start gap-3 bg-red-50/90 backdrop-blur-sm border border-red-100 rounded-lg p-3.5 animate-in fade-in duration-200">
-      <div className="mt-0.5 w-5 h-5 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
-        <span className="text-red-500 text-xs font-bold">!</span>
-      </div>
+    <div className="flex items-start gap-3 bg-red-50/90 backdrop-blur-sm border border-red-100 rounded-2xl p-3.5 animate-in fade-in duration-200">
+      <AlertCircle className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
       <p className="text-sm text-red-700 leading-snug">{message}</p>
     </div>
   );
 }
 
-/* ─── left brand panel ────────────────────────────────────── */
-function BrandPanel() {
-  const features = [
-    { icon: '📦', title: 'Real-time Inventory', desc: 'Track stock & expiry dates instantly', bg: 'bg-emerald-50', border: 'border-emerald-100' },
-    { icon: '🔒', title: 'HIPAA Compliant',     desc: 'Enterprise-grade patient data security', bg: 'bg-blue-50',    border: 'border-blue-100'    },
-    { icon: '🏢', title: 'Multi-Branch',        desc: 'Manage all locations seamlessly',        bg: 'bg-violet-50',  border: 'border-violet-100'  },
-  ];
-
+/* ─── Social Login Buttons ────────────────────────────────── */
+function SocialButton({ icon: Icon, label, onClick, color }) {
   return (
-    <div className="hidden lg:flex lg:w-[52%] relative bg-[#0B1612] flex-col justify-between px-14 xl:px-20 py-16 overflow-hidden">
-      {/* grid texture */}
-      <div
-        className="absolute inset-0 opacity-[0.04]"
-        style={{ backgroundImage: ' linear-gradient(rgba(110,231,183,1) 1px, transparent 1px), linear-gradient(90deg, rgba(110,231,183,1) 1px, transparent 1px)', backgroundSize: '48px 48px' }}
-      />
-      {/* glow blobs */}
-      <div className="absolute -top-40 -right-40 w-[500px] h-[500px] rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-20 -left-20 w-[380px] h-[380px] rounded-full bg-teal-500/8 blur-3xl pointer-events-none" />
+    <button
+      type="button"
+      onClick={onClick}
+      className={`w-10 h-10 rounded-full border border-slate-200 flex items-center justify-center text-slate-600 hover:border-${color}-400 hover:text-${color}-500 hover:bg-${color}-50 transition-all duration-200 group`}
+      title={label}
+    >
+      <Icon className="w-4 h-4 group-hover:scale-110 transition-transform" />
+    </button>
+  );
+}
 
-      <div className="relative z-10">
-        {/* Logo */}
-        <div className="flex items-center gap-3 mb-14">
-          <div className="w-11 h-11 rounded-lg bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/30">
-            <Pill className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <h1 className="text-white font-bold text-xl tracking-tight leading-none">PharmaLinkr</h1>
-            <p className="text-emerald-400/60 text-xs tracking-widest uppercase mt-0.5">Management System</p>
-          </div>
-        </div>
+/* ─── Right panel — "Hello, Friend!" style ───────────────── */
+function WelcomePanel() {
+  return (
+    <div className="hidden lg:flex lg:w-[48%] xl:w-[45%] relative bg-gradient-to-br from-[#2ba044] to-[#2B7A78] flex-col justify-center items-center px-16 overflow-hidden">
+      {/* Decorative circles */}
+      <div className="absolute top-0 right-0 w-[400px] h-[400px] rounded-full bg-white/5 -translate-y-1/2 translate-x-1/4" />
+      <div className="absolute bottom-0 left-0 w-[300px] h-[300px] rounded-full bg-white/5 translate-y-1/2 -translate-x-1/4" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full bg-white/[0.03]" />
+      
+      {/* Geometric accent */}
+      <div className="absolute top-0 right-0 w-0 h-0 border-l-[200px] border-l-transparent border-t-[200px] border-t-[#FF6B6B]/20" />
+      <div className="absolute bottom-0 left-0 w-0 h-0 border-r-[150px] border-r-transparent border-b-[150px] border-b-[#FFE66D]/20" />
 
-        {/* Headline */}
-        <div className="mb-12">
-          <h2 className="text-4xl xl:text-[2.75rem] font-bold text-white leading-[1.1] tracking-tight mb-4">
-            Pharmacy ops,<br />
-            <span className="bg-gradient-to-r from-emerald-400 to-teal-300 bg-clip-text text-transparent">made effortless.</span>
-          </h2>
-          <p className="text-slate-400 text-base leading-relaxed max-w-sm">
-            A unified platform for inventory, prescriptions, staff, and multi-branch operations — built for modern pharmacies.
-          </p>
-        </div>
-
-        {/* Features */}
-        <div className="space-y-3 mb-12">
-          {features.map((f) => (
-            <div key={f.title} className="flex items-center gap-4 px-4 py-3.5 rounded-lg bg-white/[0.04] border border-white/[0.07] hover:bg-white/[0.07] transition-colors">
-              <div className="text-xl w-9 h-9 rounded-lg bg-white/[0.06] flex items-center justify-center flex-shrink-0">{f.icon}</div>
-              <div>
-                <p className="text-white text-sm font-semibold leading-tight">{f.title}</p>
-                <p className="text-slate-400 text-xs mt-0.5">{f.desc}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Role badges */}
-        <div>
-          <p className="text-xs text-slate-500 uppercase tracking-widest mb-3">Role-based dashboards</p>
-          <div className="flex flex-wrap gap-2">
-            {Object.values(ROLE_META).filter(r => r.label !== 'Super Admin').map((r) => (
-              <span key={r.label} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.06] border border-white/[0.10] text-slate-300 text-xs font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/80" />
-                {r.label}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        {/* Trust bar */}
-        <div className="mt-14 pt-6 border-t border-white/[0.07] flex items-center gap-6">
-          {['HIPAA', 'GDPR Ready', '256-bit SSL'].map((t, i) => (
-            <div key={t} className="flex items-center gap-1.5">
-              {i > 0 && <span className="w-px h-3 bg-white/10 mr-4" />}
-              <Shield className="w-3.5 h-3.5 text-emerald-400/70" />
-              <span className="text-slate-400 text-xs">{t}</span>
-            </div>
-          ))}
-        </div>
+      <div className="relative z-10 text-center max-w-sm">
+        <h2 className="text-4xl xl:text-4xl font-bold text-white mb-4 tracking-tight">
+          Pharmacy ops,
+        </h2>
+        <h2 className="text-2xl xl:text-3xl font-bold text-black mb-4 tracking-tight"> made effortless.</h2>
+        <p className="text-white/80 text-base leading-relaxed mb-10">
+         A unified platform for inventory, prescriptions, staff, and multi-branch operations — built for modern pharmacies.
+        </p>
+        
+        <Link
+          to="/register"
+          className="inline-flex items-center justify-center px-10 py-3.5 rounded-full border-2 border-white text-white font-semibold text-sm hover:bg-white hover:text-[#2ba044] transition-all duration-300 group"
+        >
+          SIGN UP
+          <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
+        </Link>
       </div>
+
+      {/* Floating decorative elements */}
+      <div className="absolute top-20 left-20 w-3 h-3 rounded-full bg-white/20 animate-pulse" />
+      <div className="absolute bottom-32 right-24 w-2 h-2 rounded-full bg-white/30 animate-pulse delay-300" />
+      <div className="absolute top-40 right-16 w-4 h-4 rounded-full bg-white/10 animate-pulse delay-700" />
     </div>
   );
 }
@@ -456,25 +398,40 @@ export const Login = () => {
     } finally { setLoading(false); }
   };
 
-  /* ── loading screen ───────────────────── */
+  const handleUpgradeModalClose = () => {
+    setUpgradeModal({ isOpen: false, tenantName: '', tenantId: '' });
+    try {
+      const sessionAuth = sessionStorage.getItem('auth-data');
+      const storedUser = sessionAuth
+        ? JSON.parse(sessionAuth)?.user
+        : JSON.parse(localStorage.getItem('user') || 'null');
+      if (storedUser?.role) {
+        redirectBasedOnRole(storedUser);
+        return;
+      }
+    } catch (closeError) {
+      console.error('Failed to resolve dashboard redirect after closing upgrade modal:', closeError);
+    }
+    navigate('/login', { replace: true });
+  };
+
   if (isCheckingAuth) return (
-    <div className="min-h-screen flex items-center justify-center bg-[#0B1612]">
+    <div className="min-h-screen flex items-center justify-center bg-[#2ba044]">
       <div className="text-center space-y-5">
         <div className="relative w-16 h-16 mx-auto">
-          <div className="absolute inset-0 rounded-full border-4 border-emerald-500/20 border-t-emerald-400 animate-spin" />
+          <div className="absolute inset-0 rounded-full border-4 border-white/20 border-t-white animate-spin" />
           <div className="absolute inset-0 flex items-center justify-center">
-            <Pill className="w-6 h-6 text-emerald-400" />
+            <Pill className="w-6 h-6 text-white" />
           </div>
         </div>
         <div>
           <p className="text-white font-semibold text-base">Checking session…</p>
-          <p className="text-slate-500 text-sm mt-1">Please wait a moment</p>
+          <p className="text-white/60 text-sm mt-1">Please wait a moment</p>
         </div>
       </div>
     </div>
   );
 
-  /* ── view helpers ─────────────────────── */
   const isProfileView   = showProfiles && !selectedProfile;
   const isTenantView    = showTenantSelection && !!tenantSelectionData;
   const isPharmacyView  = showPharmacySelection;
@@ -483,13 +440,13 @@ export const Login = () => {
     : isPharmacyView ? 'Select Location'
     : isProfileView  ? 'Welcome back'
     : selectedProfile ? `Hi, ${selectedProfile.name.split(' ')[0]}`
-    : 'Welcome back';
+    : 'Sign in to PharmaLinkr';
 
-  const cardDesc = isTenantView ? 'Choose a pharmacy to access your dashboard'
+  const cardSubtitle = isTenantView ? 'Choose a pharmacy to access your dashboard'
     : isPharmacyView ? 'You have access to multiple locations'
     : isProfileView  ? 'Select a saved profile or use a different account'
     : selectedProfile ? 'Enter your password to continue'
-    : 'Sign in to access your dashboard';
+    : 'or use your email account:';
 
   const showBack = isPharmacyView || isTenantView || !!selectedProfile || isProfileView;
   const onBack   = isTenantView   ? () => { setShowTenantSelection(false); setTenantSelectionData(null); setSelectedTenant(null); }
@@ -497,27 +454,6 @@ export const Login = () => {
     : isProfileView   ? () => setShowProfiles(false)
     : () => { setShowPharmacySelection(false); setPharmacies([]); setFormData(p => ({ ...p, pharmacyId: '' })); };
 
-  const handleUpgradeModalClose = () => {
-    setUpgradeModal({ isOpen: false, tenantName: '', tenantId: '' });
-
-    try {
-      const sessionAuth = sessionStorage.getItem('auth-data');
-      const storedUser = sessionAuth
-        ? JSON.parse(sessionAuth)?.user
-        : JSON.parse(localStorage.getItem('user') || 'null');
-
-      if (storedUser?.role) {
-        redirectBasedOnRole(storedUser);
-        return;
-      }
-    } catch (closeError) {
-      console.error('Failed to resolve dashboard redirect after closing upgrade modal:', closeError);
-    }
-
-    navigate('/login', { replace: true });
-  };
-
-  /* ── render ───────────────────────────── */
   return (
     <>
       <UpgradeModal
@@ -528,384 +464,286 @@ export const Login = () => {
         closeText="Go to Dashboard"
       />
 
-      <div className="min-h-screen flex">
-        <BrandPanel />
+      <div className="min-h-screen flex bg-[#F7F8FA]">
+        {/* Left Panel — Form */}
+        <div className="flex-1 flex flex-col justify-center items-center px-6 py-12 lg:px-16">
+          <div className="w-full max-w-[420px]">
+            {/* Logo */}
+            <div className="flex items-center gap-2.5 mb-10">
+              <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#2ba044] to-[#2B7A78] flex items-center justify-center shadow-md">
+                <Pill className="w-4 h-4 text-white" />
+              </div>
+              <div>
+                <h1 className="text-lg font-bold text-slate-800 leading-none tracking-tight">PharmaLinkr</h1>
+                <p className="text-[10px] text-[#2ba044] tracking-widest uppercase font-semibold mt-0.5">Management System</p>
+              </div>
+            </div>
 
-        {/* ── Right panel with background image ────────────────── */}
-        <div className="flex-1 flex items-center justify-center px-5 py-12 relative overflow-hidden"
-          style={{
-            backgroundImage: `url(https://img.freepik.com/free-vector/hexagon-shapes-green-background_53876-99559.jpg?semt=ais_hybrid&w=740&q=80`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            backgroundRepeat: 'no-repeat'
-          }}
-        >
-          {/* Dark overlay for better contrast */}
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" />
-          
-          {/* subtle glow effect */}
-          <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-96 h-96 bg-teal-500/20 rounded-full blur-3xl pointer-events-none" />
+            {/* Header */}
+            <div className="mb-8">
+              <div className="flex items-center gap-3 mb-2">
+                {showBack && (
+                  <button
+                    onClick={onBack}
+                    disabled={loading}
+                    className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-100 hover:bg-slate-200 transition-colors disabled:opacity-40"
+                  >
+                    <ChevronLeft className="w-4 h-4 text-slate-600" />
+                  </button>
+                )}
+                <h2 className="text-2xl font-bold text-slate-800 tracking-tight">{cardTitle}</h2>
+              </div>
+              <p className="text-sm text-slate-500">{cardSubtitle}</p>
+            </div>
 
-          <div className="w-full max-w-[420px] relative z-10">
-            {/* Card with glassmorphism effect */}
-            <div className="bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl overflow-hidden ring-1 ring-white/50">
-              {/* gradient stripe */}
-              <div className="h-1 bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-300" />
+            <ErrorBanner message={error} />
+            {error && <div className="mb-4" />}
 
-              <div className="p-8 sm:p-9">
-                {/* Header row */}
-                <div className="flex items-center gap-3 mb-7">
-                  {showBack && (
-                    <button
-                      onClick={onBack}
-                      disabled={loading}
-                      className="w-9 h-9 rounded-lg flex items-center justify-center bg-white/80 hover:bg-white transition-colors disabled:opacity-40 flex-shrink-0 shadow-sm"
-                    >
-                      <ChevronLeft className="w-4 h-4 text-slate-600" />
-                    </button>
-                  )}
-                  <div className={showBack ? '' : 'w-full'}>
-                    <div className="flex items-center gap-2">
-                      {/* mobile logo */}
-                      <div className="lg:hidden w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center flex-shrink-0 shadow-md">
-                        <Pill className="w-3.5 h-3.5 text-white" />
-                      </div>
-                      <h2 className="text-xl font-bold text-slate-800 tracking-tight">{cardTitle}</h2>
+            {/* Profile Selection View */}
+            {isProfileView && (
+              <div className="space-y-3">
+                {savedProfiles.map((profile) => (
+                  <button
+                    key={profile.email}
+                    onClick={() => !loading && handleProfileSelect(profile)}
+                    disabled={loading}
+                    className="w-full flex items-center gap-3.5 p-4 rounded-xl border border-slate-200 bg-white hover:border-[#2ba044]/40 hover:bg-[#2ba044]/[0.02] transition-all group disabled:opacity-50 text-left shadow-sm"
+                  >
+                    <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${profile.avatar_color} flex items-center justify-center text-white text-sm font-bold flex-shrink-0`}>
+                      {profile.name.charAt(0).toUpperCase()}
                     </div>
-                    <p className="text-sm text-slate-500 mt-0.5">{cardDesc}</p>
-                  </div>
-                </div>
-
-                <div className="h-px bg-slate-200/50 mb-7" />
-
-                <ErrorBanner message={error} />
-                {error && <div className="mb-5" />}
-
-                {/* ── Profile selection ────── */}
-                {isProfileView && (
-                  <div className="space-y-3">
-                    {savedProfiles.map((profile) => (
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-slate-800 text-sm">{profile.name}</span>
+                        <RoleBadge role={profile.role} />
+                      </div>
+                      <p className="text-xs text-slate-500 truncate mt-0.5">{profile.email}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
                       <button
-                        key={profile.email}
-                        onClick={() => !loading && handleProfileSelect(profile)}
+                        onClick={(e) => !loading && handleRemoveProfile(profile.email, e)}
                         disabled={loading}
-                        className="w-full flex items-center gap-3.5 p-4 rounded-lg border border-slate-200 bg-white/80 backdrop-blur-sm hover:border-emerald-300 hover:bg-emerald-50/80 transition-all group disabled:opacity-50 text-left"
+                        className="opacity-0 group-hover:opacity-100 transition-opacity w-7 h-7 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-500 flex items-center justify-center text-slate-400"
                       >
-                        <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${profile.avatar_color} flex items-center justify-center text-white text-sm font-bold flex-shrink-0`}>
-                          {profile.name.charAt(0).toUpperCase()}
+                        <LogOut className="w-3.5 h-3.5" />
+                      </button>
+                      <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-[#2ba044] transition-colors" />
+                    </div>
+                  </button>
+                ))}
+                <button
+                  onClick={() => !loading && setShowProfiles(false)}
+                  disabled={loading}
+                  className="w-full flex items-center justify-center gap-2 h-11 rounded-xl border-2 border-dashed border-slate-300 text-slate-500 hover:border-[#2ba044] hover:text-[#2ba044] hover:bg-[#2ba044]/[0.02] text-sm font-medium transition-all"
+                >
+                  <Key className="w-3.5 h-3.5" />
+                  Sign in with a different account
+                </button>
+              </div>
+            )}
+
+            {/* Login Form */}
+            {!isProfileView && !isTenantView && (
+              <form onSubmit={handleSubmit} className="space-y-5">
+                {!isPharmacyView ? (
+                  <>
+                    {/* Social Login Buttons */}
+                    {/* {!selectedProfile && (
+                      <div className="flex items-center justify-center gap-4 mb-2">
+                        <SocialButton icon={Facebook} label="Facebook" color="blue" onClick={() => {}} />
+                        <SocialButton icon={Chrome} label="Google" color="red" onClick={() => {}} />
+                        <SocialButton icon={Linkedin} label="LinkedIn" color="blue" onClick={() => {}} />
+                      </div>
+                    )} */}
+
+                    {selectedProfile ? (
+                      <div className="flex items-center gap-3.5 p-4 rounded-xl bg-[#2ba044]/[0.06] border border-[#2ba044]/20">
+                        <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${selectedProfile.avatar_color} flex items-center justify-center text-white text-sm font-bold flex-shrink-0`}>
+                          {selectedProfile.name.charAt(0).toUpperCase()}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-slate-800 text-sm">{profile.name}</span>
-                            <RoleBadge role={profile.role} />
-                          </div>
-                          <p className="text-xs text-slate-500 truncate mt-0.5">{profile.email}</p>
+                          <p className="font-semibold text-slate-800 text-sm leading-tight">{selectedProfile.name}</p>
+                          <p className="text-xs text-slate-500 truncate">{selectedProfile.email}</p>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={(e) => !loading && handleRemoveProfile(profile.email, e)}
-                            disabled={loading}
-                            className="opacity-0 group-hover:opacity-100 transition-opacity w-7 h-7 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-500 flex items-center justify-center text-slate-400 flex-shrink-0"
-                          >
-                            <LogOut className="w-3.5 h-3.5" />
-                          </button>
-                          <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-emerald-400 transition-colors flex-shrink-0" />
-                        </div>
-                      </button>
-                    ))}
-                    <button
-                      onClick={() => !loading && setShowProfiles(false)}
-                      disabled={loading}
-                      className="w-full flex items-center justify-center gap-2 h-12 rounded-lg border-2 border-dashed border-slate-300 text-slate-500 hover:border-emerald-400 hover:text-emerald-600 hover:bg-emerald-50/80 text-sm font-medium transition-all disabled:opacity-40 bg-white/50 backdrop-blur-sm"
-                    >
-                      <Key className="w-3.5 h-3.5" />
-                      Sign in with a different account
-                    </button>
-                  </div>
-                )}
-
-                {/* ── Login form ───────────── */}
-                {!isProfileView && !isTenantView && (
-                  <form onSubmit={handleSubmit} className="space-y-5">
-                    {!isPharmacyView ? (
-                      <>
-                        {selectedProfile ? (
-                          /* Selected profile banner */
-                          <div className="flex items-center gap-3.5 p-4 rounded-lg bg-emerald-50/90 backdrop-blur-sm border border-emerald-100">
-                            <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${selectedProfile.avatar_color} flex items-center justify-center text-white text-sm font-bold flex-shrink-0`}>
-                              {selectedProfile.name.charAt(0).toUpperCase()}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="font-semibold text-slate-800 text-sm leading-tight">{selectedProfile.name}</p>
-                              <p className="text-xs text-slate-500 truncate">{selectedProfile.email}</p>
-                            </div>
-                            <RoleBadge role={selectedProfile.role} />
-                          </div>
-                        ) : (
-                          <FormInput
-                            icon={Mail}
-                            label="Email Address"
+                        <RoleBadge role={selectedProfile.role} />
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <div className="relative">
+                          <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                          <input
                             type="email"
                             name="email"
                             value={formData.email}
                             onChange={handleChange}
-                            placeholder="name@pharmacy.com"
+                            placeholder="Email"
                             required
                             disabled={loading}
                             autoComplete="email"
+                            className="w-full h-12 pl-11 pr-4 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm placeholder:text-slate-400 outline-none transition-all focus:border-[#2ba044] focus:ring-2 focus:ring-[#2ba044]/10 disabled:opacity-50"
                           />
-                        )}
-
-                        {/* Password field */}
-                        <div className="space-y-1.5">
-                          <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
-                            <Lock className="w-3.5 h-3.5 text-emerald-500" />
-                            Password
-                          </label>
-                          <div className="relative">
-                            <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-500 pointer-events-none" />
-                            <input
-                              type={showPassword ? 'text' : 'password'}
-                              name="password"
-                              value={formData.password}
-                              onChange={handleChange}
-                              placeholder="••••••••"
-                              required
-                              disabled={loading}
-                              autoComplete="current-password"
-                              className="w-full h-12 pl-10 pr-12 rounded-lg border border-slate-200 bg-white/80 backdrop-blur-sm text-slate-800 text-sm placeholder:text-slate-400 outline-none transition-all focus:bg-white focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => !loading && setShowPassword(!showPassword)}
-                              disabled={loading}
-                              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors disabled:opacity-40"
-                            >
-                              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                            </button>
-                          </div>
                         </div>
-
-                        {/* Remember + forgot */}
-                        <div className="flex items-center justify-between">
-                          <label className={`flex items-center gap-2.5 cursor-pointer ${loading || selectedProfile ? 'opacity-40 pointer-events-none' : ''}`}>
-                            <div className="relative">
-                              <input
-                                type="checkbox"
-                                name="rememberMe"
-                                checked={formData.rememberMe}
-                                onChange={handleChange}
-                                disabled={loading || !!selectedProfile}
-                                className="sr-only"
-                              />
-                              <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all ${formData.rememberMe ? 'bg-emerald-500 border-emerald-500' : 'bg-white border-slate-300'}`}>
-                                {formData.rememberMe && (
-                                  <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                                  </svg>
-                                )}
-                              </div>
-                            </div>
-                            <span className="text-sm text-slate-600 select-none">Remember me</span>
-                          </label>
-                          <Link
-                            to="/forgot-password"
-                            onClick={(e) => loading && e.preventDefault()}
-                            className={`text-sm font-semibold text-emerald-600 hover:text-emerald-700 transition-colors ${loading ? 'pointer-events-none opacity-40' : ''}`}
-                          >
-                            Forgot password?
-                          </Link>
-                        </div>
-
-                        {selectedProfile && (
-                          <button
-                            type="button"
-                            onClick={handleBackToProfiles}
-                            disabled={loading}
-                            className="w-full text-sm text-slate-500 hover:text-slate-700 transition-colors py-1 disabled:opacity-40"
-                          >
-                            ← Use a different account
-                          </button>
-                        )}
-                      </>
-                    ) : (
-                      /* Pharmacy selector */
-                      <div className="space-y-3">
-                        <p className="text-sm text-slate-600 text-center mb-4">
-                          You have access to multiple pharmacies. Select one to continue.
-                        </p>
-                        {pharmacies.map((pharmacy) => (
-                          <button
-                            key={pharmacy.id}
-                            type="button"
-                            onClick={() => setFormData(p => ({ ...p, pharmacyId: pharmacy.id }))}
-                            className={`w-full flex items-center gap-3.5 p-4 rounded-lg border-2 transition-all text-left ${
-                              formData.pharmacyId === pharmacy.id
-                                ? 'border-emerald-400 bg-emerald-50/90 backdrop-blur-sm ring-2 ring-emerald-100'
-                                : 'border-slate-200 bg-white/80 backdrop-blur-sm hover:border-emerald-200 hover:bg-emerald-50/70'
-                            }`}
-                          >
-                            <div className="w-9 h-9 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
-                              <Building className="w-4 h-4 text-emerald-600" />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="font-semibold text-slate-800 text-sm leading-tight">{pharmacy.name}</p>
-                              {pharmacy.address && <p className="text-xs text-slate-500 truncate mt-0.5">{pharmacy.address}</p>}
-                            </div>
-                            <div className="flex items-center gap-2 flex-shrink-0">
-                              <RoleBadge role={pharmacy.role} />
-                              {formData.pharmacyId === pharmacy.id && <CheckCircle2 className="w-5 h-5 text-emerald-500" />}
-                            </div>
-                          </button>
-                        ))}
                       </div>
                     )}
 
-                    {/* Submit */}
-                    <button
-                      type="submit"
-                      disabled={loading || (isPharmacyView && !formData.pharmacyId)}
-                      className="w-full h-12 rounded-lg bg-emerald-500 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm shadow-emerald-500/30 hover:shadow-emerald-500/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 group mt-1"
-                    >
-                      {loading ? (
-                        <>
-                          <div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                          {isPharmacyView ? 'Accessing…' : 'Signing in…'}
-                        </>
-                      ) : (
-                        <>
-                          {isPharmacyView ? 'Continue to Dashboard' : 'Sign In'}
-                          <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-                        </>
-                      )}
-                    </button>
-
-                    {/* Register link */}
-                    {!isPharmacyView && !selectedProfile && (
-                      <div className="pt-4 border-t border-slate-200/50 text-center">
-                        <p className="text-sm text-slate-500">
-                          Don't have an account?{' '}
-                          <Link to="/register" className="font-semibold text-emerald-600 hover:text-emerald-700 transition-colors">
-                            Get started
-                          </Link>
-                        </p>
-                      </div>
-                    )}
-                  </form>
-                )}
-
-                {/* ── Tenant selection ─────── */}
-                {isTenantView && (
-                  <div className="space-y-3">
-                    <ErrorBanner message={error} />
-                    {tenantSelectionData.tenants.map((tenant) => {
-                      const isSelected = selectedTenant?.id === tenant.id;
-                      return (
-                        <button
-                          key={tenant.id}
-                          onClick={() => handleTenantSelect(tenant)}
+                    <div className="space-y-1.5">
+                      <div className="relative">
+                        <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                        <input
+                          type={showPassword ? 'text' : 'password'}
+                          name="password"
+                          value={formData.password}
+                          onChange={handleChange}
+                          placeholder="Password"
+                          required
                           disabled={loading}
-                          className={`w-full flex items-center gap-3.5 p-4 rounded-lg border-2 transition-all text-left disabled:opacity-50 ${
-                            isSelected
-                              ? 'border-emerald-400 bg-emerald-50/90 backdrop-blur-sm ring-2 ring-emerald-100'
-                              : 'border-slate-200 bg-white/80 backdrop-blur-sm hover:border-emerald-200 hover:bg-emerald-50/70'
-                          }`}
+                          autoComplete="current-password"
+                          className="w-full h-12 pl-11 pr-12 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm placeholder:text-slate-400 outline-none transition-all focus:border-[#2ba044] focus:ring-2 focus:ring-[#2ba044]/10 disabled:opacity-50"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => !loading && setShowPassword(!showPassword)}
+                          disabled={loading}
+                          className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
                         >
-                          <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${isSelected ? 'bg-emerald-500' : 'bg-emerald-100'}`}>
-                            <Building className={`w-5 h-5 ${isSelected ? 'text-white' : 'text-emerald-600'}`} />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-slate-800 text-sm leading-tight">{tenant.name}</p>
-                            <p className="text-xs text-slate-500 mt-0.5">
-                              Role: <span className="font-medium text-emerald-600">{getRoleMeta(tenant.role).label}</span>
-                            </p>
-                          </div>
-                          {isSelected && <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0" />}
+                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
-                      );
-                    })}
+                      </div>
+                    </div>
 
-                    {selectedTenant && (
+                    <div className="flex items-center justify-between">
+                      <label className={`flex items-center gap-2 cursor-pointer ${loading || selectedProfile ? 'opacity-40 pointer-events-none' : ''}`}>
+                        <div className="relative">
+                          <input
+                            type="checkbox"
+                            name="rememberMe"
+                            checked={formData.rememberMe}
+                            onChange={handleChange}
+                            disabled={loading || !!selectedProfile}
+                            className="sr-only"
+                          />
+                          <div className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-all ${formData.rememberMe ? 'bg-[#2ba044] border-[#2ba044]' : 'bg-white border-slate-300'}`}>
+                            {formData.rememberMe && <CheckCircle2 className="w-3 h-3 text-white" />}
+                          </div>
+                        </div>
+                        <span className="text-sm text-slate-600 select-none">Remember me</span>
+                      </label>
+                      <Link to="/forgot-password" className="text-sm font-semibold text-[#2ba044] hover:text-[#2B7A78] transition-colors">
+                        Forgot your password?
+                      </Link>
+                    </div>
+
+                    {selectedProfile && (
                       <button
                         type="button"
-                        onClick={() => handleTenantSelect(selectedTenant)}
+                        onClick={handleBackToProfiles}
                         disabled={loading}
-                        className="w-full h-12 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-sm font-semibold shadow-lg shadow-emerald-500/30 transition-all disabled:opacity-50 flex items-center justify-center gap-2 group mt-2"
+                        className="w-full text-sm text-slate-500 hover:text-slate-700 transition-colors py-1"
                       >
-                        {loading ? (
-                          <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />Accessing Dashboard…</>
-                        ) : (
-                          <>Continue to Dashboard <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" /></>
-                        )}
+                        ← Use a different account
                       </button>
                     )}
+                  </>
+                ) : (
+                  <div className="space-y-3">
+                    <p className="text-sm text-slate-600 text-center mb-4">You have access to multiple pharmacies. Select one to continue.</p>
+                    {pharmacies.map((pharmacy) => (
+                      <button
+                        key={pharmacy.id}
+                        type="button"
+                        onClick={() => setFormData(p => ({ ...p, pharmacyId: pharmacy.id }))}
+                        className={`w-full flex items-center gap-3.5 p-4 rounded-xl border-2 transition-all text-left ${
+                          formData.pharmacyId === pharmacy.id
+                            ? 'border-[#2ba044] bg-[#2ba044]/[0.06] ring-2 ring-[#2ba044]/10'
+                            : 'border-slate-200 bg-white hover:border-[#2ba044]/30'
+                        }`}
+                      >
+                        <div className="w-9 h-9 rounded-lg bg-[#2ba044]/10 flex items-center justify-center">
+                          <Building className="w-4 h-4 text-[#2ba044]" />
+                        </div>
+                        <div className="flex-1">
+                          <p className="font-semibold text-slate-800 text-sm">{pharmacy.name}</p>
+                          {pharmacy.address && <p className="text-xs text-slate-500 truncate">{pharmacy.address}</p>}
+                        </div>
+                        <RoleBadge role={pharmacy.role} />
+                        {formData.pharmacyId === pharmacy.id && <CheckCircle2 className="w-5 h-5 text-[#2ba044]" />}
+                      </button>
+                    ))}
                   </div>
                 )}
-              </div>
-            </div>
 
-            {/* Trust bar below card */}
-            {!isProfileView && !isTenantView && !isPharmacyView && !selectedProfile && (
-              <div className="mt-6 flex items-center justify-center gap-4 bg-black/20 backdrop-blur-sm rounded-full py-2 px-4">
-                {['HIPAA', 'GDPR Ready', '256-bit SSL'].map((t, i) => (
-                  <div key={t} className="flex items-center gap-1.5">
-                    {i > 0 && <span className="w-px h-3 bg-white/30 mr-2" />}
-                    <Shield className="w-3 h-3 text-emerald-300" />
-                    <span className="text-xs text-white/80">{t}</span>
-                  </div>
-                ))}
-              </div>
+                <button
+                  type="submit"
+                  disabled={loading || (isPharmacyView && !formData.pharmacyId)}
+                  className="w-full h-12 rounded-lg bg-[#2ba044] hover:bg-[#038d3c] text-white text-sm font-semibold shadow-lg shadow-[#2ba044]/25 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 group mt-2"
+                >
+                  {loading ? (
+                    <>
+                      <div className="w-4 h-4 rounded-lg border-2 border-white/30 border-t-white animate-spin" />
+                      {isPharmacyView ? 'Accessing…' : 'Signing in…'}
+                    </>
+                  ) : (
+                    <>
+                      {isPharmacyView ? 'Continue to Dashboard' : 'SIGN IN'}
+                    </>
+                  )}
+                </button>
+              </form>
             )}
 
-            {/* Mobile & Desktop App Download Section */}
-            {/* <div className="mt-6">
-              <div className="bg-white/90 backdrop-blur-sm rounded-xl p-4 shadow-lg border border-white/50">
-                <div className="flex items-center gap-2 mb-3">
-                  <Download className="w-4 h-4 text-emerald-600" />
-                  <span className="text-xs font-semibold text-slate-700 uppercase tracking-wider">Get the App</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <a
-                    href="https://apps.apple.com/app/your-pharmalinkr-app-id"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 transition-colors group"
+            {/* Tenant Selection View */}
+            {isTenantView && (
+              <div className="space-y-3">
+                <ErrorBanner message={error} />
+                {tenantSelectionData.tenants.map((tenant) => {
+                  const isSelected = selectedTenant?.id === tenant.id;
+                  return (
+                    <button
+                      key={tenant.id}
+                      onClick={() => handleTenantSelect(tenant)}
+                      disabled={loading}
+                      className={`w-full flex items-center gap-3.5 p-4 rounded-xl border-2 transition-all text-left ${
+                        isSelected
+                          ? 'border-[#2ba044] bg-[#2ba044]/[0.06] ring-2 ring-[#2ba044]/10'
+                          : 'border-slate-200 bg-white hover:border-[#2ba044]/30'
+                      }`}
+                    >
+                      <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${isSelected ? 'bg-[#2ba044]' : 'bg-[#2ba044]/10'}`}>
+                        <Building className={`w-5 h-5 ${isSelected ? 'text-white' : 'text-[#2ba044]'}`} />
+                      </div>
+                      <div className="flex-1">
+                        <p className="font-semibold text-slate-800 text-sm">{tenant.name}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Role: <span className="font-medium text-[#2ba044]">{getRoleMeta(tenant.role).label}</span>
+                        </p>
+                      </div>
+                      {isSelected && <CheckCircle2 className="w-5 h-5 text-[#2ba044]" />}
+                    </button>
+                  );
+                })}
+                {selectedTenant && (
+                  <button
+                    type="button"
+                    onClick={() => handleTenantSelect(selectedTenant)}
+                    disabled={loading}
+                    className="w-full h-12 rounded-lg bg-[#2ba044] hover:bg-[#2B7A78] text-white text-sm font-semibold shadow-lg shadow-[#2ba044]/25 transition-all disabled:opacity-50 flex items-center justify-center gap-2 mt-2"
                   >
-                    <Smartphone className="w-4 h-4 text-white/80 group-hover:text-white" />
-                    <span className="text-xs font-medium text-white/90">iOS App</span>
-                  </a>
-                  <a
-                    href="https://play.google.com/store/apps/details?id=com.pharmalinkr.app"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 transition-colors group"
-                  >
-                    <Smartphone className="w-4 h-4 text-white/80 group-hover:text-white" />
-                    <span className="text-xs font-medium text-white/90">Android</span>
-                  </a>
-                  <a
-                    href="https://downloads.pharmalinkr.com/desktop/setup.exe"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 transition-colors group col-span-2"
-                  >
-                    <Monitor className="w-4 h-4 text-white/80 group-hover:text-white" />
-                    <span className="text-xs font-medium text-white/90">Download for Windows</span>
-                  </a>
-                </div>
-                <p className="text-xs text-slate-500 text-center mt-3">
-                  Available on iOS, Android, and Windows
-                </p>
+                    {loading ? (
+                      <><div className="w-4 h-4 rounded-lg border-2 border-white/30 border-t-white animate-spin" />Accessing Dashboard…</>
+                    ) : (
+                      <>Continue to Dashboard <ArrowRight className="w-4 h-4" /></>
+                    )}
+                  </button>
+                )}
               </div>
-            </div> */}
-
-            <p className="text-center text-xs text-white/70 mt-5">
-              Trusted by <span className="font-semibold text-white">500+</span> pharmacies across Africa
-            </p>
+            )}
           </div>
         </div>
+
+        {/* Right Panel — Hello, Friend! */}
+        <WelcomePanel />
       </div>
     </>
   );
 };
+

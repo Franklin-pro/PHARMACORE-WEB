@@ -40,6 +40,7 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
   const [items, setItems] = useState([]);
   const [selectedMedicine, setSelectedMedicine] = useState('');
   const [quantity, setQuantity] = useState(1);
+  const [customPrice, setCustomPrice] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [invoiceNumber, setInvoiceNumber] = useState('');
@@ -85,13 +86,12 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
     // Calculate what customer should pay based on payment method
     let paidAmount = 0;
     if (formData.payment_method === 'CASH') {
-      paidAmount = customerAmount; // Cash: pay full amount
+      paidAmount = customerAmount;
     } else if (formData.payment_method === 'INSURANCE') {
       const coverage = parseFloat(formData.insurance_coverage_percentage) || 0;
-      paidAmount = coverage === 100 ? 0 : customerAmount; // Insurance: pay only if not 100% covered
+      paidAmount = coverage === 100 ? 0 : customerAmount;
     } else {
-      // MOBILE, CARD, etc.
-      paidAmount = customerAmount; // Pay full amount
+      paidAmount = customerAmount;
     }
   
     const dueAmount = Math.max(0, customerAmount - paidAmount);
@@ -109,7 +109,6 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
 
   const handleInsuranceCompanyChange = (value) => {
     if (value === 'other') {
-      // Clear the insurance company field to allow typing
       setFormData(prev => ({ ...prev, insurance_company: '' }));
       setCustomInsurance('');
     } else {
@@ -144,10 +143,17 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
       return;
     }
 
+    // Use custom price if provided, otherwise use default selling price
+    let unit_price = customPrice ? parseFloat(customPrice) : (medicine.selling_price || medicine.RetailStocks?.[0]?.selling_price || 0);
+    
+    if (customPrice && (unit_price <= 0 || isNaN(unit_price))) {
+      setError('Please enter a valid price');
+      return;
+    }
+
     const existingItemIndex = items.findIndex(item => item.medicine_id === selectedMedicine);
     
     if (existingItemIndex >= 0) {
-      // Update existing item
       const updatedItems = [...items];
       const newQuantity = updatedItems[existingItemIndex].quantity + quantity;
       
@@ -159,21 +165,22 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
       updatedItems[existingItemIndex].quantity = newQuantity;
       setItems(updatedItems);
     } else {
-      // Add new item
-      const unit_price = medicine.selling_price || medicine.RetailStocks?.[0]?.selling_price || 0;
+      const defaultPrice = medicine.selling_price || medicine.RetailStocks?.[0]?.selling_price || 0;
       setItems(prev => [...prev, {
         medicine_id: selectedMedicine,
         medicine_name: medicine.name,
         medicine_category: medicine.category,
-        unit_price,
+        unit_price: unit_price,
         quantity,
         available_stock: availableStock,
-        subtotal: unit_price * quantity
+        subtotal: unit_price * quantity,
+        original_price: defaultPrice // Store original price for reference
       }]);
     }
 
     setSelectedMedicine('');
     setQuantity(1);
+    setCustomPrice('');
     setError('');
   };
 
@@ -203,6 +210,19 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
     setError('');
   };
 
+  const handleUpdatePrice = (index, newPrice) => {
+    if (newPrice < 0) return;
+    
+    const updatedItems = [...items];
+    updatedItems[index] = {
+      ...updatedItems[index],
+      unit_price: newPrice,
+      subtotal: newPrice * updatedItems[index].quantity
+    };
+    setItems(updatedItems);
+    setError('');
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -212,7 +232,6 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
       return;
     }
 
-    // Validate insurance fields if payment method is INSURANCE
     if (formData.payment_method === 'INSURANCE') {
       if (!formData.insurance_company?.trim()) {
         setError('Please select or enter an insurance company');
@@ -233,23 +252,17 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
   
     setLoading(true);
     try {
-      // Determine paid amount based on payment method
       let paidAmountValue;
       if (formData.payment_method === 'CASH') {
-        // For CASH, always pay full amount
         paidAmountValue = totals.customerAmount;
       } else if (formData.payment_method === 'INSURANCE') {
-        // For INSURANCE, customer pays the remaining after insurance coverage
-        // If insurance covers 100%, customer pays 0
-        // If insurance covers less than 100%, customer pays the difference
         const coverage = parseFloat(formData.insurance_coverage_percentage) || 0;
         if (coverage === 100) {
-          paidAmountValue = 0; // Insurance covers everything
+          paidAmountValue = 0;
         } else {
-          paidAmountValue = totals.customerAmount; // Customer pays their portion
+          paidAmountValue = totals.customerAmount;
         }
       } else {
-        // For MOBILE, CARD, etc. - customer pays full amount
         paidAmountValue = totals.customerAmount;
       }
   
@@ -260,10 +273,11 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
         payment_method: formData.payment_method,
         items: items.map(item => ({
           medicine_id: item.medicine_id,
-          quantity: item.quantity
+          quantity: item.quantity,
+          unit_price: item.unit_price // Send custom price to backend
         })),
         discount: totals.discount > 0 ? totals.discount : undefined,
-        paid_amount: paidAmountValue, // Send calculated paid amount
+        paid_amount: paidAmountValue,
         notes: formData.notes || undefined,
         ...(formData.payment_method === 'INSURANCE' && {
           insurance_company: formData.insurance_company.trim(),
@@ -273,7 +287,6 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
         })
       };
   
-      // Remove undefined values
       Object.keys(payload).forEach(key => {
         if (payload[key] === undefined) {
           delete payload[key];
@@ -301,7 +314,6 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
 
   const totals = calculateTotals();
 
-  // Determine if we should show custom insurance input
   const showCustomInsurance = formData.payment_method === 'INSURANCE' && 
     (formData.insurance_company === '' || 
      !RWANDA_INSURANCE_COMPANIES.some(company => company.name === formData.insurance_company));
@@ -337,10 +349,8 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Invoice Number (hidden but sent) */}
             <input type="hidden" name="invoice_number" value={invoiceNumber} />
 
-            {/* Customer & Payment Info */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Left Column: Customer Details */}
               <div className="space-y-6">
@@ -416,7 +426,6 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
                         </h4>
                         
                         <div className="space-y-3">
-                          {/* Insurance Company Selection */}
                           <div className="space-y-2">
                             <Label htmlFor="insurance_company_select" className="text-sm">
                               Insurance Company *
@@ -443,7 +452,6 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
                             </Select>
                           </div>
 
-                          {/* Custom Insurance Input (shown when "Other" is selected) */}
                           {showCustomInsurance && (
                             <div className="space-y-2">
                               <Label htmlFor="custom_insurance" className="text-sm">
@@ -505,7 +513,6 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
                             />
                           </div>
 
-                          {/* Insurance Coverage Preview */}
                           {formData.insurance_coverage_percentage && (
                             <div className="p-3 bg-white border rounded-md">
                               <div className="text-sm font-medium text-blue-700 mb-1">
@@ -527,7 +534,6 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
                       </div>
                     )}
 
-                    {/* Payment Summary */}
                     {formData.payment_method !== 'INSURANCE' && (
                       <div className="space-y-2">
                         <Label htmlFor="paid_amount">Amount to be Paid</Label>
@@ -590,25 +596,25 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Select 
                         value={selectedMedicine} 
                         onValueChange={setSelectedMedicine}
                         disabled={loading}
                       >
-                        <SelectTrigger className="flex-1">
+                        <SelectTrigger className="flex-1 min-w-[200px]">
                           <SelectValue placeholder="Select medicine" />
                         </SelectTrigger>
                         <SelectContent>
                           {availableMedicines.map(medicine => {
                             const stock = medicine.quantity || medicine.RetailStocks?.[0]?.quantity || 0;
-                            const price = medicine.selling_price || medicine.RetailStocks?.[0]?.selling_price || 0;
+                            const defaultPrice = medicine.selling_price || medicine.RetailStocks?.[0]?.selling_price || 0;
                             return (
                               <SelectItem key={medicine.id} value={medicine.id}>
                                 <div className="flex justify-between items-center">
                                   <span>{medicine.name}</span>
                                   <span className="text-xs text-gray-500 ml-2">
-                                    Stock: {stock} • {formatCurrency(price)}
+                                    Stock: {stock} • Default: {formatCurrency(defaultPrice)}
                                   </span>
                                 </div>
                               </SelectItem>
@@ -616,6 +622,19 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
                           })}
                         </SelectContent>
                       </Select>
+
+                      {/* Custom Price Input */}
+                      <div className="flex items-center gap-2">
+                        <Input
+                          type="number"
+                          step="0.01"
+                          placeholder="Price"
+                          value={customPrice}
+                          onChange={(e) => setCustomPrice(e.target.value)}
+                          className="w-28"
+                          disabled={!selectedMedicine || loading}
+                        />
+                      </div>
 
                       <div className="flex items-center gap-2">
                         <Button
@@ -671,7 +690,12 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
                               <div className="flex-1">
                                 <div className="font-medium">{item.medicine_name}</div>
                                 <div className="text-sm text-gray-500">
-                                  {item.medicine_category} • Unit: {formatCurrency(item.unit_price)}
+                                  {item.medicine_category}
+                                  {item.original_price && item.unit_price !== item.original_price && (
+                                    <span className="ml-2 text-xs line-through text-gray-400">
+                                      {formatCurrency(item.original_price)}
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                               
@@ -680,8 +704,16 @@ const SaleForm = ({ medicines, currency, onClose, onSuccess }) => {
                                   <div className="font-medium">
                                     {formatCurrency(item.unit_price * item.quantity)}
                                   </div>
-                                  <div className="text-xs text-gray-500">
-                                    {item.quantity} × {formatCurrency(item.unit_price)}
+                                  <div className="text-xs text-gray-500 flex items-center gap-1">
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      value={item.unit_price}
+                                      onChange={(e) => handleUpdatePrice(index, parseFloat(e.target.value) || 0)}
+                                      className="w-24 text-right border rounded px-1 text-sm"
+                                      disabled={loading}
+                                    />
+                                    {' × '}{item.quantity}
                                   </div>
                                 </div>
                                 

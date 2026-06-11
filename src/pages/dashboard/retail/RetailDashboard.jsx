@@ -314,9 +314,9 @@ const RetailDashboard = () => {
           </div>
 
           {/* Charts Row */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Sales Trend */}
-            <div className="lg:col-span-2">
+            <div className="lg:col-span-1">
               <Card className="border-0 shadow-sm rounded-md overflow-hidden hover:shadow-md transition-shadow">
                 <CardHeader className="bg-gradient-to-r from-gray-50 to-white border-b border-gray-100 pb-4">
                   <div className="flex items-center gap-3">
@@ -405,58 +405,36 @@ const RetailDashboard = () => {
               </Card>
             </div>
 
-            {/* Payment Distribution */}
-            <Card className="border-0 shadow-sm rounded-md overflow-hidden hover:shadow-md transition-shadow">
-              <CardHeader className="bg-gradient-to-r from-gray-50 to-white border-b border-gray-100 pb-4">
+                      <Card className="border-0 shadow-sm rounded-md overflow-hidden hover:shadow-md transition-shadow">
+              <CardHeader className="bg-gradient-to-r from-indigo-50 to-blue-50 border-b border-indigo-100 pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 bg-purple-100 rounded-md">
-                    <PieChartIcon className="h-5 w-5 text-purple-600" />
+                  <div className="p-2 bg-indigo-200 rounded-md">
+                    <Activity className="h-5 w-5 text-indigo-700" />
                   </div>
-                  <CardTitle className="text-lg font-semibold text-gray-900">Payment Methods</CardTitle>
+                  <CardTitle className="text-lg font-semibold text-gray-900">Period Comparison</CardTitle>
                 </div>
               </CardHeader>
               <CardContent className="pt-6">
-                {hasData.paymentMethods ? (
-                  <div className="space-y-6">
-                    <ResponsiveContainer width="100%" height={200}>
-                      <PieChart>
-                        <Pie
-                          data={paymentData}
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={60}
-                          outerRadius={80}
-                          paddingAngle={5}
-                          dataKey="value"
-                        >
-                          {paymentData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} />
-                          ))}
-                        </Pie>
-                        <Tooltip content={<CustomTooltip />} />
-                      </PieChart>
-                    </ResponsiveContainer>
-                    
-                    <div className="space-y-3">
-                      {paymentData.map((item, index) => (
-                        <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-md">
-                          <div className="flex items-center gap-3">
-                            <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }}></div>
-                            <span className="text-sm font-medium text-gray-700">{item.name}</span>
-                          </div>
-                          <span className="text-sm font-semibold text-gray-900">
-                            {formatCompactNumber(item.value)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                {(hasData.week || hasData.month) ? (
+                  <ResponsiveContainer width="100%" height={250}>
+                    <BarChart data={[
+                      { period: 'This Week', revenue: dashboardData.week?.revenue || 0, profit: dashboardData.week?.profit || 0 },
+                      { period: 'This Month', revenue: dashboardData.month?.revenue || 0, profit: dashboardData.month?.profit || 0 }
+                    ]}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
+                      <XAxis dataKey="period" axisLine={false} tickLine={false} />
+                      <YAxis axisLine={false} tickLine={false} tickFormatter={(value) => formatCompactNumber(value)} />
+                      <Tooltip content={<CustomTooltip />} />
+                      <Legend iconType="circle" iconSize={8} />
+                      <Bar dataKey="revenue" fill="#3b82f6" name="Revenue" radius={[8, 8, 0, 0]} barSize={40} />
+                      <Bar dataKey="profit" fill="#10b981" name="Profit" radius={[8, 8, 0, 0]} barSize={40} />
+                    </BarChart>
+                  </ResponsiveContainer>
                 ) : (
-                  <div className="h-[300px] flex items-center justify-center text-gray-400">
+                  <div className="h-[250px] flex items-center justify-center text-gray-400">
                     <div className="text-center">
-                      <CreditCard className="h-12 w-12 mx-auto mb-3 opacity-30" />
-                      <p className="text-sm">No payment data available</p>
-                      <p className="text-xs text-gray-300 mt-1">Sales will appear here</p>
+                      <Activity className="h-10 w-10 mx-auto mb-2 opacity-30" />
+                      <p className="text-sm">No comparison data available</p>
                     </div>
                   </div>
                 )}
@@ -465,7 +443,7 @@ const RetailDashboard = () => {
           </div>
 
           {/* Bottom Section */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Top Medicines */}
             <Card className="border-0 shadow-sm rounded-md overflow-hidden hover:shadow-md transition-shadow lg:col-span-1">
               <CardHeader className="bg-gradient-to-r from-amber-50 to-orange-50 border-b border-amber-100 pb-4">
@@ -524,7 +502,42 @@ const RetailDashboard = () => {
               </CardContent>
             </Card>
 
-            {/* Expiring Medicines Alert */}
+                 {/* Inventory Summary */}
+            <Card className="border-0 shadow-sm rounded-md overflow-hidden hover:shadow-md transition-shadow">
+              <CardHeader className="bg-gradient-to-r from-purple-50 to-pink-50 border-b border-purple-100 pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-purple-200 rounded-md">
+                    <Package className="h-5 w-5 text-purple-700" />
+                  </div>
+                  <CardTitle className="text-lg font-semibold text-gray-900">Inventory Summary</CardTitle>
+                </div>
+              </CardHeader>
+              <CardContent className="pt-6">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="p-4 bg-purple-50 rounded-md border border-purple-100">
+                    <p className="text-sm text-purple-600 font-medium">Total Items</p>
+                    <p className="text-2xl font-bold text-gray-900 mt-1">{dashboardData.stock?.total_medicines || 0}</p>
+                    <p className="text-xs text-gray-500 mt-2">Unique medicines</p>
+                  </div>
+                  <div className="p-4 bg-green-50 rounded-md border border-green-100">
+                    <p className="text-sm text-green-600 font-medium">Stock Value</p>
+                    <p className="text-2xl font-bold text-gray-900 mt-1">{formatCurrency(dashboardData.stock?.total_stock_value || 0)}</p>
+                    <p className="text-xs text-gray-500 mt-2">Total investment</p>
+                  </div>
+                  <div className="p-4 bg-amber-50 rounded-md border border-amber-100">
+                    <p className="text-sm text-amber-600 font-medium">Low Stock</p>
+                    <p className="text-2xl font-bold text-amber-600 mt-1">{dashboardData.stock?.low_stock || 0}</p>
+                    <p className="text-xs text-gray-500 mt-2">Items below threshold</p>
+                  </div>
+                  {/* <div className="p-4 bg-blue-50 rounded-md border border-blue-100">
+                    <p className="text-sm text-blue-600 font-medium">Categories</p>
+                    <p className="text-2xl font-bold text-gray-900 mt-1">-</p>
+                    <p className="text-xs text-gray-500 mt-2">Medicine types</p>
+                  </div> */}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
             <Card className="border-0 shadow-sm rounded-md overflow-hidden hover:shadow-md transition-shadow lg:col-span-2">
               <CardHeader className="bg-gradient-to-r from-red-50 to-orange-50 border-b border-red-100 pb-4">
                 <div className="flex items-center justify-between">
@@ -610,82 +623,7 @@ const RetailDashboard = () => {
                 )}
               </CardContent>
             </Card>
-          </div>
-
-          {/* Weekly vs Monthly Comparison */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card className="border-0 shadow-sm rounded-md overflow-hidden hover:shadow-md transition-shadow">
-              <CardHeader className="bg-gradient-to-r from-indigo-50 to-blue-50 border-b border-indigo-100 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-indigo-200 rounded-md">
-                    <Activity className="h-5 w-5 text-indigo-700" />
-                  </div>
-                  <CardTitle className="text-lg font-semibold text-gray-900">Period Comparison</CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent className="pt-6">
-                {(hasData.week || hasData.month) ? (
-                  <ResponsiveContainer width="100%" height={250}>
-                    <BarChart data={[
-                      { period: 'This Week', revenue: dashboardData.week?.revenue || 0, profit: dashboardData.week?.profit || 0 },
-                      { period: 'This Month', revenue: dashboardData.month?.revenue || 0, profit: dashboardData.month?.profit || 0 }
-                    ]}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
-                      <XAxis dataKey="period" axisLine={false} tickLine={false} />
-                      <YAxis axisLine={false} tickLine={false} tickFormatter={(value) => formatCompactNumber(value)} />
-                      <Tooltip content={<CustomTooltip />} />
-                      <Legend iconType="circle" iconSize={8} />
-                      <Bar dataKey="revenue" fill="#3b82f6" name="Revenue" radius={[8, 8, 0, 0]} barSize={40} />
-                      <Bar dataKey="profit" fill="#10b981" name="Profit" radius={[8, 8, 0, 0]} barSize={40} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="h-[250px] flex items-center justify-center text-gray-400">
-                    <div className="text-center">
-                      <Activity className="h-10 w-10 mx-auto mb-2 opacity-30" />
-                      <p className="text-sm">No comparison data available</p>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Inventory Summary */}
-            <Card className="border-0 shadow-sm rounded-md overflow-hidden hover:shadow-md transition-shadow">
-              <CardHeader className="bg-gradient-to-r from-purple-50 to-pink-50 border-b border-purple-100 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-purple-200 rounded-md">
-                    <Package className="h-5 w-5 text-purple-700" />
-                  </div>
-                  <CardTitle className="text-lg font-semibold text-gray-900">Inventory Summary</CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent className="pt-6">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="p-4 bg-purple-50 rounded-md border border-purple-100">
-                    <p className="text-sm text-purple-600 font-medium">Total Items</p>
-                    <p className="text-2xl font-bold text-gray-900 mt-1">{dashboardData.stock?.total_medicines || 0}</p>
-                    <p className="text-xs text-gray-500 mt-2">Unique medicines</p>
-                  </div>
-                  <div className="p-4 bg-green-50 rounded-md border border-green-100">
-                    <p className="text-sm text-green-600 font-medium">Stock Value</p>
-                    <p className="text-2xl font-bold text-gray-900 mt-1">{formatCurrency(dashboardData.stock?.total_stock_value || 0)}</p>
-                    <p className="text-xs text-gray-500 mt-2">Total investment</p>
-                  </div>
-                  <div className="p-4 bg-amber-50 rounded-md border border-amber-100">
-                    <p className="text-sm text-amber-600 font-medium">Low Stock</p>
-                    <p className="text-2xl font-bold text-amber-600 mt-1">{dashboardData.stock?.low_stock || 0}</p>
-                    <p className="text-xs text-gray-500 mt-2">Items below threshold</p>
-                  </div>
-                  <div className="p-4 bg-blue-50 rounded-md border border-blue-100">
-                    <p className="text-sm text-blue-600 font-medium">Categories</p>
-                    <p className="text-2xl font-bold text-gray-900 mt-1">-</p>
-                    <p className="text-xs text-gray-500 mt-2">Medicine types</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+          
         </div>
       </div>
     </RetailDashboardLayout>

@@ -43,6 +43,10 @@ export const authService = {
     const response = await api.post('/register-tenant/', data);
     return response.data;
   },
+  forgotPassword: async (email) => {
+    const response = await api.post('/forgot-password/', { email });
+    return response.data;
+  },
 
   logout: async () => {
     try {
