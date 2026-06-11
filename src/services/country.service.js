@@ -217,97 +217,145 @@ export const countryService = {
     }
   },
   
-  // Detect user's country based on IP
-  async detectUserCountry() {
-    // Try to get from sessionStorage first
-    const cachedCountry = sessionStorage.getItem('detectedCountry');
-    if (cachedCountry) {
-      return cachedCountry;
+// src/services/country.service.js - Updated detectUserCountry method
+
+// Detect user's country based on IP (client-side only)
+async detectUserCountry() {
+  // Check if we're in a browser environment
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  
+  // Try to get from localStorage first
+  const cachedCountry = localStorage.getItem('detectedCountry');
+  const cacheTime = localStorage.getItem('detectedCountryTime');
+  
+  // Cache for 24 hours
+  if (cachedCountry && cacheTime && (Date.now() - parseInt(cacheTime)) < 24 * 60 * 60 * 1000) {
+    return cachedCountry;
+  }
+  
+  // Try multiple client-side IP detection services
+  const services = [
+    {
+      url: 'https://ipapi.co/json/',
+      parser: (data) => data.country_code
+    },
+    {
+      url: 'https://ipinfo.io/json',
+      parser: (data) => data.country
+    },
+    {
+      url: 'https://api.country.is/',
+      parser: (data) => data.country
     }
-    
-    // Try multiple IP detection services
-    const services = [
-      {
-        url: 'https://ipapi.co/json/',
-        parser: (data) => data.country_code
-      },
-      {
-        url: 'https://ipinfo.io/json',
-        parser: (data) => data.country
-      },
-      {
-        url: 'https://api.ipify.org?format=json',
-        parser: () => null // IP only, no country
-      }
-    ];
-    
-    for (const service of services) {
-      try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 5000);
-        
-        const response = await fetch(service.url, {
-          signal: controller.signal,
-          headers: {
-            'Accept': 'application/json'
-          }
-        });
-        
-        clearTimeout(timeoutId);
-        
-        if (response.ok) {
-          const data = await response.json();
-          const countryCode = service.parser(data);
-          
-          if (countryCode && countryCode.length === 2) {
-            sessionStorage.setItem('detectedCountry', countryCode);
-            return countryCode;
-          }
-        }
-      } catch (error) {
-        console.log(`IP detection failed for ${service.url}:`, error);
-        continue;
-      }
-    }
-    
-    // If all IP detection fails, try browser-based detection
+  ];
+  
+  for (const service of services) {
     try {
-      // Browser language
-      const browserLang = navigator.language || navigator.userLanguage;
-      if (browserLang) {
-        const parts = browserLang.split('-');
-        if (parts.length > 1 && parts[1] && parts[1].length === 2) {
-          const countryCode = parts[1].toUpperCase();
-          sessionStorage.setItem('detectedCountry', countryCode);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      
+      const response = await fetch(service.url, {
+        signal: controller.signal,
+        mode: 'cors',
+        cache: 'no-cache'
+      });
+      
+      clearTimeout(timeoutId);
+      
+      if (response.ok) {
+        const data = await response.json();
+        const countryCode = service.parser(data);
+        
+        if (countryCode && countryCode.length === 2) {
+          // Cache the result
+          localStorage.setItem('detectedCountry', countryCode);
+          localStorage.setItem('detectedCountryTime', Date.now().toString());
           return countryCode;
         }
       }
-      
-      // Timezone-based detection
-      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (timezone) {
-        // Extract region from timezone
-        const region = timezone.split('/')[0];
-        const regionMap = {
-          'Africa': 'RW',
-          'America': 'US',
-          'Asia': 'CN',
-          'Europe': 'GB',
-          'Australia': 'AU'
-        };
-        
-        if (regionMap[region]) {
-          sessionStorage.setItem('detectedCountry', regionMap[region]);
-          return regionMap[region];
-        }
-      }
     } catch (error) {
-      console.log('Browser detection failed:', error);
+      console.log(`IP detection failed for ${service.url}:`, error);
+      continue;
+    }
+  }
+  
+  // Browser-based fallback detection
+  return this.getBrowserFallbackCountry();
+},
+
+// Browser-based fallback when IP detection fails
+getBrowserFallbackCountry() {
+  try {
+    // Method 1: Browser language
+    const browserLang = navigator.language || navigator.userLanguage;
+    if (browserLang) {
+      const parts = browserLang.split('-');
+      if (parts.length > 1 && parts[1] && parts[1].length === 2) {
+        return parts[1].toUpperCase();
+      }
     }
     
-    return null;
-  },
+    // Method 2: Timezone
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (timezone) {
+      const timezoneCountryMap = {
+        'Africa/Kigali': 'RW',
+        'Africa/Nairobi': 'KE',
+        'Africa/Dar_es_Salaam': 'TZ',
+        'Africa/Kampala': 'UG',
+        'Africa/Addis_Ababa': 'ET',
+        'Africa/Johannesburg': 'ZA',
+        'Africa/Lagos': 'NG',
+        'America/New_York': 'US',
+        'America/Los_Angeles': 'US',
+        'America/Chicago': 'US',
+        'America/Toronto': 'CA',
+        'Europe/London': 'GB',
+        'Europe/Paris': 'FR',
+        'Europe/Berlin': 'DE',
+        'Asia/Tokyo': 'JP',
+        'Asia/Shanghai': 'CN',
+        'Asia/Kolkata': 'IN',
+        'Australia/Sydney': 'AU',
+        'Australia/Melbourne': 'AU'
+      };
+      
+      if (timezoneCountryMap[timezone]) {
+        return timezoneCountryMap[timezone];
+      }
+      
+      // Extract region from timezone
+      const region = timezone.split('/')[0];
+      const regionMap = {
+        'Africa': 'RW',
+        'America': 'US',
+        'Asia': 'CN',
+        'Europe': 'GB',
+        'Australia': 'AU'
+      };
+      
+      if (regionMap[region]) {
+        return regionMap[region];
+      }
+    }
+    
+    // Method 3: Accept-Language header (simulated in browser)
+    if (navigator.languages && navigator.languages.length > 0) {
+      for (const lang of navigator.languages) {
+        const parts = lang.split('-');
+        if (parts.length > 1 && parts[1] && parts[1].length === 2) {
+          return parts[1].toUpperCase();
+        }
+      }
+    }
+  } catch (error) {
+    console.log('Browser fallback detection failed:', error);
+  }
   
+  return null; // Return null instead of default
+},
   // Find country by ISO code
   findCountryByIsoCode(isoCode, countries) {
     if (!isoCode || !countries || !Array.isArray(countries) || countries.length === 0) {
