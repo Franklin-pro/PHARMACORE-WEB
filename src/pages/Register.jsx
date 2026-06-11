@@ -885,9 +885,13 @@ useEffect(() => {
                             )}
                           </button>
                         </div>
+                        
                       </div>
+
                     )}
                   </form>
+                  
+                  <div className='pt-5'>if you already have an account,{' '} <Link to="/login" className="text-[#2ba044] hover:underline">Sign In</Link></div>
                 </>
               )}
             </div>

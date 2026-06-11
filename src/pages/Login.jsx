@@ -146,7 +146,6 @@ function WelcomePanel() {
         </Link>
       </div>
 
-      {/* Floating decorative elements */}
       <div className="absolute top-20 left-20 w-3 h-3 rounded-full bg-white/20 animate-pulse" />
       <div className="absolute bottom-32 right-24 w-2 h-2 rounded-full bg-white/30 animate-pulse delay-300" />
       <div className="absolute top-40 right-16 w-4 h-4 rounded-full bg-white/10 animate-pulse delay-700" />
@@ -154,7 +153,6 @@ function WelcomePanel() {
   );
 }
 
-/* ─── main component ──────────────────────────────────────── */
 export const Login = () => {
   const [formData, setFormData] = useState({ email: '', password: '', pharmacyId: '', rememberMe: false });
   const [error, setError] = useState('');
@@ -687,8 +685,9 @@ export const Login = () => {
                   )}
                 </button>
               </form>
+              
             )}
-
+<div className='pt-5'>you don't have an account? <Link to="/register" className="text-[#2ba044] hover:underline">Create new Account</Link></div>
             {/* Tenant Selection View */}
             {isTenantView && (
               <div className="space-y-3">
