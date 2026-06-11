@@ -31,22 +31,22 @@ import {
 import { Badge } from '../ui/badge';
 import { Avatar, AvatarFallback } from '../ui/avatar';
 
+// format email like fra*****gmail.com
+const formatEmail = (email) => {
+  if (!email) return 'User';
+  // Safely handle email format
+  const parts = email.split('@');
+  if (parts.length !== 2) return email;
+  const username = parts[0];
+  const domain = parts[1];
+  
+  // Format username to show first 3 characters and hide the rest
+  if (username.length <= 3) {
+    return `${username}*****@${domain}`;
+  }
+  return `${username.substring(0, 3)}*****@${domain}`;
+};
 
-  // format email like fra*****gmail.com
-  const formatEmail = (email) => {
-    if (!email) return 'User';
-    // Safely handle email format
-    const parts = email.split('@');
-    if (parts.length !== 2) return email;
-    const username = parts[0];
-    const domain = parts[1];
-    
-    // Format username to show first 3 characters and hide the rest
-    if (username.length <= 3) {
-      return `${username}*****@${domain}`;
-    }
-    return `${username.substring(0, 3)}*****@${domain}`;
-  };
 // ============================================================================
 // NOTIFICATION ITEM COMPONENT
 // ============================================================================
@@ -71,8 +71,6 @@ const NotificationItem = ({ notification, onMarkAsRead, onDelete }) => {
     return variants[title] || variants.default;
   };
 
-  
-
   const formatTime = (dateString) => {
     const date = new Date(dateString);
     const now = new Date();
@@ -87,8 +85,6 @@ const NotificationItem = ({ notification, onMarkAsRead, onDelete }) => {
     if (diffDays < 7) return `${diffDays}d ago`;
     return date.toLocaleDateString();
   };
-
-
 
   return (
     <div className="border-b last:border-b-0 border-gray-200 dark:border-gray-800 transition-all duration-200">
@@ -130,10 +126,12 @@ const NotificationItem = ({ notification, onMarkAsRead, onDelete }) => {
               </p>
             </div>
 
-            {/* Action hint */}
-            <p className="text-xs text-primary hover:underline">
-              Click to mark as read
-            </p>
+            {/* Action hint - only show if unread */}
+            {!notification.isRead && (
+              <p className="text-xs text-primary hover:underline">
+                Click to mark as read
+              </p>
+            )}
           </div>
         </div>
 
@@ -161,12 +159,14 @@ const NotificationItem = ({ notification, onMarkAsRead, onDelete }) => {
 const NotificationsDropdown = ({ notifications, onMarkAsRead, onMarkAllAsRead, onDelete }) => {
   const navigate = useNavigate();
 
+  // FIXED: Use isRead instead of is_read
   const unreadNotifications = notifications
-    .filter(n => !n.is_read)
+    .filter(n => !n.isRead)
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
   const latestUnread = unreadNotifications.slice(0, 3);
   const hasUnread = unreadNotifications.length > 0;
+  const totalUnreadCount = unreadNotifications.length;
 
   return (
     <DropdownMenu>
@@ -182,7 +182,7 @@ const NotificationsDropdown = ({ notifications, onMarkAsRead, onMarkAllAsRead, o
               variant="destructive" 
               className="absolute -top-1 -right-1 h-5 min-w-[20px] rounded-full p-0 px-1 flex items-center justify-center text-[10px] font-bold"
             >
-              {unreadNotifications.length > 99 ? '99+' : unreadNotifications.length}
+              {totalUnreadCount > 99 ? '99+' : totalUnreadCount}
             </Badge>
           )}
         </Button>
@@ -201,7 +201,7 @@ const NotificationsDropdown = ({ notifications, onMarkAsRead, onMarkAllAsRead, o
             </DropdownMenuLabel>
             {hasUnread && (
               <Badge variant="secondary" className="text-xs">
-                {unreadNotifications.length} new
+                {totalUnreadCount} new
               </Badge>
             )}
           </div>
@@ -248,7 +248,7 @@ const NotificationsDropdown = ({ notifications, onMarkAsRead, onMarkAllAsRead, o
         </div>
 
         {/* Footer */}
-        {hasUnread && (
+        {totalUnreadCount > 0 && (
           <>
             <DropdownMenuSeparator className="dark:border-gray-800" />
             <div className="p-3 bg-muted/20 dark:bg-gray-800/20">
@@ -260,7 +260,7 @@ const NotificationsDropdown = ({ notifications, onMarkAsRead, onMarkAllAsRead, o
               >
                 View all notifications
                 <Badge variant="secondary" className="ml-2 text-xs">
-                  {unreadNotifications.length}
+                  {totalUnreadCount}
                 </Badge>
               </Button>
             </div>
@@ -367,10 +367,6 @@ const UserMenu = ({ user, role, onLogout }) => {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {/* <DropdownMenuItem onClick={() => navigate('/profile')} className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700 transition-colors duration-200">
-          <User className="h-4 w-4 mr-2" />
-          Profile
-        </DropdownMenuItem> */}
         {role === 'OWNER' && (
           <DropdownMenuItem onClick={() => navigate('/dashboard/owner/settings')} className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700 transition-colors duration-200">
             <Settings className="h-4 w-4 mr-2" />
@@ -556,22 +552,15 @@ export const Header = () => {
 
   const markNotificationAsRead = async (id) => {
     try {
-      // Call API to mark as read
+     
       if (role === 'OWNER') {
         await ownerService.markNotificationAsRead(id);
-      } else if (role === 'ACCOUNTANT') {
-        await notificationService.markNotificationAsRead(id);
-      } else if (role === 'PHARMACIST') {
-        await notificationService.markNotificationAsRead(id);
-      } else if (role === 'CASHIER') {
-        await notificationService.markNotificationAsRead(id);
-      } else if (role === 'STORE_KEEPER') {
+      } else {
         await notificationService.markNotificationAsRead(id);
       }
       
-      // Update local state
       setNotifications(prev => prev.map(notification => 
-        notification.id === id ? { ...notification, is_read: true } : notification
+        notification.id === id ? { ...notification, isRead: true } : notification
       ));
     } catch (error) {
       console.error('Failed to mark notification as read:', error);
@@ -580,20 +569,12 @@ export const Header = () => {
 
   const deleteNotification = async (id) => {
     try {
-      // Call API to delete
+    
       if (role === 'OWNER') {
         await ownerService.deleteNotification(id);
-      } else if (role === 'ACCOUNTANT') {
-        await notificationService.deleteNotification(id);
-      } else if (role === 'PHARMACIST') {
-        await notificationService.deleteNotification(id);
-      } else if (role === 'CASHIER') {
-        await notificationService.deleteNotification(id);
-      } else if (role === 'STORE_KEEPER') {
+      } else {
         await notificationService.deleteNotification(id);
       }
-      
-      // Remove from local state
       setNotifications(prev => prev.filter(notification => notification.id !== id));
     } catch (error) {
       console.error('Failed to delete notification:', error);
@@ -602,8 +583,8 @@ export const Header = () => {
 
   const markAllNotificationsAsRead = async () => {
     try {
-      // Call API for each unread notification
-      const unreadNotifications = notifications.filter(n => !n.is_read);
+      const unreadNotifications = notifications.filter(n => !n.isRead);
+      
       for (const notification of unreadNotifications) {
         if (role === 'OWNER') {
           await ownerService.markNotificationAsRead(notification.id);
@@ -612,10 +593,9 @@ export const Header = () => {
         }
       }
       
-      // Update local state
       setNotifications(prev => prev.map(notification => ({
         ...notification,
-        is_read: true
+        isRead: true
       })));
     } catch (error) {
       console.error('Failed to mark all notifications as read:', error);
@@ -627,26 +607,17 @@ export const Header = () => {
     if (role) return `${role.replace('_', ' ')} Dashboard`;
     return 'Dashboard';
   };
-
-  // ============================================================================
-  // RENDER
-  // ============================================================================
   return (
     <header className="sticky top-0 z-50 h-16 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="h-full px-6 flex items-center justify-between">
-        {/* Left Section - Title */}
         <div className="flex items-center gap-4">
           <h1 className="text-lg font-semibold tracking-tight">
             {getDashboardTitle()}
           </h1>
         </div>
-
-        {/* Right Section - Actions */}
         <div className="flex items-center gap-2">
-          {/* Theme Toggle */}
           <ThemeToggle />
 
-          {/* Tenant Switcher - Only for OWNER */}
           {isOwner && (
             <TenantSwitcher 
               tenants={tenants}
@@ -655,7 +626,6 @@ export const Header = () => {
             />
           )}
 
-          {/* Notifications - Only for non-SUPER_ADMIN */}
           {!isSuperAdmin && (
             <NotificationsDropdown 
               notifications={notifications}
@@ -665,10 +635,7 @@ export const Header = () => {
             />
           )}
 
-          {/* Divider */}
           <div className="h-8 w-px bg-border hidden md:block" />
-
-          {/* User Menu */}
           <UserMenu 
             user={user}
             role={role}

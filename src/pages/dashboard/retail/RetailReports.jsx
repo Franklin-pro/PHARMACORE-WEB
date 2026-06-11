@@ -5,7 +5,7 @@ import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { RetailDashboardLayout } from '../../../components/layout/RetailDashboardLayout';
-import { CalendarIcon } from 'lucide-react';
+import { CalendarIcon, TrendingUp, TrendingDown, Package, AlertTriangle, Building, CreditCard, Users } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -41,14 +41,15 @@ function RetailReports() {
     dateRange: {
       start_date: '',
       end_date: ''
-    }
+    },
+    isCollaborativeRetail: false
   });
   const [loading, setLoading] = useState(false);
   const [dateRange, setDateRange] = useState({
     startDate: '',
     endDate: '',
   });
-  const [reportView, setReportView] = useState('sales'); // 'sales', 'expenses', 'stock', 'expiring'
+  const [reportView, setReportView] = useState('sales'); // 'sales', 'expenses', 'stock', 'expiring', 'expired'
 
   // Set default dates (last 30 days)
   useEffect(() => {
@@ -66,15 +67,20 @@ function RetailReports() {
     try {
       setLoading(true);
       const response = await retailsService.getReports(startDate, endDate);
-      resolveCurrencyFromApi(response, 'KES');
-      setReportData(response.data || {
-        sales: [],
-        expenses: [],
-        stock: [],
-        expiredStocks: [],
-        expiringStocks: [],
-        summary: { totalSales: 0, totalExpenses: 0, netProfit: 0 },
-        dateRange: { start_date: startDate, end_date: endDate }
+      resolveCurrencyFromApi(response, 'RWF');
+      
+      // Handle the new API response structure
+      const apiData = response.data || response;
+      
+      setReportData({
+        sales: apiData.sales || [],
+        expenses: apiData.expenses || [],
+        stock: apiData.stock || [],
+        expiredStocks: apiData.expiredStocks || [],
+        expiringStocks: apiData.expiringStocks || [],
+        summary: apiData.summary || { totalSales: 0, totalExpenses: 0, netProfit: 0 },
+        dateRange: apiData.dateRange || { start_date: startDate, end_date: endDate },
+        isCollaborativeRetail: apiData.isCollaborativeRetail || false
       });
     } catch (error) {
       console.error('Error fetching reports:', error);
@@ -85,7 +91,8 @@ function RetailReports() {
         expiredStocks: [],
         expiringStocks: [],
         summary: { totalSales: 0, totalExpenses: 0, netProfit: 0 },
-        dateRange: { start_date: startDate, end_date: endDate }
+        dateRange: { start_date: startDate, end_date: endDate },
+        isCollaborativeRetail: false
       });
     } finally {
       setLoading(false);
@@ -138,13 +145,15 @@ function RetailReports() {
 
   // Format currency
   const formatCurrency = (amount) => {
-    return formatCurrencyAmount(amount, currency || 'KES');
+    return formatCurrencyAmount(amount, currency || 'RWF');
   };
 
   // Format date
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
-    return new Date(dateString).toLocaleDateString('en-KE', {
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return 'N/A';
+    return date.toLocaleDateString('en-RW', {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -157,7 +166,8 @@ function RetailReports() {
   const formatDisplayDate = (dateString) => {
     if (!dateString) return '';
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-KE', {
+    if (isNaN(date.getTime())) return '';
+    return date.toLocaleDateString('en-RW', {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -173,8 +183,10 @@ function RetailReports() {
         return <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">Pending</Badge>;
       case 'PARTIAL':
         return <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">Partial</Badge>;
+      case 'OVERPAID':
+        return <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100">Overpaid</Badge>;
       default:
-        return <Badge variant="outline">{status}</Badge>;
+        return <Badge variant="outline">{status || 'N/A'}</Badge>;
     }
   };
 
@@ -182,26 +194,52 @@ function RetailReports() {
   const getPaymentMethodBadge = (method) => {
     switch (method) {
       case 'CASH':
-        return <Badge variant="default">Cash</Badge>;
+        return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Cash</Badge>;
       case 'INSURANCE':
         return <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-100">Insurance</Badge>;
       case 'CARD':
         return <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">Card</Badge>;
       case 'MOBILE':
-        return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Mobile</Badge>;
+        return <Badge className="bg-indigo-100 text-indigo-800 hover:bg-indigo-100">Mobile</Badge>;
       default:
-        return <Badge variant="outline">{method}</Badge>;
+        return <Badge variant="outline">{method || 'N/A'}</Badge>;
     }
   };
 
-  // Get insurance coverage percentage display
-  const getInsuranceCoverage = (sale) => {
+  // Calculate total quantity of items sold
+  const getTotalQuantitySold = (sale) => {
+    if (!sale.SaleItems) return 0;
+    return sale.SaleItems.reduce((sum, item) => sum + (item.quantity || 0), 0);
+  };
+
+  // Get insurance details display
+  const getInsuranceDetails = (sale) => {
     if (sale.payment_method === 'INSURANCE') {
       return (
+        <div className="text-xs text-gray-500 space-y-0.5">
+          <div className="flex items-center gap-1">
+            <Building className="w-3 h-3" />
+            <span>{sale.insurance_company || 'N/A'}</span>
+          </div>
+          {sale.insurance_number && (
+            <div>Policy: {sale.insurance_number}</div>
+          )}
+          {sale.insurance_coverage_percentage && (
+            <div>Coverage: {sale.insurance_coverage_percentage}%</div>
+          )}
+        </div>
+      );
+    }
+    return null;
+  };
+
+  // Get supplier info for stock items
+  const getSupplierInfo = (stock) => {
+    if (stock.supplier_name) {
+      return (
         <div className="text-xs text-gray-500">
-          <div>Insurance: {sale.insurance_company}</div>
-          <div>Paid by Insurance: {formatCurrency(sale.insurance_amount)}</div>
-          <div>Paid by Customer: {formatCurrency(sale.customer_amount)}</div>
+          <div>{stock.supplier_name}</div>
+          {stock.supplier_phone && <div>{stock.supplier_phone}</div>}
         </div>
       );
     }
@@ -212,10 +250,22 @@ function RetailReports() {
     <RetailDashboardLayout>
       <div className="p-6 space-y-6">
         <div className="flex justify-between items-center">
-          <h1 className="text-3xl font-bold">Pharmacy Reports</h1>
-          <Button variant="outline" onClick={() => window.print()}>
-            Print Report
-          </Button>
+          <div>
+            <h1 className="text-3xl font-bold">Pharmacy Reports</h1>
+            {reportData.isCollaborativeRetail && (
+              <p className="text-sm text-blue-600 mt-1">
+                Collaborative Retail Mode - Integrated with Wholesale
+              </p>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => window.print()}>
+              Print Report
+            </Button>
+            <Button variant="outline" onClick={() => handleResetFilters()}>
+              Reset
+            </Button>
+          </div>
         </div>
 
         {/* Date Range Filter Card */}
@@ -278,6 +328,7 @@ function RetailReports() {
                   <SelectItem value="expenses">Expenses</SelectItem>
                   <SelectItem value="stock">Stock Inventory</SelectItem>
                   <SelectItem value="expiring">Expiring Stock</SelectItem>
+                  <SelectItem value="expired">Expired Stock</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -334,6 +385,20 @@ function RetailReports() {
                 >
                   This Month
                 </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const today = new Date();
+                    const firstDay = new Date(today.getFullYear(), 0, 1);
+                    setDateRange({
+                      startDate: firstDay.toISOString().split('T')[0],
+                      endDate: today.toISOString().split('T')[0],
+                    });
+                  }}
+                >
+                  Year to Date
+                </Button>
               </div>
             </div>
 
@@ -350,50 +415,61 @@ function RetailReports() {
 
         {/* Reports Summary Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card>
+          <Card className="bg-gradient-to-r from-green-50 to-green-100">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-500">
+              <CardTitle className="text-sm font-medium text-gray-600 flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-green-600" />
                 Total Sales
               </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-green-600">
-               {formatCurrency(reportData.summary.totalSales)}
+                {formatCurrency(reportData.summary.totalSales)}
               </div>
               <p className="text-xs text-gray-500 mt-1">
-                Gross sales amount
+                Gross sales revenue
               </p>
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="bg-gradient-to-r from-red-50 to-red-100">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-500">
+              <CardTitle className="text-sm font-medium text-gray-600 flex items-center gap-2">
+                <TrendingDown className="w-4 h-4 text-red-600" />
                 Total Expenses
               </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-red-600">
-               {formatCurrency(reportData.summary.totalExpenses)}
+                {formatCurrency(reportData.summary.totalExpenses)}
               </div>
               <p className="text-xs text-gray-500 mt-1">
-                Operating expenses
+                Operating & procurement costs
               </p>
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className={`bg-gradient-to-r ${
+            reportData.summary.netProfit >= 0 
+              ? 'from-blue-50 to-blue-100' 
+              : 'from-orange-50 to-orange-100'
+          }`}>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-500">
+              <CardTitle className="text-sm font-medium text-gray-600 flex items-center gap-2">
+                <CreditCard className="w-4 h-4 text-blue-600" />
                 Net Profit
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-blue-600">
-               {formatCurrency(reportData.summary.netProfit)}
+              <div className={`text-2xl font-bold ${
+                reportData.summary.netProfit >= 0 
+                  ? 'text-blue-600' 
+                  : 'text-orange-600'
+              }`}>
+                {formatCurrency(reportData.summary.netProfit)}
               </div>
               <p className="text-xs text-gray-500 mt-1">
-                After expenses deduction
+                After all expenses
               </p>
             </CardContent>
           </Card>
@@ -403,7 +479,8 @@ function RetailReports() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-500">
+              <CardTitle className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                <Users className="w-4 h-4" />
                 Total Transactions
               </CardTitle>
             </CardHeader>
@@ -419,7 +496,8 @@ function RetailReports() {
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-500">
+              <CardTitle className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-yellow-600" />
                 Expiring Items
               </CardTitle>
             </CardHeader>
@@ -435,7 +513,8 @@ function RetailReports() {
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-500">
+              <CardTitle className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                <Package className="w-4 h-4" />
                 Stock Items
               </CardTitle>
             </CardHeader>
@@ -491,10 +570,10 @@ function RetailReports() {
                         <TableHead>Invoice #</TableHead>
                         <TableHead>Date</TableHead>
                         <TableHead>Customer</TableHead>
-                        <TableHead>Medicine</TableHead>
-                        <TableHead>Quantity</TableHead>
+                        <TableHead>Medicine(s)</TableHead>
+                        <TableHead>Qty</TableHead>
                         <TableHead>Total Amount</TableHead>
-                        <TableHead>Payment Method</TableHead>
+                        <TableHead>Payment</TableHead>
                         <TableHead>Status</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -509,28 +588,42 @@ function RetailReports() {
                           </TableCell>
                           <TableCell>
                             <div className="space-y-1">
-                              <div className="font-medium">{sale.customer_name}</div>
-                              <div className="text-xs text-gray-500">{sale.customer_phone}</div>
+                              <div className="font-medium">{sale.customer_name || 'Walk-in Customer'}</div>
+                              {sale.customer_phone && (
+                                <div className="text-xs text-gray-500">{sale.customer_phone}</div>
+                              )}
                             </div>
                           </TableCell>
                           <TableCell>
-                            {sale.SaleItems && sale.SaleItems.map((item, index) => (
-                              <div key={item.id} className="text-sm">
-                                {item.Medicine?.name || 'Unknown Medicine'} × {item.quantity}
-                              </div>
-                            ))}
+                            <div className="space-y-1">
+                              {sale.SaleItems && sale.SaleItems.map((item, idx) => (
+                                <div key={item.id || idx} className="text-sm">
+                                  {item.Medicine?.name || 'Unknown'} 
+                                  <span className="text-gray-500 text-xs ml-1">
+                                    @ {formatCurrency(item.unit_price || item.subtotal / item.quantity)}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
                           </TableCell>
                           <TableCell>
-                            {sale.SaleItems && sale.SaleItems.reduce((sum, item) => sum + item.quantity, 0)}
+                            {getTotalQuantitySold(sale)}
                           </TableCell>
                           <TableCell className="font-semibold">
                             <div className="space-y-1">
-                              <div className="text-green-600">{formatCurrency(sale.final_amount)}</div>
-                              {getInsuranceCoverage(sale)}
+                              <div className="text-green-600">{formatCurrency(sale.final_amount || sale.total_amount)}</div>
+                              {sale.payment_method === 'INSURANCE' && (
+                                <div className="text-xs text-gray-500">
+                                  Insurance: {formatCurrency(sale.insurance_amount || 0)}
+                                </div>
+                              )}
                             </div>
                           </TableCell>
                           <TableCell>
-                            {getPaymentMethodBadge(sale.payment_method)}
+                            <div className="space-y-1">
+                              {getPaymentMethodBadge(sale.payment_method)}
+                              {getInsuranceDetails(sale)}
+                            </div>
                           </TableCell>
                           <TableCell>
                             {getPaymentStatusBadge(sale.payment_status)}
@@ -577,7 +670,8 @@ function RetailReports() {
                         <TableHead>Purchase Price</TableHead>
                         <TableHead>Selling Price</TableHead>
                         <TableHead>Expiry Date</TableHead>
-                        <TableHead>Days Until Expiry</TableHead>
+                        <TableHead>Days Left</TableHead>
+                        <TableHead>Supplier</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -589,7 +683,7 @@ function RetailReports() {
                         return (
                           <TableRow key={stock.id}>
                             <TableCell>
-                              <div className="font-medium">{stock.Medicine?.name}</div>
+                              <div className="font-medium">{stock.Medicine?.name || 'Unknown'}</div>
                               <div className="text-xs text-gray-500">{stock.Medicine?.generic_name}</div>
                             </TableCell>
                             <TableCell className="font-mono text-sm">
@@ -601,7 +695,7 @@ function RetailReports() {
                             <TableCell>{formatCurrency(stock.purchase_price)}</TableCell>
                             <TableCell className="font-semibold">{formatCurrency(stock.selling_price)}</TableCell>
                             <TableCell>
-                              <div className={`${daysUntilExpiry <= 7 ? 'text-red-600 font-semibold' : ''}`}>
+                              <div className={daysUntilExpiry <= 7 ? 'text-red-600 font-semibold' : ''}>
                                 {formatDisplayDate(stock.expiry_date)}
                               </div>
                             </TableCell>
@@ -609,6 +703,9 @@ function RetailReports() {
                               <Badge variant={daysUntilExpiry <= 7 ? "destructive" : "outline"}>
                                 {daysUntilExpiry} days
                               </Badge>
+                            </TableCell>
+                            <TableCell>
+                              {getSupplierInfo(stock)}
                             </TableCell>
                           </TableRow>
                         );
@@ -620,6 +717,78 @@ function RetailReports() {
                 <div className="text-center py-8">
                   <p className="text-gray-500">No expiring stock found</p>
                   <p className="text-sm text-gray-400 mt-1">All stock items are within safe expiry dates</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Expired Stock Table */}
+        {reportView === 'expired' && (
+          <Card>
+            <CardHeader>
+              <div className="flex justify-between items-center">
+                <CardTitle>Expired Stock</CardTitle>
+                <Badge className="bg-red-100 text-red-800 hover:bg-red-100">
+                  {reportData.expiredStocks.length} expired items
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {loading ? (
+                <div className="text-center py-8">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+                  <p className="mt-2 text-gray-500">Loading expired stock...</p>
+                </div>
+              ) : reportData.expiredStocks.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Medicine</TableHead>
+                        <TableHead>Batch Number</TableHead>
+                        <TableHead>Quantity</TableHead>
+                        <TableHead>Purchase Price</TableHead>
+                        <TableHead>Loss Value</TableHead>
+                        <TableHead>Expiry Date</TableHead>
+                        <TableHead>Supplier</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {reportData.expiredStocks.map((stock) => {
+                        const lossValue = (stock.quantity || 0) * (stock.purchase_price || 0);
+                        return (
+                          <TableRow key={stock.id}>
+                            <TableCell>
+                              <div className="font-medium">{stock.Medicine?.name || 'Unknown'}</div>
+                              <div className="text-xs text-gray-500">{stock.Medicine?.generic_name}</div>
+                            </TableCell>
+                            <TableCell className="font-mono text-sm">
+                              {stock.batch_number}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="destructive">{stock.quantity}</Badge>
+                            </TableCell>
+                            <TableCell>{formatCurrency(stock.purchase_price)}</TableCell>
+                            <TableCell className="font-semibold text-red-600">
+                              {formatCurrency(lossValue)}
+                            </TableCell>
+                            <TableCell className="text-red-600">
+                              {formatDisplayDate(stock.expiry_date)}
+                            </TableCell>
+                            <TableCell>
+                              {getSupplierInfo(stock)}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : (
+                <div className="text-center py-8">
+                  <p className="text-gray-500">No expired stock found</p>
+                  <p className="text-sm text-gray-400 mt-1">All stock items are within expiry dates</p>
                 </div>
               )}
             </CardContent>
@@ -654,29 +823,45 @@ function RetailReports() {
                         <TableHead>Purchase Price</TableHead>
                         <TableHead>Selling Price</TableHead>
                         <TableHead>Expiry Date</TableHead>
-                        <TableHead>Value</TableHead>
+                        <TableHead>Stock Value</TableHead>
+                        <TableHead>Supplier</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {reportData.stock.map((stock) => {
-                        const totalValue = stock.quantity * parseFloat(stock.purchase_price);
+                        const totalValue = (stock.quantity || 0) * (stock.purchase_price || 0);
+                        const expiryDate = new Date(stock.expiry_date);
+                        const today = new Date();
+                        const daysUntilExpiry = Math.ceil((expiryDate - today) / (1000 * 60 * 60 * 24));
+                        const isExpiringSoon = daysUntilExpiry <= 30 && daysUntilExpiry > 0;
+                        
                         return (
                           <TableRow key={stock.id}>
                             <TableCell>
-                              <div className="font-medium">{stock.Medicine?.name}</div>
+                              <div className="font-medium">{stock.Medicine?.name || 'Unknown'}</div>
                               <div className="text-xs text-gray-500">{stock.Medicine?.generic_name}</div>
                             </TableCell>
                             <TableCell className="font-mono text-sm">
                               {stock.batch_number}
                             </TableCell>
                             <TableCell>
-                              <Badge variant="outline">{stock.quantity}</Badge>
+                              <Badge variant={isExpiringSoon ? "outline" : "default"}>
+                                {stock.quantity}
+                              </Badge>
                             </TableCell>
                             <TableCell>{formatCurrency(stock.purchase_price)}</TableCell>
                             <TableCell className="font-semibold">{formatCurrency(stock.selling_price)}</TableCell>
-                            <TableCell>{formatDisplayDate(stock.expiry_date)}</TableCell>
+                            <TableCell className={isExpiringSoon ? 'text-yellow-600' : ''}>
+                              {formatDisplayDate(stock.expiry_date)}
+                              {isExpiringSoon && (
+                                <div className="text-xs text-yellow-600">{daysUntilExpiry} days left</div>
+                              )}
+                            </TableCell>
                             <TableCell className="font-semibold text-blue-600">
-                             {formatCurrency(totalValue)}
+                              {formatCurrency(totalValue)}
+                            </TableCell>
+                            <TableCell>
+                              {getSupplierInfo(stock)}
                             </TableCell>
                           </TableRow>
                         );
@@ -719,26 +904,23 @@ function RetailReports() {
                         <TableHead>Description</TableHead>
                         <TableHead>Category</TableHead>
                         <TableHead>Amount</TableHead>
-                        <TableHead>Payment Method</TableHead>
-                        <TableHead>Status</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {reportData.expenses.map((expense) => (
                         <TableRow key={expense.id}>
-                          <TableCell>{formatDate(expense.date)}</TableCell>
-                          <TableCell>{expense.description}</TableCell>
+                          <TableCell>{formatDate(expense.expense_date || expense.createdAt)}</TableCell>
+                          <TableCell className="max-w-md">
+                            <div className="font-medium">{expense.description}</div>
+                            {expense.category === 'Wholesale Procurement' && (
+                              <div className="text-xs text-blue-600 mt-1">Wholesale Order</div>
+                            )}
+                          </TableCell>
                           <TableCell>
                             <Badge variant="outline">{expense.category}</Badge>
                           </TableCell>
                           <TableCell className="font-semibold text-red-600">
-                           {formatCurrency(expense.amount)}
-                          </TableCell>
-                          <TableCell>{expense.payment_method}</TableCell>
-                          <TableCell>
-                            <Badge variant={expense.status === 'PAID' ? 'default' : 'outline'}>
-                              {expense.status}
-                            </Badge>
+                            {formatCurrency(expense.amount)}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -762,13 +944,37 @@ function RetailReports() {
             </CardHeader>
             <CardContent>
               <div className="flex gap-4">
-                <Button variant="outline" className="flex-1">
+                <Button 
+                  variant="outline" 
+                  className="flex-1"
+                  onClick={() => {
+                    // CSV export functionality can be added here
+                    toast.info('CSV export coming soon');
+                  }}
+                >
                   Export as CSV
                 </Button>
-                <Button variant="outline" className="flex-1">
+                <Button 
+                  variant="outline" 
+                  className="flex-1"
+                  onClick={() => {
+                    toast.info('PDF export coming soon');
+                  }}
+                >
                   Export as PDF
                 </Button>
-                <Button variant="outline" className="flex-1">
+                <Button 
+                  variant="outline" 
+                  className="flex-1"
+                  onClick={() => {
+                    navigator.share?.({
+                      title: 'Pharmacy Report',
+                      text: `Sales: ${formatCurrency(reportData.summary.totalSales)}, Expenses: ${formatCurrency(reportData.summary.totalExpenses)}`,
+                    }).catch(() => {
+                      toast.info('Share feature requires HTTPS');
+                    });
+                  }}
+                >
                   Share Report
                 </Button>
               </div>

@@ -13,10 +13,10 @@ export const CURRENCIES = {
 export const DEFAULT_CURRENCY = 'RWF';
 
 const COMPACT_UNITS = [
-  { value: 1e12, suffix: 't' },
-  { value: 1e9, suffix: 'b' },
-  { value: 1e6, suffix: 'm' },
-  { value: 1e3, suffix: 'k' },
+  { value: 1e12, suffix: 'T' },
+  { value: 1e9, suffix: 'B' },
+  { value: 1e6, suffix: 'M' },
+  { value: 1e3, suffix: 'K' },
 ];
 
 /**

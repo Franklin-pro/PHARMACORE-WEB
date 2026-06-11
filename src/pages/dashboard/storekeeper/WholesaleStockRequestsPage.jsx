@@ -487,6 +487,25 @@ const WholesaleStockRequestsPage = () => {
                 {formatCurrency(getRequestDueAmount(approveDialogRequest))}
               </span>
             </div>
+              <div className="flex justify-between gap-4 text-sm flex-wrap">
+              <span className="text-muted-foreground">Last ApprovedBy</span>
+              <span className="font-medium text-right text-amber-600">
+                {getRequestDisplayValue(
+                  approveDialogRequest.decidedByName,
+                  approveDialogRequest.decided_by_name,
+                  approveDialogRequest.decidedBy,
+                  approveDialogRequest.decided_by
+                )}
+              </span>
+            </div>
+                 <div className="flex justify-between gap-4 text-sm flex-wrap">
+              <span className="text-muted-foreground">Approved At</span>
+              <span className="font-medium text-right text-amber-600">
+                {
+                 new Date(approveDialogRequest.decidedAt).toLocaleDateString()
+                }
+              </span>
+            </div>
             <div className="flex justify-between gap-4 text-sm flex-wrap">
               <span className="text-muted-foreground">Status</span>
               <Badge variant={getRetailRequestStatusMeta(normalizeRetailRequestStatus(approveDialogRequest.status)).variant}>
@@ -609,9 +628,9 @@ const WholesaleStockRequestsPage = () => {
               <div className="grid gap-3 md:grid-cols-2">
                 <div className="rounded-md border bg-muted/20 p-3 space-y-2 text-sm">
                   <div className="flex justify-between gap-3 flex-wrap">
-                    <span className="text-muted-foreground">Retail Tenant</span>
+                    <span className="text-muted-foreground">Retail Name</span>
                     <span className="font-medium text-right">
-                      {getRequestDisplayValue(approveDialogRequest.tenantName, approveDialogRequest.tenant_name)}
+                      {getRequestDisplayValue(approveDialogRequest.requestedByName)}
                     </span>
                   </div>
                   <div className="flex justify-between gap-3 flex-wrap">

@@ -742,55 +742,6 @@ function Invoices() {
                                 </div>
                             )}
 
-                            {/* Approval Status */}
-                            <div>
-                                <h4 className="text-sm font-medium text-gray-700 mb-3">Approval Status</h4>
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                    <div className="flex items-center justify-between p-3 bg-gray-50 rounded-md">
-                                        <div>
-                                            <div className="text-sm font-medium">Accountant</div>
-                                            <div className="text-xs text-gray-500">
-                                                {selectedInvoice.accountant_approved ? 
-                                                    formatDate(selectedInvoice._originalData?.accountant_approved_at) : 
-                                                    'Not approved'}
-                                            </div>
-                                        </div>
-                                        {selectedInvoice.accountant_approved ? 
-                                            <CheckCircle className="h-5 w-5 text-green-500" /> : 
-                                            <XCircle className="h-5 w-5 text-gray-400" />
-                                        }
-                                    </div>
-                                    <div className="flex items-center justify-between p-3 bg-gray-50 rounded-md">
-                                        <div>
-                                            <div className="text-sm font-medium">Pharmacist</div>
-                                            <div className="text-xs text-gray-500">
-                                                {selectedInvoice.pharmacist_approved ? 
-                                                    formatDate(selectedInvoice._originalData?.pharmacist_approved_at) : 
-                                                    'Not approved'}
-                                            </div>
-                                        </div>
-                                        {selectedInvoice.pharmacist_approved ? 
-                                            <CheckCircle className="h-5 w-5 text-green-500" /> : 
-                                            <XCircle className="h-5 w-5 text-gray-400" />
-                                        }
-                                    </div>
-                                    <div className="flex items-center justify-between p-3 bg-gray-50 rounded-md">
-                                        <div>
-                                            <div className="text-sm font-medium">Owner</div>
-                                            <div className="text-xs text-gray-500">
-                                                {selectedInvoice.owner_approved ? 
-                                                    formatDate(selectedInvoice._originalData?.owner_approved_at) : 
-                                                    'Not approved'}
-                                            </div>
-                                        </div>
-                                        {selectedInvoice.owner_approved ? 
-                                            <CheckCircle className="h-5 w-5 text-green-500" /> : 
-                                            <XCircle className="h-5 w-5 text-gray-400" />
-                                        }
-                                    </div>
-                                </div>
-                            </div>
-
                             {/* Notes */}
                             {selectedInvoice.notes && (
                                 <div>

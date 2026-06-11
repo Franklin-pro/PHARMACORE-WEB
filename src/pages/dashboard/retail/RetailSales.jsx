@@ -132,7 +132,7 @@ const RetailSales = () => {
   };
 
   // Calculate statistics
-  const totalSales = sales.reduce((sum, sale) => sum + parseFloat(sale.final_amount || sale.total_amount || 0), 0);
+  const totalSales = sales.reduce((sum, sale) => sum + parseFloat(sale.paid_amount || sale.total_amount || 0), 0);
   const amountReceived = sales.reduce((sum, sale) => sum + parseFloat(sale.paid_amount || 0), 0);
   const insuranceClaims = sales.reduce((sum, sale) => sum + parseFloat(sale.insurance_amount || 0), 0);
   const unpaidSales = sales.reduce((sum, sale) => sum + (sale.payment_status === 'UNPAID' ? parseFloat(sale.final_amount || 0) : 0), 0);
@@ -310,7 +310,7 @@ const RetailSales = () => {
                             <TableCell>
                               <div className="space-y-1">
                                 <div className="font-medium">
-                                  {formatCurrency(sale.final_amount || sale.total_amount)}
+                                  {formatCurrency(sale.paid_amount || sale.total_amount || 0)}
                                 </div>
                                 <div className="text-xs space-y-1">
                                   {parseFloat(sale.discount) > 0 && (
@@ -324,7 +324,7 @@ const RetailSales = () => {
                                     </div>
                                   )}
                                   <div className="text-gray-500">
-                                    Customer: {formatCurrency(sale.customer_amount)}
+                                    Customer: {formatCurrency(sale.paid_amount)} paid, {formatCurrency(sale.due_amount)} due
                                   </div>
                                 </div>
                               </div>
@@ -497,7 +497,7 @@ const RetailSales = () => {
                     {formatCurrency(
                       sales
                         .filter(sale => sale.payment_method === 'CASH')
-                        .reduce((sum, sale) => sum + parseFloat(sale.final_amount || 0), 0)
+                        .reduce((sum, sale) => sum + parseFloat(sale.paid_amount || 0), 0)
                     )}
                   </div>
                   <div className="text-sm text-gray-500 mt-1">

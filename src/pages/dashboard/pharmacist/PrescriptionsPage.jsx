@@ -13,11 +13,10 @@ import { paymentService } from '../../../services/payment.service';
 import { FileText, Eye, Search, Calendar, DollarSign, User, Download, Printer, Filter, ExternalLink, CheckCircle, XCircle, AlertCircle, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { pharmacistService } from '../../../services/pharmacist.service';
-import { formatCurrency as formatCurrencyAmount } from '../../../utils/currency';
 import { useCurrency } from '../../../hooks/useCurrency';
 
 export const InvoicesPage = () => {
-  const { currency, resolveCurrencyFromApi } = useCurrency();
+  const { currency, resolveCurrencyFromApi,formatCurrency } = useCurrency();
   const [invoices, setInvoices] = useState([]);
   const [paymentRequests, setPaymentRequests] = useState([]);
   const [customers, setCustomers] = useState([]);
@@ -43,15 +42,15 @@ export const InvoicesPage = () => {
     loadPaymentRequests();
   }, []);
 
-  const fetchInvoiceItems = async (invoiceId) => {
-    try {
-      const response = await pharmacistService.getInvoiceItems(invoiceId);
-      return response?.data || [];
-    } catch (error) {
-      console.error(`Failed to fetch items for invoice ${invoiceId}:`, error);
-      return [];
-    }
-  };
+  // const fetchInvoiceItems = async (invoiceId) => {
+  //   try {
+  //     const response = await pharmacistService.getInvoiceItems(invoiceId);
+  //     return response?.data || [];
+  //   } catch (error) {
+  //     console.error(`Failed to fetch items for invoice ${invoiceId}:`, error);
+  //     return [];
+  //   }
+  // };
 
   const loadInvoicesData = async () => {
     try {
@@ -76,7 +75,7 @@ export const InvoicesPage = () => {
       const formattedInvoices = await Promise.all(
         invoicesData.map(async (invoice) => {
           // Fetch items for this invoice
-          const items = await fetchInvoiceItems(invoice.id);
+          // const items = await fetchInvoiceItems(invoice.id);
           
           return {
             id: invoice.id,
@@ -351,9 +350,7 @@ export const InvoicesPage = () => {
     }
   };
 
-  const formatCurrency = (amount) => {
-    return formatCurrencyAmount(amount, currency || 'USD');
-  };
+
 
   const calculateStats = () => {
     const today = new Date().toDateString();

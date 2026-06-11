@@ -433,8 +433,8 @@ export const StoreKeeperDashboard = () => {
                         <span className="text-right">{selectedRequest.requestedByName}</span>
                       </div>
                       <div className="flex justify-between gap-4">
-                        <span className="text-muted-foreground">Retail Tenant</span>
-                        <span className="text-right">{selectedRequest.tenantName}</span>
+                        <span className="text-muted-foreground">Retail Name</span>
+                        <span className="text-right">{selectedRequest.requestedByName}</span>
                       </div>
                       <div className="flex justify-between gap-4">
                         <span className="text-muted-foreground">Wholesale Tenant</span>

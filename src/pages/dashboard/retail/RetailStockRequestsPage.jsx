@@ -180,7 +180,6 @@ const RetailStockRequestsPage = () => {
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [requestsUnavailable, setRequestsUnavailable] = useState(false);
   const [requestComments, setRequestComments] = useState({});
-  const [paymentProofFiles, setPaymentProofFiles] = useState({});
   const [paymentPopoverOpen, setPaymentPopoverOpen] = useState({});
 
   // Normalize medicines for MultiMedicineSale
@@ -345,27 +344,24 @@ const handleAdvanceRequest = async (requestId, status) => {
   setSubmitting(true);
 
   try {
-    const note =
-      (requestComments[requestId] || '').trim() ||
-      actionConfig.approveDefaultNote;
+    const note = (requestComments[requestId] || '').trim() || actionConfig.approveDefaultNote;
 
     let payload;
 
     if (currentStatus === 'AWAITING_PAYMENT') {
       const request = requests.find((r) => r.id === requestId);
-
-      const paidAmount =
-        getRequestDueAmount(request) ||
-        getRequestTotalAmount(request);
-
+      let paidAmount = getRequestDeclaredPaidAmount(request);
+      
       if (!paidAmount || paidAmount <= 0) {
-        toast.error(
-          'Unable to determine payment amount for this request'
-        );
+        paidAmount = getRequestDueAmount(request);
+      }
+      
+      if (!paidAmount || paidAmount <= 0) {
+        toast.error('No payment amount to process');
         setSubmitting(false);
         return;
       }
-
+      
       payload = {
         action: actionConfig.approveAction,
         note,
@@ -379,10 +375,7 @@ const handleAdvanceRequest = async (requestId, status) => {
       };
     }
 
-    await stockService.approveTransferRequest(
-      requestId,
-      payload
-    );
+    await stockService.approveTransferRequest(requestId, payload);
 
     toast.success(
       currentStatus === 'AWAITING_PAYMENT'
@@ -393,38 +386,16 @@ const handleAdvanceRequest = async (requestId, status) => {
     await loadData();
   } catch (error) {
     console.error('Failed to update request:', error);
-
-    toast.error(
-      getApiErrorMessage(
-        error,
-        'Failed to update request'
-      )
-    );
+    toast.error(getApiErrorMessage(error, 'Failed to update request'));
   } finally {
     setSubmitting(false);
   }
 };
-  const handlePaymentProofChange = (requestId, file) => {
-    setPaymentProofFiles((prev) => ({
-      ...prev,
-      [requestId]: file || null
-    }));
-  };
-
-
-    const formatDateAndHour = (dateString) => {
+  const formatDateAndHour = (dateString) => {
     if (!dateString) return '-';
     const date = new Date(dateString);
     if (isNaN(date.getTime())) return '-';
     return date.toLocaleString();
-  };
-
-  const clearPaymentProof = (requestId) => {
-    setPaymentProofFiles((prev) => {
-      const next = { ...prev };
-      delete next[requestId];
-      return next;
-    });
   };
 
   return (
@@ -619,88 +590,13 @@ const handleAdvanceRequest = async (requestId, status) => {
                                   }
                                 />
                                 {status === 'AWAITING_PAYMENT' ? (
-                                  <Popover
-                                    open={Boolean(paymentPopoverOpen[request.id])}
-                                    onOpenChange={(open) =>
-                                      setPaymentPopoverOpen((prev) => ({
-                                        ...prev,
-                                        [request.id]: open
-                                      }))
-                                    }
+                                  <Button
+                                    size="sm"
+                                    disabled={submitting}
+                                    onClick={() => handleAdvanceRequest(request.id, status)}
                                   >
-                                    <PopoverTrigger asChild>
-                                      <Button size="sm" disabled={submitting}>
-                                        {actionConfig.approveLabel}
-                                      </Button>
-                                    </PopoverTrigger>
-                                    <PopoverContent align="start" className="w-80 space-y-4">
-                                      <div className="space-y-1">
-                                        <div className="text-sm font-semibold">Upload proof of payment</div>
-                                        <p className="text-xs text-muted-foreground">
-                                          Attach the receipt or transfer screenshot before sending this order for payment confirmation.
-                                        </p>
-                                      </div>
-
-                                      <div className="space-y-2">
-                                        <Label htmlFor={`payment-proof-${request.id}`}>Proof of payment</Label>
-                                        <Input
-                                          id={`payment-proof-${request.id}`}
-                                          type="file"
-                                          accept=".jpg,.jpeg,.png,.pdf"
-                                          onChange={(event) =>
-                                            handlePaymentProofChange(request.id, event.target.files?.[0] || null)
-                                          }
-                                        />
-                                        {paymentProofFiles[request.id] ? (
-                                          <div className="flex items-center justify-between rounded-md border bg-muted/40 px-3 py-2 text-xs">
-                                            <div className="flex items-center gap-2 overflow-hidden">
-                                              <Upload className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                                              <span className="truncate">{paymentProofFiles[request.id].name}</span>
-                                            </div>
-                                            <Button
-                                              type="button"
-                                              variant="ghost"
-                                              size="icon"
-                                              className="h-6 w-6 shrink-0"
-                                              onClick={() => clearPaymentProof(request.id)}
-                                            >
-                                              <X className="h-3.5 w-3.5" />
-                                            </Button>
-                                          </div>
-                                        ) : (
-                                          <p className="text-xs text-muted-foreground">
-                                            Accepted: PDF, JPG, JPEG, PNG
-                                          </p>
-                                        )}
-                                      </div>
-
-                                      <div className="space-y-2">
-                                        <Label htmlFor={`payment-note-${request.id}`}>Payment note</Label>
-                                        <Textarea
-                                          id={`payment-note-${request.id}`}
-                                          rows={3}
-                                          placeholder={actionConfig.notePlaceholder || 'Add note'}
-                                          value={requestComments[request.id] || ''}
-                                          onChange={(event) =>
-                                            setRequestComments((prev) => ({
-                                              ...prev,
-                                              [request.id]: event.target.value
-                                            }))
-                                          }
-                                        />
-                                      </div>
-
-                                      <div className="flex justify-end">
-                                        <Button
-                                          size="sm"
-                                          disabled={submitting || !paymentProofFiles[request.id]}
-                                          onClick={() => handleAdvanceRequest(request.id, status)}
-                                        >
-                                          Submit Payment
-                                        </Button>
-                                      </div>
-                                    </PopoverContent>
-                                  </Popover>
+                                    {actionConfig.approveLabel}
+                                  </Button>
                                 ) : (
                                   <Button
                                     size="sm"
@@ -722,19 +618,6 @@ const handleAdvanceRequest = async (requestId, status) => {
                 </TableBody>
               </Table>
             </div>
-            {/* <div className="mt-4 rounded-md border bg-muted/30 p-4">
-              <h3 className="text-sm font-semibold mb-2">Workflow Statuses</h3>
-              <div className="flex flex-wrap gap-2">
-                {RETAIL_REQUEST_STATUSES.map((status) => {
-                  const meta = getRetailRequestStatusMeta(status);
-                  return (
-                    <Badge key={status} variant={meta.variant}>
-                      {meta.label}
-                    </Badge>
-                  );
-                })}
-              </div>
-            </div> */}
           </CardContent>
         </Card>
 
