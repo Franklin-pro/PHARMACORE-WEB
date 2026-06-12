@@ -76,6 +76,7 @@ export const SettingsPage = () => {
   const [newUser, setNewUser] = useState({
     name: '',
     email: '',
+    phone: '',
     role: 'CASHIER',
     department: 'RETAIL'
   });
@@ -357,6 +358,7 @@ useEffect(() => {
         name: newUser.name,
         email: newUser.email,
         role: newUser.role,
+        phone: newUser.phone,
         department: newUser.department,
         department_type: newUser.department,
         pharmacyType: newUser.department,
@@ -372,7 +374,7 @@ useEffect(() => {
         
         setNewUserCredentials(credentials);
         toast.success('User created successfully');
-        setNewUser({ name: '', email: '', role: 'CASHIER', department: 'RETAIL' });
+        setNewUser({ name: '', email: '', phone: '', role: 'CASHIER', department: 'RETAIL' });
         setShowCreateUser(false);
         await loadSettingsOverview(); // Refresh overview
       }
@@ -1002,6 +1004,17 @@ useEffect(() => {
                                   value={newUser.email}
                                   onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
                                   placeholder="Enter user's email"
+                                  required
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label htmlFor="user-phone">Phone Number *</Label>
+                                <Input
+                                  id="user-phone"
+                                  type="tel"
+                                  value={newUser.phone}
+                                  onChange={(e) => setNewUser({ ...newUser, phone: e.target.value })}
+                                  placeholder="Enter user's phone number"
                                   required
                                 />
                               </div>
