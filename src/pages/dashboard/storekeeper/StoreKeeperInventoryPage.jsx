@@ -88,6 +88,17 @@ export const StoreKeeperInventoryPage = () => {
     description: ''
   });
 
+  // New state for edit stock/batch information
+  const [editStockData, setEditStockData] = useState({
+    batch_id: '',
+    batch_number: '',
+    selling_price: '',
+    quantity_to_add: '',
+    purchase_price: '',
+    expiry_date: '',
+    manufacture_date: ''
+  });
+
   const [stockFormData, setStockFormData] = useState({
     batch_number: '',
     quantity: '',
@@ -281,6 +292,34 @@ export const StoreKeeperInventoryPage = () => {
       unit: medicine.unit || '',
       description: medicine.description || ''
     });
+    
+    // Get the most recent batch for editing stock information
+    if (medicine.batches && medicine.batches.length > 0) {
+      const sortedBatches = [...medicine.batches].sort((a, b) => 
+        new Date(b.created_at) - new Date(a.created_at)
+      );
+      const latestBatch = sortedBatches[0];
+      setEditStockData({
+        batch_id: latestBatch.id,
+        batch_number: latestBatch.batch_number,
+        selling_price: latestBatch.selling_price?.toString() || '',
+        quantity_to_add: '',
+        purchase_price: latestBatch.purchase_price?.toString() || '',
+        expiry_date: latestBatch.expiry_date || latestBatch.expiryDate || '',
+        manufacture_date: latestBatch.manufacture_date || latestBatch.manufactureDate || ''
+      });
+    } else {
+      setEditStockData({
+        batch_id: '',
+        batch_number: '',
+        selling_price: '',
+        quantity_to_add: '',
+        purchase_price: '',
+        expiry_date: '',
+        manufacture_date: ''
+      });
+    }
+    
     setEditDialogOpen(true);
   };
 
@@ -288,6 +327,7 @@ export const StoreKeeperInventoryPage = () => {
     e.preventDefault();
     setEditing(true);
     try {
+      // Update medicine basic information
       const updateData = {
         brandName: medicineFormData.brand_name,
         genericName: medicineFormData.generic_name,
@@ -298,9 +338,33 @@ export const StoreKeeperInventoryPage = () => {
       };
       
       await medicineService.update(editingMedicine.id, updateData);
+      
+      // Update selling price if changed and batch exists
+      if (editStockData.batch_id && editStockData.selling_price) {
+        await medicineService.updateBatchPrice(editStockData.batch_id, {
+          selling_price: parseFloat(editStockData.selling_price),
+          purchase_price: editStockData.purchase_price ? parseFloat(editStockData.purchase_price) : undefined
+        });
+        toast.success('Selling price updated successfully');
+      }
+      
+      // Add quantity if specified
+      if (editStockData.quantity_to_add && parseInt(editStockData.quantity_to_add) > 0) {
+        if (editStockData.batch_id) {
+          await medicineService.updateBatchQuantity(editStockData.batch_id, {
+            quantity: parseInt(editStockData.quantity_to_add),
+            operation: 'add'
+          });
+          toast.success(`Added ${editStockData.quantity_to_add} units to stock`);
+        } else {
+          toast.error('No batch found to add quantity');
+        }
+      }
+      
       toast.success('Medicine updated successfully');
       setEditDialogOpen(false);
       resetMedicineForm();
+      resetEditStockData();
       await loadMedicines();
     } catch (error) {
       console.error('Update error:', error);
@@ -308,6 +372,18 @@ export const StoreKeeperInventoryPage = () => {
     } finally {
       setEditing(false);
     }
+  };
+
+  const resetEditStockData = () => {
+    setEditStockData({
+      batch_id: '',
+      batch_number: '',
+      selling_price: '',
+      quantity_to_add: '',
+      purchase_price: '',
+      expiry_date: '',
+      manufacture_date: ''
+    });
   };
 
   const handleAddStock = (medicine) => {
@@ -673,14 +749,22 @@ export const StoreKeeperInventoryPage = () => {
               </DialogContent>
             </Dialog>
 
-            {/* Edit Medicine Dialog */}
-            <Dialog open={editDialogOpen} onOpenChange={(open) => { setEditDialogOpen(open); if (!open) resetMedicineForm(); }}>
+            {/* Edit Medicine Dialog with Stock Management */}
+            <Dialog open={editDialogOpen} onOpenChange={(open) => { 
+              setEditDialogOpen(open); 
+              if (!open) {
+                resetMedicineForm();
+                resetEditStockData();
+              }
+            }}>
               <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
-                  <DialogTitle>Edit Medicine</DialogTitle>
+                  <DialogTitle>Edit Medicine & Stock</DialogTitle>
                 </DialogHeader>
-                <form onSubmit={handleUpdateMedicine} className="space-y-4">
+                <form onSubmit={handleUpdateMedicine} className="space-y-6">
+                  {/* Medicine Information Section */}
                   <div className="space-y-4">
+                    <h3 className="font-medium text-lg">Medicine Information</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
                         <Label htmlFor="edit_brand_name">Brand Name *</Label>
@@ -750,12 +834,96 @@ export const StoreKeeperInventoryPage = () => {
                         />
                       </div>
                     </div>
-                    
-                    {/* Removed the unit_price field since it's not part of the medicine schema */}
                   </div>
 
+                  {/* Stock Management Section */}
+                  {editStockData.batch_id && (
+                    <div className="space-y-4 pt-4 border-t">
+                      <h3 className="font-medium text-lg">Stock Management</h3>
+                      <p className="text-sm text-muted-foreground">
+                        Managing stock for batch: <span className="font-semibold">{editStockData.batch_number}</span>
+                      </p>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <Label htmlFor="edit_selling_price">
+                            Selling Price * 
+                            <span className="text-xs text-muted-foreground ml-2">(per unit)</span>
+                          </Label>
+                          <div className="flex items-center gap-2">
+                            <DollarSign className="h-4 w-4 text-muted-foreground" />
+                            <Input 
+                              id="edit_selling_price"
+                              type="number" 
+                              step="0.01"
+                              min="0"
+                              value={editStockData.selling_price} 
+                              onChange={(e) => setEditStockData({...editStockData, selling_price: e.target.value})} 
+                              required
+                              placeholder="e.g., 7.00"
+                            />
+                          </div>
+                        </div>
+                        
+                        <div>
+                          <Label htmlFor="edit_purchase_price">
+                            Purchase Price 
+                            <span className="text-xs text-muted-foreground ml-2">(optional)</span>
+                          </Label>
+                          <div className="flex items-center gap-2">
+                            <DollarSign className="h-4 w-4 text-muted-foreground" />
+                            <Input 
+                              id="edit_purchase_price"
+                              type="number" 
+                              step="0.01"
+                              min="0"
+                              value={editStockData.purchase_price} 
+                              onChange={(e) => setEditStockData({...editStockData, purchase_price: e.target.value})} 
+                              placeholder="e.g., 5.50"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div>
+                        <Label htmlFor="edit_quantity_to_add">
+                          Add Quantity 
+                          <span className="text-xs text-muted-foreground ml-2">(leave empty if not adding)</span>
+                        </Label>
+                        <div className="flex items-center gap-2">
+                          <Layers className="h-4 w-4 text-muted-foreground" />
+                          <Input 
+                            id="edit_quantity_to_add"
+                            type="number" 
+                            min="1"
+                            value={editStockData.quantity_to_add} 
+                            onChange={(e) => setEditStockData({...editStockData, quantity_to_add: e.target.value})} 
+                            placeholder="Enter quantity to add to stock"
+                          />
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          This will increase the current stock quantity
+                        </p>
+                      </div>
+
+                      <div className="bg-blue-50 dark:bg-blue-950/20 p-3 rounded-md">
+                        <p className="text-sm text-blue-700 dark:text-blue-300">
+                          <span className="font-semibold">Note:</span> To update expiry date or manufacture date, please add a new stock batch instead.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {!editStockData.batch_id && (
+                    <div className="bg-yellow-50 dark:bg-yellow-950/20 p-3 rounded-md">
+                      <p className="text-sm text-yellow-700 dark:text-yellow-300">
+                        No stock batches found for this medicine. Please add stock first to manage pricing and quantity.
+                      </p>
+                    </div>
+                  )}
+
                   <Button type="submit" className="w-full" disabled={editing}>
-                    {editing ? 'Updating...' : 'Update Medicine'}
+                    {editing ? 'Updating...' : 'Update Medicine & Stock'}
                   </Button>
                 </form>
               </DialogContent>
@@ -1218,7 +1386,7 @@ export const StoreKeeperInventoryPage = () => {
                                 variant="ghost" 
                                 size="icon" 
                                 onClick={() => handleEditClick(medicine)}
-                                title="Edit Medicine"
+                                title="Edit Medicine & Stock"
                               >
                                 <Edit className="h-4 w-4" />
                               </Button>
