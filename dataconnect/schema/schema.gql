@@ -1,0 +1,41 @@
+type Medicine @table {
+  name: String!
+  category: String!
+  unitOfMeasure: String!
+  description: String
+  manufacturer: String
+}
+
+type InventoryItem @table {
+  quantity: Int!
+  expirationDate: Date!
+  status: String!
+  medicine: Medicine!
+}
+
+type StockSetting @table {
+  minThreshold: Int!
+  notifyLowStock: Boolean!
+  medicine: Medicine!
+}
+
+type SupplyRequest @table {
+  requestedQuantity: Int!
+  requestDate: Timestamp!
+  status: String!
+  medicine: Medicine!
+}
+
+type ReportLog @table {
+  reportDate: Timestamp!
+  reportType: String!
+  generatedBy: String!
+  fileUrl: String
+}
+
+type UserPreferences @table {
+  userId: String!
+  enableExpirationAlerts: Boolean!
+  enableMonthlyReminder: Boolean!
+  preferredReminderDay: Int
+}

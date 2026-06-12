@@ -110,7 +110,8 @@ export const countryService = {
         return backupData;
       } catch (backupError) {
         console.error('Backup API also failed:', backupError);
-        throw new Error('Unable to load countries. Please check your internet connection and refresh the page.');
+        toast.error('Unable to load country list. Using default list.');
+        return this.getDefaultCountries();
       }
     }
   },
@@ -195,8 +196,37 @@ export const countryService = {
       
     } catch (error) {
       console.error('Backup API failed:', error);
-      throw error;
+      return this.getDefaultCountries();
     }
+  },
+
+  // Fallback to a curated list of common countries
+  getDefaultCountries() {
+    return [
+      { code: '+250', name: 'Rwanda', isoCode: 'RW', flag: this.getFlagEmoji('RW'), nativeName: 'Rwanda', currency: 'RWF' },
+      { code: '+256', name: 'Uganda', isoCode: 'UG', flag: this.getFlagEmoji('UG'), nativeName: 'Uganda', currency: 'UGX' },
+      { code: '+255', name: 'Tanzania', isoCode: 'TZ', flag: this.getFlagEmoji('TZ'), nativeName: 'Tanzania', currency: 'TZS' },
+      { code: '+254', name: 'Kenya', isoCode: 'KE', flag: this.getFlagEmoji('KE'), nativeName: 'Kenya', currency: 'KES' },
+      { code: '+251', name: 'Ethiopia', isoCode: 'ET', flag: this.getFlagEmoji('ET'), nativeName: 'Ethiopia', currency: 'ETB' },
+      { code: '+27', name: 'South Africa', isoCode: 'ZA', flag: this.getFlagEmoji('ZA'), nativeName: 'South Africa', currency: 'ZAR' },
+      { code: '+234', name: 'Nigeria', isoCode: 'NG', flag: this.getFlagEmoji('NG'), nativeName: 'Nigeria', currency: 'NGN' },
+      { code: '+237', name: 'Cameroon', isoCode: 'CM', flag: this.getFlagEmoji('CM'), nativeName: 'Cameroon', currency: 'XAF' },
+      { code: '+243', name: 'DR Congo', isoCode: 'CD', flag: this.getFlagEmoji('CD'), nativeName: 'Democratic Republic of the Congo', currency: 'CDF' },
+      { code: '+233', name: 'Ghana', isoCode: 'GH', flag: this.getFlagEmoji('GH'), nativeName: 'Ghana', currency: 'GHS' },
+      { code: '+1', name: 'United States', isoCode: 'US', flag: this.getFlagEmoji('US'), nativeName: 'United States', currency: 'USD' },
+      { code: '+44', name: 'United Kingdom', isoCode: 'GB', flag: this.getFlagEmoji('GB'), nativeName: 'United Kingdom', currency: 'GBP' },
+      { code: '+91', name: 'India', isoCode: 'IN', flag: this.getFlagEmoji('IN'), nativeName: 'India', currency: 'INR' },
+      { code: '+33', name: 'France', isoCode: 'FR', flag: this.getFlagEmoji('FR'), nativeName: 'France', currency: 'EUR' },
+      { code: '+49', name: 'Germany', isoCode: 'DE', flag: this.getFlagEmoji('DE'), nativeName: 'Germany', currency: 'EUR' },
+      { code: '+86', name: 'China', isoCode: 'CN', flag: this.getFlagEmoji('CN'), nativeName: 'China', currency: 'CNY' },
+      { code: '+81', name: 'Japan', isoCode: 'JP', flag: this.getFlagEmoji('JP'), nativeName: 'Japan', currency: 'JPY' },
+      { code: '+61', name: 'Australia', isoCode: 'AU', flag: this.getFlagEmoji('AU'), nativeName: 'Australia', currency: 'AUD' },
+      { code: '+55', name: 'Brazil', isoCode: 'BR', flag: this.getFlagEmoji('BR'), nativeName: 'Brazil', currency: 'BRL' },
+      { code: '+52', name: 'Mexico', isoCode: 'MX', flag: this.getFlagEmoji('MX'), nativeName: 'Mexico', currency: 'MXN' },
+      { code: '+90', name: 'Turkey', isoCode: 'TR', flag: this.getFlagEmoji('TR'), nativeName: 'Turkey', currency: 'TRY' },
+      { code: '+966', name: 'Saudi Arabia', isoCode: 'SA', flag: this.getFlagEmoji('SA'), nativeName: 'Saudi Arabia', currency: 'SAR' },
+      { code: '+971', name: 'United Arab Emirates', isoCode: 'AE', flag: this.getFlagEmoji('AE'), nativeName: 'United Arab Emirates', currency: 'AED' },
+    ];
   },
   
   // Helper to get flag emoji from ISO code

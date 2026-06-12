@@ -1,0 +1,30 @@
+mutation SeedData @transaction {
+  medicine_insertMany(data: [
+    {
+      id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+      name: "Paracetamol",
+      category: "Analgesic",
+      unitOfMeasure: "tablet"
+    },
+    {
+      id: "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12",
+      name: "Amoxicillin",
+      category: "Antibiotic",
+      unitOfMeasure: "capsule"
+    }
+  ])
+  inventoryItem_insertMany(data: [
+    {
+      quantity: 100,
+      expirationDate: "2025-12-31",
+      status: "In Stock",
+      medicineId: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+    },
+    {
+      quantity: 50,
+      expirationDate: "2026-06-30",
+      status: "Low Stock",
+      medicineId: "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12"
+    }
+  ])
+}
