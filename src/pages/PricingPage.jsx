@@ -12,6 +12,7 @@ import { Button } from '../components/ui/button';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import Navbar from '../components/homepage/navbar';
 
 export const PricingPage = () => {
   const navigate = useNavigate();
@@ -183,14 +184,7 @@ export const PricingPage = () => {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <div className="bg-gradient-to-r from-primary/10 to-primary/5 border-b py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h1 className="text-4xl font-bold text-foreground">Pricing & Plans</h1>
-          <p className="text-lg text-muted-foreground mt-2">
-            Choose the perfect plan for your pharmacy
-          </p>
-        </div>
-      </div>
+    <Navbar/>
 
       {/* Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">

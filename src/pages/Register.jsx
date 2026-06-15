@@ -142,7 +142,7 @@ function WelcomePanel() {
         </h2>
         <h2 className="text-2xl xl:text-3xl font-bold text-black mb-4 tracking-tight"> pharmacy journey today.</h2>
         <p className="text-white/80 text-base leading-relaxed mb-10">
-        Join 500+ pharmacies already managing operations efficiently. Set up in minutes, scale as you grow.
+       Streamline your pharmacy operations with a modern platform built for efficiency, growth, and reliability. Get started in minutes.
         </p>
         
         <Link
