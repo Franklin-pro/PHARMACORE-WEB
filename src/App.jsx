@@ -62,6 +62,8 @@ import OwnerPendingRequest from './pages/dashboard/owner/InternalRequest';
 import AccountantPendingRequest from './pages/dashboard/accountant/InternalRequest';
 import PharmacistPendingRequest from './pages/dashboard/pharmacist/InternalRequest';
 import Support from './pages/Support';
+import Home from './pages/Home';
+import Solutions from './components/homepage/Solutions';
 
 const APP_TITLE = 'PHARMALINKR-SYSTEM';
 const ROUTE_TITLES = {
@@ -265,6 +267,9 @@ function App() {
       />
       <Routes>
         {/* Public routes */}
+
+        <Route path="/" element={<Home />} />
+        <Route path="/solutions" element={<Solutions />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/pricing" element={<PricingPage />} />
