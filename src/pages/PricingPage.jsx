@@ -12,7 +12,7 @@ import { Button } from '../components/ui/button';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import Navbar from '../components/homepage/navbar';
+import Navbar from '../components/homepage/Navbar';
 
 export const PricingPage = () => {
   const navigate = useNavigate();
