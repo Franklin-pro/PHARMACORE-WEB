@@ -34,6 +34,7 @@ import {
   MapPin,
   Activity
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 // Hero Section Image Component
 const HeroImage = () => {
@@ -466,6 +467,7 @@ const CTASection = () => {
 // Main Homepage Component
 function Homepage() {
   const [isVisible, setIsVisible] = useState({});
+   const navigate = useNavigate();
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -525,7 +527,7 @@ function Homepage() {
                   Start Free Trial
                   <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </button>
-                <button className="px-6 py-3 bg-white border-2 border-gray-200 text-gray-700 rounded-xl font-semibold hover:border-[#2ba044] hover:text-[#2ba044] transition-all duration-200 flex items-center justify-center gap-2">
+                <button onClick={()=> navigate('/demo')} className="px-6 py-3 bg-white border-2 border-gray-200 text-gray-700 rounded-xl font-semibold hover:border-[#2ba044] hover:text-[#2ba044] transition-all duration-200 flex items-center justify-center gap-2">
                   <Play className="w-4 h-4" />
                   Watch Demo
                 </button>
@@ -601,8 +603,8 @@ function Homepage() {
             <div>
               <h4 className="font-semibold mb-4">Contact</h4>
               <ul className="space-y-2 text-sm text-gray-400">
-                <li className="flex items-center gap-2"><Mail className="w-4 h-4" /> hello@pharmalinkr.com</li>
-                <li className="flex items-center gap-2"><Phone className="w-4 h-4" /> +250 788 123 456</li>
+                <li className="flex items-center gap-2"><Mail className="w-4 h-4" /> franklin@pharmalinkr.com</li>
+                <li className="flex items-center gap-2"><Phone className="w-4 h-4" /> +250 790 019 543</li>
                 <li className="flex items-center gap-2"><MapPin className="w-4 h-4" /> Kigali, Rwanda</li>
               </ul>
             </div>
