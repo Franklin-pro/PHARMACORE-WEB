@@ -5,7 +5,7 @@ import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { RetailDashboardLayout } from '../../../components/layout/RetailDashboardLayout';
-import { CalendarIcon, TrendingUp, TrendingDown, Package, AlertTriangle, Building, CreditCard, Users } from 'lucide-react';
+import { CalendarIcon, TrendingUp, TrendingDown, Package, AlertTriangle, Building, CreditCard, Users, Download, Printer } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -24,6 +24,7 @@ import {
 } from '../../../components/ui/select';
 import { formatCurrency as formatCurrencyAmount } from '../../../utils/currency';
 import { useCurrency } from '../../../hooks/useCurrency';
+import { toast } from 'sonner';
 
 function RetailReports() {
   const { currency, resolveCurrencyFromApi } = useCurrency();
@@ -45,6 +46,7 @@ function RetailReports() {
     isCollaborativeRetail: false
   });
   const [loading, setLoading] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [dateRange, setDateRange] = useState({
     startDate: '',
     endDate: '',
@@ -97,6 +99,47 @@ function RetailReports() {
     } finally {
       setLoading(false);
     }
+  };
+
+  // Download PDF Report
+  // Updated downloadPDFReport function in RetailReports component
+const downloadPDFReport = async () => {
+  try {
+    setDownloading(true);
+    
+    // Call the download API without tenantId (it's added by interceptor)
+    const blob = await retailsService.downloadReport(
+      'pdf',
+      dateRange.startDate,
+      dateRange.endDate
+    );
+    
+    // Create a URL for the blob
+    const url = window.URL.createObjectURL(blob);
+    
+    // Create a link element and trigger download
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `financial-report-${dateRange.startDate}-to-${dateRange.endDate}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    
+    // Clean up
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+    
+    toast.success('PDF report downloaded successfully');
+  } catch (error) {
+    console.error('Error downloading PDF:', error);
+    toast.error('Failed to download PDF report. Please try again.');
+  } finally {
+    setDownloading(false);
+  }
+};
+
+  // Print Report
+  const handlePrint = () => {
+    window.print();
   };
 
   useEffect(() => {
@@ -246,10 +289,13 @@ function RetailReports() {
     return null;
   };
 
+  // Check if there is any data to export
+  const hasData = reportData.sales.length > 0 || reportData.expenses.length > 0 || reportData.stock.length > 0;
+
   return (
     <RetailDashboardLayout>
       <div className="p-6 space-y-6">
-        <div className="flex justify-between items-center">
+        <div className="flex justify-between items-center flex-wrap gap-4">
           <div>
             <h1 className="text-3xl font-bold">Pharmacy Reports</h1>
             {reportData.isCollaborativeRetail && (
@@ -258,12 +304,28 @@ function RetailReports() {
               </p>
             )}
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => window.print()}>
-              Print Report
+          <div className="flex gap-2 flex-wrap">
+            <Button 
+              variant="outline" 
+              onClick={handlePrint}
+              className="flex items-center gap-2"
+            >
+              <Printer className="w-4 h-4" />
+              Print
             </Button>
-            <Button variant="outline" onClick={() => handleResetFilters()}>
+            <Button 
+              variant="outline" 
+              onClick={handleResetFilters}
+            >
               Reset
+            </Button>
+            <Button 
+              onClick={downloadPDFReport}
+              disabled={downloading || !hasData}
+              className="flex items-center gap-2"
+            >
+              <Download className="w-4 h-4" />
+              {downloading ? 'Downloading...' : 'Download PDF'}
             </Button>
           </div>
         </div>
@@ -402,12 +464,21 @@ function RetailReports() {
               </div>
             </div>
 
-            <div className="flex gap-4 mt-6">
+            <div className="flex gap-4 mt-6 flex-wrap">
               <Button onClick={handleApplyFilters}>
                 Apply Filters
               </Button>
               <Button variant="outline" onClick={handleResetFilters}>
                 Reset to Last 30 Days
+              </Button>
+              <Button 
+                onClick={downloadPDFReport}
+                disabled={downloading || !hasData}
+                variant="default"
+                className="bg-green-600 hover:bg-green-700 flex items-center gap-2"
+              >
+                <Download className="w-4 h-4" />
+                {downloading ? 'Generating PDF...' : 'Download Full Report (PDF)'}
               </Button>
             </div>
           </CardContent>
@@ -937,42 +1008,35 @@ function RetailReports() {
         )}
 
         {/* Export Options */}
-        {(reportData.sales.length > 0 || reportData.expenses.length > 0) && (
+        {hasData && (
           <Card>
             <CardHeader>
               <CardTitle>Export Options</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="flex gap-4">
+              <div className="flex flex-wrap gap-4">
                 <Button 
-                  variant="outline" 
-                  className="flex-1"
-                  onClick={() => {
-                    // CSV export functionality can be added here
-                    toast.info('CSV export coming soon');
-                  }}
+                  onClick={downloadPDFReport}
+                  disabled={downloading}
+                  className="flex-1 min-w-[150px] flex items-center gap-2 bg-green-600 hover:bg-green-700"
                 >
-                  Export as CSV
+                  <Download className="w-4 h-4" />
+                  {downloading ? 'Generating...' : 'Export as PDF'}
                 </Button>
                 <Button 
                   variant="outline" 
-                  className="flex-1"
+                  className="flex-1 min-w-[150px]"
                   onClick={() => {
-                    toast.info('PDF export coming soon');
-                  }}
-                >
-                  Export as PDF
-                </Button>
-                <Button 
-                  variant="outline" 
-                  className="flex-1"
-                  onClick={() => {
-                    navigator.share?.({
-                      title: 'Pharmacy Report',
-                      text: `Sales: ${formatCurrency(reportData.summary.totalSales)}, Expenses: ${formatCurrency(reportData.summary.totalExpenses)}`,
-                    }).catch(() => {
-                      toast.info('Share feature requires HTTPS');
-                    });
+                    if (navigator.share) {
+                      navigator.share({
+                        title: 'Pharmacy Report',
+                        text: `Sales: ${formatCurrency(reportData.summary.totalSales)}, Expenses: ${formatCurrency(reportData.summary.totalExpenses)}`,
+                      }).catch(() => {
+                        toast.info('Share feature requires HTTPS');
+                      });
+                    } else {
+                      toast.info('Share feature is not supported in this browser');
+                    }
                   }}
                 >
                   Share Report

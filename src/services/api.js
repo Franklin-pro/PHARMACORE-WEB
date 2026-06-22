@@ -102,8 +102,8 @@ api.interceptors.request.use(
     // Add tenantId as query parameter if available
     if (tenantId) {
       config.params = {
+        tenantId,
         ...config.params,
-        tenantId: tenantId
       };
     }
     
