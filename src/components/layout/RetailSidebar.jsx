@@ -77,7 +77,7 @@ export const RetailSidebar = () => {
       if (dashboard?.success && dashboard.data) {
         setQuickStats({
           totalSales: dashboard.data.today?.revenue || 0,
-          lowStockItems: dashboard.data.stock?.low_stock || 0,
+          lowStockItems: dashboard.data.stock?.low_stock_count || 0,
           expiringMedicines: dashboard.data.expiring?.count || 0,
           totalMedicines: dashboard.data.stock?.total_medicines || 0
         });
@@ -225,7 +225,7 @@ export const RetailSidebar = () => {
                       <AlertTriangle size={16} className="text-amber-600" />
                       <span className="text-xs font-medium text-muted-foreground">Low Stock</span>
                     </div>
-                    <p className="text-sm font-bold text-amber-600">{formatCompactNumber(quickStats.lowStockItems)}</p>
+                    <p className="text-sm font-bold text-amber-600">{quickStats.lowStockItems}</p>
                   </div>
                 </div>
                 
@@ -235,7 +235,7 @@ export const RetailSidebar = () => {
                       <Clock size={16} className="text-red-600" />
                       <span className="text-xs font-medium text-muted-foreground">Expiring</span>
                     </div>
-                    <p className="text-sm font-bold text-red-600">{formatCompactNumber(quickStats.expiringMedicines)}</p>
+                    <p className="text-sm font-bold text-red-600">{quickStats.expiringMedicines}</p>
                   </div>
                 </div>
               </div>
