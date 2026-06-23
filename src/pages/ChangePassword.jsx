@@ -81,10 +81,7 @@ function BrandPanel() {
         </div>
       </div>
 
-      {/* Bottom */}
-      <div className="relative z-10 mt-8 pt-4 text-center">
-        <p className="text-slate-500 text-xs">⭐ Trusted by 500+ pharmacies across Africa</p>
-      </div>
+
     </div>
   );
 }

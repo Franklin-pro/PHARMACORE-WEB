@@ -65,6 +65,9 @@ import Support from './pages/Support';
 import Home from './pages/Home';
 import Solutions from './components/homepage/Solutions';
 import Demo from './components/homepage/Demo';
+import About from './components/homepage/About';
+import Contacts from './components/homepage/Contacts';
+import Features from './components/homepage/Features';
 
 const APP_TITLE = 'PHARMALINKR-SYSTEM';
 const ROUTE_TITLES = {
@@ -278,6 +281,9 @@ function App() {
         <Route path="/change-password" element={<ChangePassword />} />
         <Route path="/forgot-password" element={<ForgotPassword/>} />
         <Route path="/support" element={<Support />} />
+          <Route path="/abouts" element={<About />} />
+           <Route path="/contacts" element={<Contacts />} />
+           <Route path="/features" element={<Features />} />
         <Route path="/unauthorized" element={<Unauthorized />} />
 
         

@@ -459,7 +459,7 @@ useEffect(() => {
       <div className="flex-1 flex flex-col justify-center items-center px-6 py-12 lg:px-16">
         <div className="w-full max-w-[460px]">
           {/* Logo */}
-          <div className="flex items-center gap-2.5 mb-8">
+          <div onClick={() => navigate('/', { replace: true })} className="flex cursor-pointer items-center gap-2.5 mb-8">
             <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#2ba044] to-[#2B7A78] flex items-center justify-center shadow-md">
               <Pill className="w-4 h-4 text-white" />
             </div>

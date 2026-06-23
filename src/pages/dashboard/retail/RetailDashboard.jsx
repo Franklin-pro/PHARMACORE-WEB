@@ -223,6 +223,7 @@ const RetailDashboard = () => {
   });
   const [loading,    setLoading]    = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [period,     setPeriod]     = useState('month');
 
   useEffect(() => { load(); }, []);
@@ -249,6 +250,41 @@ const RetailDashboard = () => {
   };
 
   const refresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
+
+  // ── Download PDF ─────────────────────────────────────────────────────────────
+  const downloadPDFReport = async () => {
+    try {
+      setDownloading(true);
+      const today = new Date();
+      const startDate = new Date(today);
+      startDate.setDate(today.getDate() - 30);
+      
+      const startStr = startDate.toISOString().split('T')[0];
+      const endStr = today.toISOString().split('T')[0];
+      
+      // Call the download API
+      const blob = await retailsService.downloadReport('pdf', startStr, endStr);
+      
+      // Create a URL for the blob
+      const url = window.URL.createObjectURL(blob);
+      
+      // Create a link element and trigger download
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `financial-report-${startStr}-to-${endStr}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      
+      // Clean up
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Error downloading PDF:', error);
+      alert('Failed to download PDF report. Please try again.');
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   // ── Derived values ─────────────────────────────────────────────────────────
   const periodData   = period === 'today' ? data.today : period === 'week' ? data.week : data.month;
@@ -337,15 +373,29 @@ const RetailDashboard = () => {
                 Refresh
               </button>
 
-              {/* Export */}
-              <button style={{
-                display: 'flex', alignItems: 'center', gap: 6,
-                background: '#0F172A', border: 'none',
-                borderRadius: 8, padding: '8px 16px', cursor: 'pointer',
-                fontSize: 13, fontWeight: 600, color: '#fff',
-              }}>
-                <Download size={14} />
-                Export
+              {/* Export - Fixed PDF Download */}
+              <button
+                onClick={downloadPDFReport}
+                disabled={downloading}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 6,
+                  background: '#0F172A', border: 'none',
+                  borderRadius: 8, padding: '8px 16px', cursor: downloading ? 'not-allowed' : 'pointer',
+                  fontSize: 13, fontWeight: 600, color: '#fff',
+                  opacity: downloading ? 0.7 : 1,
+                }}
+              >
+                {downloading ? (
+                  <>
+                    <span style={{ width: 14, height: 14, border: '2px solid #fff', borderTopColor: 'transparent', borderRadius: '50%', display: 'inline-block', animation: 'spin 0.8s linear infinite' }} />
+                    Generating...
+                  </>
+                ) : (
+                  <>
+                    <Download size={14} />
+                    Export PDF
+                  </>
+                )}
               </button>
             </div>
           </div>
