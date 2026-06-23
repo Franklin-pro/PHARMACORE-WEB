@@ -4,7 +4,7 @@ import {
   Building2, ChevronRight, CheckCircle, AlertCircle, Loader2,
   HeadphonesIcon, ShieldCheck, Zap
 } from 'lucide-react';
-import Navbar from './navbar';
+import Navbar from './Navbar';
 import Footer from './Footer';
 
 const SUPPORT_CHANNELS = [
