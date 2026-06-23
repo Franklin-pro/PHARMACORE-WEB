@@ -655,7 +655,7 @@ const RetailSales = () => {
                                       className="flex items-center gap-2 cursor-pointer"
                                     >
                                       <Printer className="h-4 w-4" />
-                                      Print Receipt
+                                       Print EBM Receipt
                                     </DropdownMenuItem>
                                     {isInsurancePending && (
                                       <>
@@ -1018,7 +1018,7 @@ const RetailSales = () => {
                     className="flex items-center gap-2"
                   >
                     <Printer className="h-4 w-4" />
-                    Print Receipt
+                    Print EBM Receipt
                   </Button>
                 </div>
               </div>
