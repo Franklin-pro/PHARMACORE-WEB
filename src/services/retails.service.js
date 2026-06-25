@@ -10,6 +10,14 @@ export const retailsService = {
     const response = await api.get('/retails/medicines');
     return response.data;
   },
+  getInsuranceSales: async () => {
+    const response = await api.get('/retails/insurance-sales/');
+    return response.data;
+  },
+  getLowStock: async () => {
+    const response = await api.get('/retails/low-stock/');
+    return response.data;
+  },
   updateMedicine: async (medicineId, medicineData) => {
     const response = await api.patch(`/retails/medicines/${medicineId}/`, medicineData);
     return response.data;
