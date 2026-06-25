@@ -28,7 +28,9 @@ const retailNavigation = [
   { name: 'Medicines', path: '/dashboard/retail/medicines', icon: Package },
   { name: 'Sales', path: '/dashboard/retail/sales', icon: ShoppingCart },
   { name: 'Expenses', path: '/dashboard/retail/expenses', icon: Receipt },
+  { name: 'Insurance', path: '/dashboard/retail/insurance', icon: File },
   { name: 'Expiring Medicines', path: '/dashboard/retail/expiring', icon: PackageCheck },
+  { name: 'Low Stock', path: '/dashboard/retail/low-stock', icon: AlertTriangle },
   { name: 'Stock Requests', path: '/dashboard/retail/stock-requests', icon: ArrowRightLeft },
   { name: 'Reports', path: '/dashboard/retail/reports', icon: File },
 ];

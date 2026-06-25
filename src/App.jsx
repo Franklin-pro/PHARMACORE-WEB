@@ -68,6 +68,8 @@ import Demo from './components/homepage/Demo';
 import About from './components/homepage/About';
 import Contacts from './components/homepage/Contacts';
 import Features from './components/homepage/Features';
+import InsuranceRetail from './pages/dashboard/retail/InsuranceRetail';
+import LowStockRetail from './pages/dashboard/retail/LowStockRetail';
 
 const APP_TITLE = 'PHARMALINKR-SYSTEM';
 const ROUTE_TITLES = {
@@ -367,9 +369,11 @@ function App() {
           <Route path="medicines" element={<RetailMedicines />} />
           <Route path="sales" element={<RetailSales />} />
           <Route path="expiring" element={<RetailStock />} />
+          <Route path="low-stock" element={<LowStockRetail />} />
           <Route path="stock-requests" element={<RetailStockRequestsPage />} />
           <Route path="expenses" element={<RetailExpenses />} />
           <Route path="reports" element={<RetailReports />} />
+          <Route path="insurance" element={<InsuranceRetail />} />
         </Route>
         {/* Default redirect */}
         <Route path="/" element={<Navigate to="/login" replace />} />
