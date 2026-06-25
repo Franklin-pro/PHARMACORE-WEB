@@ -47,6 +47,7 @@ function RetailReports() {
   });
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [planBlocked, setPlanBlocked] = useState(false);
   const [dateRange, setDateRange] = useState({
     startDate: '',
     endDate: '',
@@ -86,6 +87,11 @@ function RetailReports() {
       });
     } catch (error) {
       console.error('Error fetching reports:', error);
+      const detail = error.response?.data?.detail || '';
+      if (detail.toLowerCase().includes('advanced_reports')) {
+        setPlanBlocked(true);
+        return;
+      }
       setReportData({
         sales: [],
         expenses: [],
@@ -291,6 +297,28 @@ const downloadPDFReport = async () => {
 
   // Check if there is any data to export
   const hasData = reportData.sales.length > 0 || reportData.expenses.length > 0 || reportData.stock.length > 0;
+
+  if (planBlocked) {
+    return (
+      <RetailDashboardLayout>
+        <div className="flex items-center justify-center min-h-[70vh]">
+          <div className="text-center max-w-md space-y-4 p-8">
+            <div className="w-16 h-16 bg-yellow-100 rounded-full flex items-center justify-center mx-auto">
+              <AlertTriangle className="w-8 h-8 text-yellow-600" />
+            </div>
+            <h2 className="text-2xl font-bold">Feature Not Available</h2>
+            <p className="text-muted-foreground">
+              Advanced Reports are not included in your current subscription plan.
+              Please upgrade your plan to access detailed pharmacy reports.
+            </p>
+            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-sm text-yellow-800">
+              Required feature: <span className="font-semibold">advanced_reports</span>
+            </div>
+          </div>
+        </div>
+      </RetailDashboardLayout>
+    );
+  }
 
   return (
     <RetailDashboardLayout>
