@@ -11,7 +11,7 @@ function Navbar() {
 
   const navLinks = [
     { name: 'Home',      href: '/',          id: 'home',      icon: Home      },
-    { name: 'Pricing',   href: '/pricing',   id: 'pricing',   icon: DollarSign },
+    // { name: 'Pricing',   href: '/pricing',   id: 'pricing',   icon: DollarSign },
     { name: 'Solutions', href: '/solutions', id: 'solutions', icon: Building2 },
     { name: 'Contact',   href: '/contacts',   id: 'contact',   icon: Mail      },
   ];

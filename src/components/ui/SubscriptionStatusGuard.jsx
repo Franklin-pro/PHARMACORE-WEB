@@ -34,7 +34,7 @@ export const SubscriptionStatusGuard = () => {
   if (!showOverlay) return null;
 
   const handleUpgradeClick = () => {
-    navigate('/pricing');
+    // navigate('/pricing');
   };
 
   return <ExpiredSubscriptionOverlay onUpgradeClick={handleUpgradeClick} />;
@@ -57,7 +57,7 @@ export const useSubscriptionAccess = () => {
 
     // Redirect to pricing if subscription expired and not already there
     if (subscriptionStatus === 'expired' && !location.pathname.includes('pricing')) {
-      navigate('/pricing');
+      // navigate('/pricing');
     }
   }, [subscriptionStatus, location.pathname, navigate, user]);
 
@@ -79,7 +79,7 @@ export const SubscriptionProtectedRoute = ({ children }) => {
     }
 
     if (subscriptionStatus === 'expired') {
-      navigate('/pricing');
+      // navigate('/pricing');
     }
   }, [subscriptionStatus, navigate, user]);
 
