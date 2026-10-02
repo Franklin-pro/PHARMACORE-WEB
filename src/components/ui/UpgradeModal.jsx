@@ -15,7 +15,7 @@ export const UpgradeModal = ({
 
   const handleUpgrade = () => {
     // Navigate to upgrade/pricing page
-    window.location.href = `/pricing?tenant=${tenantId}`;
+    // window.location.href = `/pricing?tenant=${tenantId}`;
   };
 
   return (

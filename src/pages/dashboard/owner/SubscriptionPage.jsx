@@ -70,7 +70,7 @@ export const OwnerSubscriptionPage = () => {
   };
 
   const handleUpgrade = () => {
-    navigate('/pricing');
+    // navigate('/pricing');
   };
 
   const formatDate = (dateString) => {

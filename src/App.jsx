@@ -75,7 +75,7 @@ const APP_TITLE = 'PHARMALINKR-SYSTEM';
 const ROUTE_TITLES = {
   '/login': 'Login',
   '/register': 'Register',
-  '/pricing': 'Pricing',
+  // '/pricing': 'Pricing',
   '/change-password': 'Change Password',
   '/forgot-password': 'Forgot Password',
   '/unauthorized': 'Unauthorized',
@@ -279,7 +279,7 @@ function App() {
         <Route path="/demo" element={<Demo/>} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-        <Route path="/pricing" element={<PricingPage />} />
+        {/* <Route path="/pricing" element={<PricingPage />} /> */}
         <Route path="/change-password" element={<ChangePassword />} />
         <Route path="/forgot-password" element={<ForgotPassword/>} />
         <Route path="/support" element={<Support />} />

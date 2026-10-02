@@ -127,7 +127,7 @@ export const RetailSidebarWithFeatureGating = () => {
   };
 
   const handleUpgradeClick = () => {
-    navigate('/pricing');
+    // navigate('/pricing');
   };
 
   // Navigation renderer with feature gating
