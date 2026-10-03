@@ -19,6 +19,7 @@ import {
   ArrowRightLeft
 } from 'lucide-react';
 import { Button } from '../ui/button';
+import { RoleSwitcher } from './RoleSwitcher';
 import { cn } from '../../utils/cn';
 import { retailsService } from '../../services/retails.service';
 import { formatCompactNumber } from '../../utils/currency';
@@ -244,7 +245,8 @@ export const RetailSidebar = () => {
             )}
           </div>
           
-          <div className="mt-4 pt-4 border-t">
+          <div className="mt-4 pt-4 border-t space-y-2">
+            <RoleSwitcher className="w-full justify-start" />
             <Button
               variant="ghost"
               className="w-full justify-start gap-3 hover:bg-destructive/10 hover:text-destructive"

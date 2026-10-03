@@ -59,5 +59,17 @@ export const authService = {
   changePassword: async (passwordData) => {
     const response = await api.post('/change-password/', passwordData);
     return response.data;
+  },
+
+  // Demo accounts only: roles available in the role switcher
+  getDemoRoles: async (tenantId) => {
+    const response = await api.get('/auth/demo-roles/', { params: { tenantId } });
+    return response.data;
+  },
+
+  // Demo accounts only: switch role in the same pharmacy (returns a new login payload)
+  switchRole: async (tenantId, role) => {
+    const response = await api.post('/auth/switch-role/', { tenantId, role });
+    return response.data;
   }
 };
