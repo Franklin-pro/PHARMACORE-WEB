@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { ThemeToggle } from '../ui/ThemeToggle';
+import { RoleSwitcher } from './RoleSwitcher';
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -617,6 +618,8 @@ export const Header = () => {
         </div>
         <div className="flex items-center gap-2">
           <ThemeToggle />
+
+          {!isSuperAdmin && <RoleSwitcher />}
 
           {isOwner && (
             <TenantSwitcher 
