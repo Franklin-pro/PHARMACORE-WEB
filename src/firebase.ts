@@ -11,14 +11,14 @@ export const firebaseConfig = {
   measurementId: "G-S4LW6VGZHB"
 };
 
-export const firebaseVapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY;
+// export const firebaseVapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY;
 
 export const isFirebaseConfigured = Boolean(
   firebaseConfig.apiKey &&
     firebaseConfig.projectId &&
     firebaseConfig.messagingSenderId &&
-    firebaseConfig.appId &&
-    firebaseVapidKey
+    firebaseConfig.appId
+    // firebaseVapidKey
 );
 
 export const firebaseApp = isFirebaseConfigured
