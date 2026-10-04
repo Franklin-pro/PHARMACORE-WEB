@@ -8,10 +8,14 @@ import { Input } from '../../../components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { Label } from '../../../components/ui/label';
 import { Skeleton } from '../../../components/ui/skeleton';
-import { Package, AlertCircle, Plus, Search, Edit, Trash2, AlertTriangle } from 'lucide-react';
+import { Package, AlertCircle, Plus, Search, Edit, Trash2, AlertTriangle, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCurrency } from '../../../hooks/useCurrency';
 import { useTenantData } from '../../../hooks/useTenantData';
+import { useAuth } from '../../../hooks/useAuth';
+import { hasPermission } from '../../../utils/permissions';
+import { MedicineImportDialog } from '../../../components/forms/MedicineImportDialog';
+import useAuthStore from '../../../store/auth.store';
 
 export const InventoryPage = () => {
   const [medicines, setMedicines] = useState([]);
@@ -23,6 +27,7 @@ export const InventoryPage = () => {
   const [editingMedicine, setEditingMedicine] = useState(null);
   const [medicineToDelete, setMedicineToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [formData, setFormData] = useState({
     name: '', 
     generic_name: '', 
@@ -39,6 +44,9 @@ export const InventoryPage = () => {
   });
 
   const { formatCurrency } = useCurrency();
+  const tenantId = useAuthStore((state) => state.tenantId);
+  const { user } = useAuth();
+  const canImportMedicine = hasPermission(user, 'medicine.import');
 
   const loadMedicines = async () => {
     try {
@@ -160,8 +168,15 @@ export const InventoryPage = () => {
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <div className="flex justify-between items-center">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-3xl font-bold">Inventory Management</h1>
+          <div className="flex flex-wrap gap-2">
+          {canImportMedicine && (
+            <Button variant="outline" onClick={() => setImportDialogOpen(true)}>
+              <Upload className="mr-2 h-4 w-4" />
+              Smart Import
+            </Button>
+          )}
           <Dialog open={dialogOpen} onOpenChange={(open) => { 
             setDialogOpen(open); 
             if (!open) resetForm(); 
@@ -244,7 +259,15 @@ export const InventoryPage = () => {
               </form>
             </DialogContent>
           </Dialog>
+          </div>
         </div>
+
+        <MedicineImportDialog
+          open={importDialogOpen}
+          onOpenChange={setImportDialogOpen}
+          tenantId={tenantId}
+          onImported={loadMedicines}
+        />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <Card>

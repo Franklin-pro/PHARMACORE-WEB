@@ -1,5 +1,6 @@
 export const RETAIL_REQUEST_STATUSES = [
   'PENDING',
+  'OWNER_OFFERED',
   'OWNER_APPROVED',
   'STOCK_CONFIRMED',
   'PHARMACIST_APPROVED',
@@ -14,6 +15,7 @@ export const RETAIL_REQUEST_STATUSES = [
 
 const STATUS_META = {
   PENDING: { variant: 'warning', label: 'Pending' },
+  OWNER_OFFERED: { variant: 'warning', label: 'Owner Offer' },
   OWNER_APPROVED: { variant: 'default', label: 'Owner Approved' },
   STOCK_CONFIRMED: { variant: 'default', label: 'Stock Confirmed' },
   PHARMACIST_APPROVED: { variant: 'default', label: 'Pharmacist Approved' },
@@ -29,13 +31,19 @@ const STATUS_META = {
 const ROLE_STAGE_ACTIONS = {
   OWNER: {
     PENDING: {
-      approveLabel: 'Approve Order',
+      approveLabel: 'Approve Request',
       approveAction: 'OWNER_APPROVE',
       approveDefaultNote: 'Approved by owner',
       rejectLabel: 'Reject Order',
       rejectAction: 'OWNER_REJECT',
       rejectDefaultNote: 'Rejected by owner',
       notePlaceholder: 'Add approval or rejection note'
+    },
+    PAYMENT_CONFIRMED: {
+      approveLabel: 'Prepare Medicine',
+      approveAction: 'OWNER_PREPARE_ORDER',
+      approveDefaultNote: 'Order prepared by owner',
+      notePlaceholder: 'Preparation note'
     }
   },
   STORE_KEEPER: {
@@ -44,12 +52,6 @@ const ROLE_STAGE_ACTIONS = {
       approveAction: 'STOREKEEPER_CONFIRM_STOCK',
       approveDefaultNote: 'Stock confirmed',
       notePlaceholder: 'Stock confirmation note'
-    },
-    PAYMENT_CONFIRMED: {
-      approveLabel: 'Prepare Order',
-      approveAction: 'STOREKEEPER_PREPARE_ORDER',
-      approveDefaultNote: 'Order prepared',
-      notePlaceholder: 'Preparation note'
     }
   },
   PHARMACIST: {
@@ -72,6 +74,15 @@ const ROLE_STAGE_ACTIONS = {
     }
   },
   RETAIL: {
+    OWNER_OFFERED: {
+      approveLabel: 'Accept Offer',
+      approveAction: 'RETAIL_ACCEPT_OFFER',
+      approveDefaultNote: 'Owner offer accepted',
+      rejectLabel: 'Reject Offer',
+      rejectAction: 'RETAIL_REJECT_OFFER',
+      rejectDefaultNote: 'Owner offer rejected',
+      notePlaceholder: 'Add a note (optional)'
+    },
     AWAITING_PAYMENT: {
       approveLabel: 'Pay Order',
       approveAction: 'RETAIL_PAY',

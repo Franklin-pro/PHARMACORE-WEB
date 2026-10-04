@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '../../../components/layout/DashboardLayout';
 import { medicineService } from '../../../services/medicine.service';
 import { storekeeperService } from '../../../services/storekeeper.service';
@@ -10,11 +11,23 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Label } from '../../../components/ui/label';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { SearchableSelect } from '../../../components/ui/searchable-select';
-import { Package, AlertCircle, Plus, Search, Edit, Trash2, Eye, Calendar, Hash, DollarSign, Building, Phone, Mail, MapPin, AlertTriangle, Layers } from 'lucide-react';
+import { Package, AlertCircle, Plus, Search, Edit, Trash2, Eye, Calendar, Hash, DollarSign, Building, Phone, Mail, MapPin, AlertTriangle, Layers, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatCurrency } from '../../../utils/currency';
 import { format } from 'date-fns';
 import useAuthStore from '../../../store/auth.store';
+import { MedicineImportDialog } from '../../../components/forms/MedicineImportDialog';
+import { useAuth } from '../../../hooks/useAuth';
+import { hasPermission } from '../../../utils/permissions';
+import {
+  getBatchExpiryStatus,
+  getBatchQuantity,
+  getMedicineBatches,
+  getMedicineEarliestExpiry,
+  getMedicineExpiryStatus,
+  getMedicineTotalQuantity,
+  sortBatchesByFefo,
+} from '../../../utils/inventoryBatches';
 
 const MEDICINE_CATEGORIES = [
   'Analgesics (Pain Relievers)',
@@ -59,10 +72,13 @@ const MEDICINE_UNITS = [
 
 export const StoreKeeperInventoryPage = () => {
   const tenantId = useAuthStore((state) => state.tenantId);
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [medicines, setMedicines] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [stockDialogOpen, setStockDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -71,6 +87,9 @@ export const StoreKeeperInventoryPage = () => {
   const [selectedMedicine, setSelectedMedicine] = useState(null);
   const [selectedBatch, setSelectedBatch] = useState(null);
   const [detailMedicine, setDetailMedicine] = useState(null);
+  const [detailBatch, setDetailBatch] = useState(null);
+  const [batchMovements, setBatchMovements] = useState([]);
+  const [batchMovementsLoading, setBatchMovementsLoading] = useState(false);
   const [medicineToDelete, setMedicineToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -88,17 +107,6 @@ export const StoreKeeperInventoryPage = () => {
     description: ''
   });
 
-  // New state for edit stock/batch information
-  const [editStockData, setEditStockData] = useState({
-    batch_id: '',
-    batch_number: '',
-    selling_price: '',
-    quantity_to_add: '',
-    purchase_price: '',
-    expiry_date: '',
-    manufacture_date: ''
-  });
-
   const [stockFormData, setStockFormData] = useState({
     batch_number: '',
     quantity: '',
@@ -111,6 +119,12 @@ export const StoreKeeperInventoryPage = () => {
     supplier_address: '',
     supplier_email: ''
   });
+  const canReceiveStock = hasPermission(user, 'inventory.receive');
+  const canAdjustStock = hasPermission(user, 'inventory.adjust');
+  const canTransferStock = hasPermission(user, 'inventory.transfer');
+  const canViewBatches = hasPermission(user, 'inventory.view_batches');
+  const canViewMovements = hasPermission(user, 'inventory.view_movements');
+  const canImportMedicine = hasPermission(user, 'medicine.import');
 
   useEffect(() => {
     loadMedicines();
@@ -149,6 +163,20 @@ export const StoreKeeperInventoryPage = () => {
         resetMedicineForm();
         loadMedicines();
       } else {
+        const normalizeMedicineName = (value) => String(value || '').trim().toLocaleLowerCase();
+        const normalizedBrand = normalizeMedicineName(medicineFormData.brand_name);
+        const normalizedGeneric = normalizeMedicineName(medicineFormData.generic_name);
+        const duplicateMedicine = medicines.find((medicine) => {
+          const brand = normalizeMedicineName(medicine.brand_name || medicine.brandName || medicine.name);
+          const generic = normalizeMedicineName(medicine.generic_name || medicine.genericName);
+          return normalizedBrand && brand === normalizedBrand &&
+            (!normalizedGeneric || !generic || generic === normalizedGeneric);
+        });
+        if (duplicateMedicine) {
+          toast.error('This medicine already exists. Receive its stock as a new batch instead.');
+          return;
+        }
+
         // Create new medicine with stock
         const requestBody = {
           tenantId,
@@ -292,34 +320,6 @@ export const StoreKeeperInventoryPage = () => {
       unit: medicine.unit || '',
       description: medicine.description || ''
     });
-    
-    // Get the most recent batch for editing stock information
-    if (medicine.batches && medicine.batches.length > 0) {
-      const sortedBatches = [...medicine.batches].sort((a, b) => 
-        new Date(b.created_at) - new Date(a.created_at)
-      );
-      const latestBatch = sortedBatches[0];
-      setEditStockData({
-        batch_id: latestBatch.id,
-        batch_number: latestBatch.batch_number,
-        selling_price: latestBatch.selling_price?.toString() || '',
-        quantity_to_add: '',
-        purchase_price: latestBatch.purchase_price?.toString() || '',
-        expiry_date: latestBatch.expiry_date || latestBatch.expiryDate || '',
-        manufacture_date: latestBatch.manufacture_date || latestBatch.manufactureDate || ''
-      });
-    } else {
-      setEditStockData({
-        batch_id: '',
-        batch_number: '',
-        selling_price: '',
-        quantity_to_add: '',
-        purchase_price: '',
-        expiry_date: '',
-        manufacture_date: ''
-      });
-    }
-    
     setEditDialogOpen(true);
   };
 
@@ -338,33 +338,9 @@ export const StoreKeeperInventoryPage = () => {
       };
       
       await medicineService.update(editingMedicine.id, updateData);
-      
-      // Update selling price if changed and batch exists
-      if (editStockData.batch_id && editStockData.selling_price) {
-        await medicineService.updateBatchPrice(editStockData.batch_id, {
-          selling_price: parseFloat(editStockData.selling_price),
-          purchase_price: editStockData.purchase_price ? parseFloat(editStockData.purchase_price) : undefined
-        });
-        toast.success('Selling price updated successfully');
-      }
-      
-      // Add quantity if specified
-      if (editStockData.quantity_to_add && parseInt(editStockData.quantity_to_add) > 0) {
-        if (editStockData.batch_id) {
-          await medicineService.updateBatchQuantity(editStockData.batch_id, {
-            quantity: parseInt(editStockData.quantity_to_add),
-            operation: 'add'
-          });
-          toast.success(`Added ${editStockData.quantity_to_add} units to stock`);
-        } else {
-          toast.error('No batch found to add quantity');
-        }
-      }
-      
       toast.success('Medicine updated successfully');
       setEditDialogOpen(false);
       resetMedicineForm();
-      resetEditStockData();
       await loadMedicines();
     } catch (error) {
       console.error('Update error:', error);
@@ -372,18 +348,6 @@ export const StoreKeeperInventoryPage = () => {
     } finally {
       setEditing(false);
     }
-  };
-
-  const resetEditStockData = () => {
-    setEditStockData({
-      batch_id: '',
-      batch_number: '',
-      selling_price: '',
-      quantity_to_add: '',
-      purchase_price: '',
-      expiry_date: '',
-      manufacture_date: ''
-    });
   };
 
   const handleAddStock = (medicine) => {
@@ -405,6 +369,30 @@ export const StoreKeeperInventoryPage = () => {
 
   const handleViewDetails = (medicine) => {
     setDetailMedicine(medicine);
+  };
+
+  const handleViewBatch = async (medicine, batch) => {
+    setDetailMedicine(medicine);
+    setDetailBatch(batch);
+    setBatchMovements([]);
+    if (!canViewMovements) return;
+    setBatchMovementsLoading(true);
+    try {
+      const response = await storekeeperService.getBatchMovements(batch.id);
+      const result = Array.isArray(response) ? response : response?.results || response?.data?.results || response?.data || [];
+      setBatchMovements(Array.isArray(result) ? result : []);
+    } catch (error) {
+      console.error('Failed to load batch movement history:', error);
+      toast.error(error.response?.data?.detail || error.response?.data?.error || 'Failed to load batch movement history');
+    } finally {
+      setBatchMovementsLoading(false);
+    }
+  };
+
+  const openStockManagement = (medicine, batch) => {
+    const params = new URLSearchParams({ medicine: String(medicine.id) });
+    if (batch?.id) params.set('batch', String(batch.id));
+    navigate(`/dashboard/storekeeper/stock-management?${params.toString()}`);
   };
 
   const resetMedicineForm = () => {
@@ -448,10 +436,7 @@ export const StoreKeeperInventoryPage = () => {
   );
 
   const calculateTotalQuantity = (medicine) => {
-    if (medicine.batches && Array.isArray(medicine.batches)) {
-      return medicine.batches.reduce((sum, batch) => sum + (batch.quantity || 0), 0);
-    }
-    return 0;
+    return getMedicineTotalQuantity(medicine);
   };
 
   const calculateLowStock = (medicine) => {
@@ -480,13 +465,7 @@ export const StoreKeeperInventoryPage = () => {
   };
 
   const getCurrentBatch = (medicine) => {
-    if (medicine.batches && medicine.batches.length > 0) {
-      const sortedBatches = [...medicine.batches].sort((a, b) =>
-        new Date(b.created_at) - new Date(a.created_at)
-      );
-      return sortedBatches[0];
-    }
-    return null;
+    return sortBatchesByFefo(getMedicineBatches(medicine))[0] || null;
   };
 
   const lowStockCount = medicines.filter(calculateLowStock).length;
@@ -502,6 +481,12 @@ export const StoreKeeperInventoryPage = () => {
             <p className="text-muted-foreground">Manage medicines and stock batches</p>
           </div>
           <div className="flex gap-2">
+            {canImportMedicine && (
+              <Button variant="outline" onClick={() => setImportDialogOpen(true)}>
+                <Upload className="mr-2 h-4 w-4" />
+                Smart Import
+              </Button>
+            )}
             <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetMedicineForm(); }}>
               <DialogTrigger asChild>
                 <Button>
@@ -749,17 +734,16 @@ export const StoreKeeperInventoryPage = () => {
               </DialogContent>
             </Dialog>
 
-            {/* Edit Medicine Dialog with Stock Management */}
+            {/* Edit medicine metadata; batch pricing and quantity are managed on Stock Management. */}
             <Dialog open={editDialogOpen} onOpenChange={(open) => { 
               setEditDialogOpen(open); 
               if (!open) {
                 resetMedicineForm();
-                resetEditStockData();
               }
             }}>
               <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
-                  <DialogTitle>Edit Medicine & Stock</DialogTitle>
+                  <DialogTitle>Edit Medicine</DialogTitle>
                 </DialogHeader>
                 <form onSubmit={handleUpdateMedicine} className="space-y-6">
                   {/* Medicine Information Section */}
@@ -836,94 +820,8 @@ export const StoreKeeperInventoryPage = () => {
                     </div>
                   </div>
 
-                  {/* Stock Management Section */}
-                  {editStockData.batch_id && (
-                    <div className="space-y-4 pt-4 border-t">
-                      <h3 className="font-medium text-lg">Stock Management</h3>
-                      <p className="text-sm text-muted-foreground">
-                        Managing stock for batch: <span className="font-semibold">{editStockData.batch_number}</span>
-                      </p>
-                      
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                          <Label htmlFor="edit_selling_price">
-                            Selling Price * 
-                            <span className="text-xs text-muted-foreground ml-2">(per unit)</span>
-                          </Label>
-                          <div className="flex items-center gap-2">
-                            <DollarSign className="h-4 w-4 text-muted-foreground" />
-                            <Input 
-                              id="edit_selling_price"
-                              type="number" 
-                              step="0.01"
-                              min="0"
-                              value={editStockData.selling_price} 
-                              onChange={(e) => setEditStockData({...editStockData, selling_price: e.target.value})} 
-                              required
-                              placeholder="e.g., 7.00"
-                            />
-                          </div>
-                        </div>
-                        
-                        <div>
-                          <Label htmlFor="edit_purchase_price">
-                            Purchase Price 
-                            <span className="text-xs text-muted-foreground ml-2">(optional)</span>
-                          </Label>
-                          <div className="flex items-center gap-2">
-                            <DollarSign className="h-4 w-4 text-muted-foreground" />
-                            <Input 
-                              id="edit_purchase_price"
-                              type="number" 
-                              step="0.01"
-                              min="0"
-                              value={editStockData.purchase_price} 
-                              onChange={(e) => setEditStockData({...editStockData, purchase_price: e.target.value})} 
-                              placeholder="e.g., 5.50"
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      <div>
-                        <Label htmlFor="edit_quantity_to_add">
-                          Add Quantity 
-                          <span className="text-xs text-muted-foreground ml-2">(leave empty if not adding)</span>
-                        </Label>
-                        <div className="flex items-center gap-2">
-                          <Layers className="h-4 w-4 text-muted-foreground" />
-                          <Input 
-                            id="edit_quantity_to_add"
-                            type="number" 
-                            min="1"
-                            value={editStockData.quantity_to_add} 
-                            onChange={(e) => setEditStockData({...editStockData, quantity_to_add: e.target.value})} 
-                            placeholder="Enter quantity to add to stock"
-                          />
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          This will increase the current stock quantity
-                        </p>
-                      </div>
-
-                      <div className="bg-blue-50 dark:bg-blue-950/20 p-3 rounded-md">
-                        <p className="text-sm text-blue-700 dark:text-blue-300">
-                          <span className="font-semibold">Note:</span> To update expiry date or manufacture date, please add a new stock batch instead.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {!editStockData.batch_id && (
-                    <div className="bg-yellow-50 dark:bg-yellow-950/20 p-3 rounded-md">
-                      <p className="text-sm text-yellow-700 dark:text-yellow-300">
-                        No stock batches found for this medicine. Please add stock first to manage pricing and quantity.
-                      </p>
-                    </div>
-                  )}
-
                   <Button type="submit" className="w-full" disabled={editing}>
-                    {editing ? 'Updating...' : 'Update Medicine & Stock'}
+                    {editing ? 'Updating...' : 'Update Medicine'}
                   </Button>
                 </form>
               </DialogContent>
@@ -1095,15 +993,16 @@ export const StoreKeeperInventoryPage = () => {
             <Dialog open={Boolean(detailMedicine)} onOpenChange={(open) => !open && setDetailMedicine(null)}>
               <DialogContent className="max-h-[90vh] max-w-7xl overflow-y-auto">
                 <DialogHeader>
-                  <DialogTitle>{detailMedicine?.brand_name || 'Medicine'} Details</DialogTitle>
+                  <DialogTitle>
+                    {detailMedicine?.brand_name || detailMedicine?.brandName || detailMedicine?.name} · Medicine Inventory
+                  </DialogTitle>
                 </DialogHeader>
 
                 {detailMedicine && (
                   <div className="space-y-6">
                     {(() => {
                       const currentBatch = getCurrentBatch(detailMedicine);
-                      const manufactureDate = currentBatch?.manufactureDate || currentBatch?.manufacture_date;
-                      const expiryDate = currentBatch?.expiryDate || currentBatch?.expiry_date;
+                      const detailBatches = sortBatchesByFefo(getMedicineBatches(detailMedicine));
 
                       return (
                         <>
@@ -1180,48 +1079,69 @@ export const StoreKeeperInventoryPage = () => {
                         </div>
                       </div>
 
-                      <div className="rounded-md border p-4">
-                        <h3 className="mb-3 font-medium">Record Details</h3>
-                        <div className="space-y-2 text-sm">
-                          <div className="flex justify-between gap-4">
-                            <span className="text-muted-foreground">Batch Number</span>
-                            <span className="text-right">
-                              {currentBatch?.batch_number || '-'}
-                            </span>
+                    </div>
+
+                    {canViewBatches && currentBatch && (
+                      <Card className="border-primary/30 bg-primary/5">
+                        <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-6">
+                          <div>
+                            <p className="font-semibold">Recommended batch (FEFO): {currentBatch.batch_number || currentBatch.batchNumber || '—'}</p>
+                            <p className="text-sm text-muted-foreground">
+                              Expires {currentBatch.expiry_date || currentBatch.expiryDate || '—'} · Available {getBatchQuantity(currentBatch)}
+                            </p>
                           </div>
-                          <div className="flex justify-between gap-4">
-                            <span className="text-muted-foreground">Quantity</span>
-                            <span className="text-right">
-                              {currentBatch?.quantity ?? '-'}
-                            </span>
+                          <Badge variant="secondary">Earliest non-expired batch</Badge>
+                        </CardContent>
+                      </Card>
+                    )}
+
+                    {canViewBatches ? (
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <h3 className="font-semibold">Medicine batches</h3>
+                            <p className="text-sm text-muted-foreground">One medicine record can contain multiple independent stock batches.</p>
                           </div>
-                          <div className="flex justify-between gap-4">
-                            <span className="text-muted-foreground">Purchase Price</span>
-                            <span className="text-right">
-                              {currentBatch?.purchase_price ? formatCurrency(parseFloat(currentBatch.purchase_price)) : '-'}
-                            </span>
-                          </div>
-                          <div className="flex justify-between gap-4">
-                            <span className="text-muted-foreground">Selling Price</span>
-                            <span className="text-right">
-                              {currentBatch?.selling_price ? formatCurrency(parseFloat(currentBatch.selling_price)) : '-'}
-                            </span>
-                          </div>
-                          <div className="flex justify-between gap-4">
-                            <span className="text-muted-foreground">Manufacture Date</span>
-                            <span className="text-right">
-                              {manufactureDate ? format(new Date(manufactureDate), 'PPP') : '-'}
-                            </span>
-                          </div>
-                          <div className="flex justify-between gap-4">
-                            <span className="text-muted-foreground">Expiry Date</span>
-                            <span className="text-right">
-                              {expiryDate ? format(new Date(expiryDate), 'PPP') : '-'}
-                            </span>
-                          </div>
+                          {canReceiveStock && (
+                            <Button size="sm" onClick={() => openStockManagement(detailMedicine)}>
+                              <Layers className="mr-2 h-4 w-4" />Receive Stock
+                            </Button>
+                          )}
+                        </div>
+                        <div className="overflow-x-auto rounded-md border">
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Batch Number</TableHead><TableHead>Expiry Date</TableHead><TableHead>Cost Price</TableHead>
+                                <TableHead>Selling Price</TableHead><TableHead>Current Quantity</TableHead><TableHead>Supplier</TableHead>
+                                <TableHead>Status</TableHead><TableHead>Details</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {detailBatches.length === 0 ? (
+                                <TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground">No stock batches recorded for this medicine.</TableCell></TableRow>
+                              ) : detailBatches.map((batch) => {
+                                const batchStatus = getBatchExpiryStatus(batch);
+                                return (
+                                  <TableRow key={batch.id}>
+                                    <TableCell className="font-medium">{batch.batch_number || batch.batchNumber || '—'}</TableCell>
+                                    <TableCell>{batch.expiry_date || batch.expiryDate || '—'}</TableCell>
+                                    <TableCell>{formatCurrency(batch.purchase_price || batch.purchasePrice || 0)}</TableCell>
+                                    <TableCell>{formatCurrency(batch.selling_price || batch.sellingPrice || 0)}</TableCell>
+                                    <TableCell>{getBatchQuantity(batch)}</TableCell>
+                                    <TableCell>{batch.supplier_name || batch.supplierName || batch.supplier?.name || '—'}</TableCell>
+                                    <TableCell><Badge variant={batchStatus === 'Expired' ? 'destructive' : batchStatus === 'Expiring Soon' ? 'warning' : 'success'}>{batchStatus}</Badge></TableCell>
+                                    <TableCell><Button size="sm" variant="outline" onClick={() => handleViewBatch(detailMedicine, batch)}>View Batch</Button></TableCell>
+                                  </TableRow>
+                                );
+                              })}
+                            </TableBody>
+                          </Table>
                         </div>
                       </div>
-                    </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">You do not have permission to view individual batches.</p>
+                    )}
 
                     {detailMedicine.description && (
                       <div className="rounded-md border bg-gray-50 p-4 text-sm">
@@ -1238,6 +1158,72 @@ export const StoreKeeperInventoryPage = () => {
             </Dialog>
           </div>
         </div>
+        <Dialog open={Boolean(detailBatch)} onOpenChange={(open) => { if (!open) setDetailBatch(null); }}>
+          <DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Batch {detailBatch?.batch_number || detailBatch?.batchNumber || ''} Details</DialogTitle>
+            </DialogHeader>
+            {detailBatch && (
+              <div className="space-y-6">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {[
+                    ['Batch Number', detailBatch.batch_number || detailBatch.batchNumber],
+                    ['Medicine', detailMedicine?.brand_name || detailMedicine?.brandName || detailMedicine?.name],
+                    ['Expiry', detailBatch.expiry_date || detailBatch.expiryDate],
+                    ['Cost', formatCurrency(detailBatch.purchase_price || detailBatch.purchasePrice || 0)],
+                    ['Selling Price', formatCurrency(detailBatch.selling_price || detailBatch.sellingPrice || 0)],
+                    ['Initial Quantity', detailBatch.initial_quantity ?? detailBatch.initialQuantity ?? detailBatch.received_quantity ?? '—'],
+                    ['Current Quantity', getBatchQuantity(detailBatch)],
+                    ['Supplier', detailBatch.supplier_name || detailBatch.supplierName || detailBatch.supplier?.name || '—'],
+                    ['Received Date', detailBatch.received_at || detailBatch.receivedAt || detailBatch.created_at || detailBatch.createdAt || '—'],
+                  ].map(([label, value]) => (
+                    <div key={label} className="rounded-md border p-3">
+                      <p className="text-xs text-muted-foreground">{label}</p>
+                      <p className="mt-1 font-medium">{value || '—'}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="font-semibold">Stock movement history</h3>
+                    <div className="flex gap-2">
+                      {canAdjustStock && <Button size="sm" variant="outline" onClick={() => openStockManagement(detailMedicine, detailBatch)}>Adjust Stock</Button>}
+                      {canTransferStock && <Button size="sm" variant="outline" onClick={() => openStockManagement(detailMedicine, detailBatch)}>Transfer Stock</Button>}
+                    </div>
+                  </div>
+                  {canViewMovements ? (
+                    <div className="overflow-x-auto rounded-md border">
+                      <Table>
+                        <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Type</TableHead><TableHead>Quantity</TableHead><TableHead>Reference</TableHead><TableHead>User</TableHead></TableRow></TableHeader>
+                        <TableBody>
+                          {batchMovementsLoading ? (
+                            <TableRow><TableCell colSpan={5} className="py-6 text-center">Loading movements…</TableCell></TableRow>
+                          ) : batchMovements.length === 0 ? (
+                            <TableRow><TableCell colSpan={5} className="py-6 text-center text-muted-foreground">No movement history recorded.</TableCell></TableRow>
+                          ) : batchMovements.map((movement, index) => (
+                            <TableRow key={movement.id || index}>
+                              <TableCell>{movement.createdAt || movement.created_at ? new Date(movement.createdAt || movement.created_at).toLocaleString() : '—'}</TableCell>
+                              <TableCell>{movement.type || movement.movement_type || movement.action || '—'}</TableCell>
+                              <TableCell>{movement.quantity ?? movement.quantity_changed ?? '—'}</TableCell>
+                              <TableCell>{movement.reference || movement.reference_number || '—'}</TableCell>
+                              <TableCell>{movement.userName || movement.user_name || movement.user?.name || '—'}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  ) : <p className="text-sm text-muted-foreground">You do not have permission to view stock movements.</p>}
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+        <MedicineImportDialog
+          open={importDialogOpen}
+          onOpenChange={setImportDialogOpen}
+          tenantId={tenantId}
+          onImported={loadMedicines}
+        />
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
           <Card>
@@ -1320,60 +1306,52 @@ export const StoreKeeperInventoryPage = () => {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Medicine</TableHead>
-                      <TableHead>Category</TableHead>
-                      <TableHead>Manufacturer</TableHead>
-                      <TableHead>Unit</TableHead>
-                      <TableHead>Stock</TableHead>
-                      <TableHead>Value</TableHead>
+                      <TableHead>Total Quantity</TableHead>
+                      <TableHead>Batches</TableHead>
+                      <TableHead>Earliest Expiry</TableHead>
+                      <TableHead>Stock Status</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {filteredMedicines.map((medicine) => {
                       const totalQty = calculateTotalQuantity(medicine);
-                      const totalVal = calculateTotalValue(medicine);
                       const isLowStock = calculateLowStock(medicine);
-                      const currentPrice = getCurrentSellingPrice(medicine);
+                      const batchCount = getMedicineBatches(medicine).length;
+                      const earliestExpiry = getMedicineEarliestExpiry(medicine);
+                      const expiryStatus = getMedicineExpiryStatus(medicine);
                       
                       return (
                         <TableRow key={medicine.id} className={isLowStock ? 'bg-red-50' : ''}>
                           <TableCell>
-                            <div className="font-medium">{medicine.brand_name}</div>
-                            <div className="text-sm text-muted-foreground">{medicine.generic_name}</div>
+                            <button type="button" className="text-left font-medium hover:text-primary hover:underline" onClick={() => handleViewDetails(medicine)}>
+                              {medicine.brand_name || medicine.brandName || medicine.name}
+                            </button>
+                            <div className="text-sm text-muted-foreground">{medicine.generic_name || medicine.genericName}</div>
                           </TableCell>
-                          <TableCell>{medicine.category}</TableCell>
-                          <TableCell>{medicine.manufacturer}</TableCell>
-                          <TableCell>{medicine.unit}</TableCell>
                           <TableCell>
                             <div className="flex items-center gap-2">
                               <span className={isLowStock ? 'text-destructive font-bold' : 'font-medium'}>
                                 {totalQty}
                               </span>
-                              {medicine.batches && medicine.batches.length > 1 && (
-                                <span className="text-xs text-muted-foreground">
-                                  ({medicine.batches.length} batches)
-                                </span>
-                              )}
                             </div>
                           </TableCell>
                           <TableCell>
-                            <div className="font-medium">{formatCurrency(totalVal)}</div>
-                            {currentPrice && (
-                              <div className="text-xs text-muted-foreground">
-                                {formatCurrency(parseFloat(currentPrice))}/unit
-                              </div>
-                            )}
+                            {batchCount}
+                          </TableCell>
+                          <TableCell>{earliestExpiry ? format(earliestExpiry, 'dd/MM/yyyy') : '—'}</TableCell>
+                          <TableCell>
+                            <Badge variant={expiryStatus === 'Expired' ? 'destructive' : expiryStatus === 'Expiring Soon' ? 'warning' : 'success'}>
+                              {expiryStatus}
+                            </Badge>
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-1">
-                              <Button 
-                                variant="ghost" 
-                                size="icon" 
-                                onClick={() => handleAddQuantity(medicine)}
-                                title="Add Quantity"
-                              >
-                                <Layers className="h-4 w-4" />
-                              </Button>
+                              {canReceiveStock && (
+                                <Button variant="ghost" size="icon" onClick={() => openStockManagement(medicine)} title="Receive Stock">
+                                  <Layers className="h-4 w-4" />
+                                </Button>
+                              )}
                               <Button 
                                 variant="ghost" 
                                 size="icon" 
@@ -1386,7 +1364,7 @@ export const StoreKeeperInventoryPage = () => {
                                 variant="ghost" 
                                 size="icon" 
                                 onClick={() => handleEditClick(medicine)}
-                                title="Edit Medicine & Stock"
+                                title="Edit Medicine"
                               >
                                 <Edit className="h-4 w-4" />
                               </Button>

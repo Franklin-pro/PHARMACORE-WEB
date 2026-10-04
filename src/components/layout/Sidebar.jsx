@@ -37,6 +37,7 @@ import {
 import { Button } from '../ui/button';
 import { cn } from '../../utils/cn';
 import { ownerService } from '../../services/owner.service';
+import { hasAnyPermission } from '../../utils/permissions';
 
 const roleNavigation = {
   OWNER: [
@@ -53,7 +54,19 @@ const roleNavigation = {
     { name: 'Notifications', path: '/dashboard/owner/notifications', icon: Bell },
     { name: 'Support Center', path: '/dashboard/owner/support', icon: LifeBuoy },
      { name: 'Internal Request', path: '/dashboard/owner/request', icon: History },
-    { name: 'Settings', path: '/dashboard/owner/settings', icon: Settings },
+    {
+      name: 'Settings',
+      path: '/dashboard/owner/settings',
+      icon: Settings,
+      submenu: [
+        { name: 'General Settings', path: '/dashboard/owner/settings' },
+        {
+          name: 'Users & Roles',
+          path: '/dashboard/owner/settings/users-roles',
+          permission: ['users.view', 'roles.view', 'permissions.view'],
+        },
+      ],
+    },
   ],
   ACCOUNTANT: [
     { name: 'Dashboard', path: '/dashboard/accountant', icon: LayoutDashboard },
@@ -84,7 +97,7 @@ const roleNavigation = {
   STORE_KEEPER: [
     { name: 'Dashboard', path: '/dashboard/storekeeper', icon: LayoutDashboard },
     { name: 'Inventory', path: '/dashboard/storekeeper/inventory', icon: Package },
-    { name: 'Add Stock', path: '/dashboard/storekeeper/add-stock', icon: Package },
+    { name: 'Stock Management', path: '/dashboard/storekeeper/stock-management', icon: PackageCheck },
     { name: 'Retail Requests', path: '/dashboard/storekeeper/retail-requests', icon: User2 },
     { name: 'Internal Request', path: '/dashboard/storekeeper/request', icon: History },
     { name: 'Expiry Alerts', path: '/dashboard/storekeeper/expiry', icon: AlertCircle },
@@ -131,7 +144,13 @@ export const Sidebar = () => {
     if (role === 'PHARMACIST' && user?.pharmacyType === 'RETAIL') {
       return roleNavigation['RETAIL'] || [];
     }
-    return roleNavigation[role] || [];
+    return (roleNavigation[role] || []).map((item) => {
+      if (!item.submenu) return item;
+      const submenu = item.submenu.filter(
+        (subItem) => !subItem.permission || hasAnyPermission(user, subItem.permission)
+      );
+      return { ...item, submenu };
+    });
   };
 
   // Memoize navigation with real-time badges - ONLY for notifications
@@ -146,7 +165,7 @@ export const Sidebar = () => {
       // Return item without badge for all other menu items
       return item;
     });
-  }, [role, user?.pharmacyType]); // Added pharmacyType dependency
+  }, [role, user]); // Keep permission-gated navigation in sync with refreshed auth claims.
 
   useEffect(() => {
     const checkMobile = () => {
