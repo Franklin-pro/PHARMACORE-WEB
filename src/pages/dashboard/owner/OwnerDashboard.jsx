@@ -193,8 +193,8 @@ export const OwnerDashboard = () => {
     <DashboardLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-lg font-semibold">{greeting}, {userAuth?.user?.name || 'Christian'}</h1>
-          <p className="text-muted-foreground text-sm">Here's what's happening with your pharmacy today.</p>
+          <h1 className="text-lg font-semibold">{greeting}, {userAuth?.user?.name || 'user'}</h1>
+          <p className="text-muted-foreground text-sm">improve your pharmacy management with our intuitive tools.</p>
         </div>
 
         {/* Low Stock Modal */}
