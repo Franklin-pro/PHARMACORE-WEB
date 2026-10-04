@@ -58,10 +58,9 @@ const api = axios.create({
   },
 });
 
-// Request interceptor to attach JWT token and tenantId
 api.interceptors.request.use(
   (config) => {
-    // Get token from sessionStorage first, then fallback to localStorage
+
     let token = null;
     
     const sessionData = sessionStorage.getItem('auth-data');
@@ -72,7 +71,6 @@ api.interceptors.request.use(
       } catch (e) {}
     }
     
-    // Fallback to legacy localStorage
     if (!token) {
       token = localStorage.getItem('token');
     }
@@ -80,8 +78,7 @@ api.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    
-    // Extract tenantId from JWT token
+
     let tenantId = null;
     if (token) {
       try {
