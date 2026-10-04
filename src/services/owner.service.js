@@ -19,7 +19,7 @@ export const ownerService = {
   },
 
   updateUser: async (userId, userData) => {
-    const response = await api.put(`/owner/users/${userId}/`, userData);
+    const response = await api.patch(`/owner/users/${userId}/`, userData);
     return response.data;
   },
 
