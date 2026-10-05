@@ -26,7 +26,6 @@ import { NewSalePage } from './pages/dashboard/cashier/NewSalePage';
 import { SalesListPage } from './pages/dashboard/cashier/SalesListPage';
 import { StoreKeeperDashboard } from './pages/dashboard/storekeeper/StoreKeeperDashboard';
 import { StoreKeeperInventoryPage } from './pages/dashboard/storekeeper/StoreKeeperInventoryPage';
-import { AddStockPage } from './pages/dashboard/storekeeper/AddStockPage';
 import { ExpiryAlertsPage } from './pages/dashboard/storekeeper/ExpiryAlertsPage';
 import { PharmacistDashboard, HistoryPage, InvoicesPage } from './pages/dashboard/pharmacist';
 import { ChangePassword } from './pages/ChangePassword';
@@ -70,6 +69,9 @@ import Contacts from './components/homepage/Contacts';
 import Features from './components/homepage/Features';
 import InsuranceRetail from './pages/dashboard/retail/InsuranceRetail';
 import LowStockRetail from './pages/dashboard/retail/LowStockRetail';
+import StockManagementPage from './pages/dashboard/storekeeper/StockManagementPage';
+import { UsersRolesPage } from './pages/dashboard/owner/UsersRolesPage';
+import { hasAnyPermission } from './utils/permissions';
 
 const APP_TITLE = 'PHARMALINKR-SYSTEM';
 const ROUTE_TITLES = {
@@ -102,6 +104,7 @@ const ROUTE_TITLES = {
   '/dashboard/owner/support': 'Support',
   '/dashboard/owner/request': 'Pending Request',
   '/dashboard/owner/settings': 'Settings',
+  '/dashboard/owner/settings/users-roles': 'Users & Roles',
   '/dashboard/accountant': 'Accountant Dashboard',
   '/dashboard/accountant/sales': 'Sales',
   '/dashboard/accountant/reports': 'Reports',
@@ -118,7 +121,8 @@ const ROUTE_TITLES = {
   '/dashboard/cashier/inventory': 'Inventory',
   '/dashboard/storekeeper': 'Storekeeper Dashboard',
   '/dashboard/storekeeper/inventory': 'Inventory',
-  '/dashboard/storekeeper/add-stock': 'Add Stock',
+  '/dashboard/storekeeper/add-stock': 'Stock Management',
+  '/dashboard/storekeeper/stock-management': 'Stock Management',
   '/dashboard/storekeeper/request': 'Pending Request',
   '/dashboard/storekeeper/stock-requests': 'Stock Requests',
   '/dashboard/storekeeper/retail-requests': 'Retail Requests',
@@ -192,6 +196,16 @@ const ProtectedRoute = ({ children, requiredRole }) => {
   }
 
   return children || <Outlet />;
+};
+
+const PermissionRoute = ({ children, permissions }) => {
+  const user = useAuthStore((state) => state.user);
+
+  if (!hasAnyPermission(user, permissions)) {
+    return <Navigate to="/unauthorized" replace />;
+  }
+
+  return children;
 };
 
 // Unauthorized page
@@ -319,6 +333,14 @@ function App() {
           <Route path="subscriptions" element={<OwnerSubscriptionPage />} />
           <Route path="support" element={<SupportCenter />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route
+            path="settings/users-roles"
+            element={(
+              <PermissionRoute permissions={['users.view', 'roles.view', 'permissions.view']}>
+                <UsersRolesPage />
+              </PermissionRoute>
+            )}
+          />
           <Route path="request" element={<OwnerPendingRequest />} />
         </Route>
         
@@ -346,7 +368,8 @@ function App() {
         <Route path="/dashboard/storekeeper" element={<ProtectedRoute requiredRole="STORE_KEEPER" />}>
           <Route index element={<StoreKeeperDashboard />} />
           <Route path="inventory" element={<StoreKeeperInventoryPage />} />
-          <Route path="add-stock" element={<AddStockPage />} />
+          <Route path="stock-management" element={<StockManagementPage />} />
+          <Route path="add-stock" element={<Navigate to="/dashboard/storekeeper/stock-management" replace />} />
           <Route path="request" element={<PendingRequest />} />
           <Route path="stock-requests" element={<WholesaleStockRequestsPage />} />
           <Route path="retail-requests" element={<WholesaleStockRequestsPage />} />

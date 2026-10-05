@@ -57,6 +57,7 @@ export const RoleSwitcher = ({ className = '' }) => {
       const updatedUser = {
         ...(user || {}),
         role: payload.role,
+        permissions: payload.permissions || [],
         tenant_id: tenant.id || tenantId,
         tenant_name: tenant.name || user?.tenant_name,
         currency: tenant.currency || user?.currency,

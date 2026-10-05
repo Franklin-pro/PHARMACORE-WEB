@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../../compo
 import { AlertCircle, CheckCircle, FileText, MessageCircle, Paperclip, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { stockService } from '../../../services/stock.service';
+import { ownerService } from '../../../services/owner.service';
 import { useAuth } from '../../../hooks/useAuth';
 import {
   RETAIL_REQUEST_STATUSES,
@@ -21,16 +22,40 @@ import { formatCurrency } from '../../../utils/currency';
 
 const toArray = (payload) => {
   if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.medicineList?.results)) return payload.medicineList.results;
+  if (Array.isArray(payload?.medicineList)) return payload.medicineList;
   if (Array.isArray(payload?.results)) return payload.results;
   if (Array.isArray(payload?.data)) return payload.data;
   if (Array.isArray(payload?.data?.results)) return payload.data.results;
+  if (payload?.data && typeof payload.data === 'object') return toArray(payload.data);
   return [];
 };
 
 const getRequestItems = (request) => {
+  if (Array.isArray(request?.offeredItems)) return request.offeredItems;
+  if (Array.isArray(request?.offered_items)) return request.offered_items;
   if (Array.isArray(request?.items)) return request.items;
   if (Array.isArray(request?.medicines)) return request.medicines;
   return [];
+};
+
+const getItemMedicineId = (item) =>
+  item?.medicineId ?? item?.medicine_id ?? item?.medicine?.id ?? item?.id;
+
+const getItemUnitPrice = (item) =>
+  Number(item?.unitPrice ?? item?.unit_price ?? item?.price ?? item?.selling_price ?? 0);
+
+const getInventoryQuantity = (medicine) => {
+  const explicitQuantity = medicine?.availableQuantity ?? medicine?.available_quantity ??
+    medicine?.totalStock ?? medicine?.stockQuantity ?? medicine?.stock_quantity ??
+    medicine?.quantity ?? medicine?.stock;
+  if (explicitQuantity !== undefined && explicitQuantity !== null) {
+    return Number(explicitQuantity) || 0;
+  }
+  if (Array.isArray(medicine?.batches)) {
+    return medicine.batches.reduce((sum, batch) => sum + (Number(batch?.quantity) || 0), 0);
+  }
+  return null;
 };
 
 const getRequestMedicineSummary = (request) => {
@@ -58,11 +83,11 @@ const getRequestMedicineSummary = (request) => {
 };
 
 const getRequestTotalQuantity = (request) => {
-  if (request.quantity || request.requested_quantity) {
-    return request.quantity || request.requested_quantity;
+  const items = getRequestItems(request);
+  if (items.length > 0) {
+    return items.reduce((sum, item) => sum + (Number(item?.quantity || item?.offered_quantity) || 0), 0);
   }
-
-  return getRequestItems(request).reduce((sum, item) => sum + (Number(item?.quantity) || 0), 0);
+  return request.quantity || request.requested_quantity || 0;
 };
 
 const getRequestPaymentProofUrl = (request) =>
@@ -110,10 +135,19 @@ const formatRequestPrice = (value) => {
 };
 
 const getRequestTotalPrice = (request) => {
-  const explicitTotal = Number(request?.totalAmount ?? request?.total_amount);
-  if (Number.isFinite(explicitTotal) && explicitTotal > 0) return explicitTotal;
+  const offeredTotal = Number(request?.offeredTotalAmount ?? request?.offered_total_amount);
+  if (Number.isFinite(offeredTotal) && offeredTotal > 0) return offeredTotal;
 
   const items = getRequestItems(request);
+  if ((request?.offeredItems || request?.offered_items) && items.length > 0) {
+    return items.reduce((sum, item) => {
+      const quantity = Number(item?.quantity || item?.offered_quantity || 0);
+      return sum + quantity * getItemUnitPrice(item);
+    }, 0);
+  }
+
+  const explicitTotal = Number(request?.totalAmount ?? request?.total_amount);
+  if (Number.isFinite(explicitTotal) && explicitTotal > 0) return explicitTotal;
 
   if (items.length > 0) {
     return items.reduce((sum, item) => {
@@ -169,6 +203,10 @@ const formatRequestDateTime = (value) => {
 const WholesaleStockRequestsPage = () => {
   const { role } = useAuth();
   const [requests, setRequests] = useState([]);
+  const [wholesaleInventory, setWholesaleInventory] = useState([]);
+  const [inventoryError, setInventoryError] = useState('');
+  const [refreshingInventory, setRefreshingInventory] = useState(false);
+  const [offerItems, setOfferItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [decisionComment, setDecisionComment] = useState({});
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -197,7 +235,7 @@ const WholesaleStockRequestsPage = () => {
   };
 
   const roleDescriptionMap = {
-    OWNER: 'Approve or reject new retail medicine orders before stock handling begins.',
+    OWNER: 'Review wholesale stock, approve or reject retail requests, make offers, and prepare paid orders.',
     STORE_KEEPER: 'Confirm stock after owner approval and prepare paid orders for delivery.',
     PHARMACIST: 'Approve medicine safety after stock has been confirmed.',
     ACCOUNTANT: 'Confirm payment after retail has paid for an approved order.'
@@ -205,9 +243,26 @@ const WholesaleStockRequestsPage = () => {
 
   const loadRequests = async () => {
     setLoading(true);
+    setInventoryError('');
     try {
-      const response = await stockService.getAllTransferRequests();
-      setRequests(toArray(response));
+      const [requestsResult, inventoryResult] = await Promise.allSettled([
+        stockService.getAllTransferRequests(),
+        ownerService.getInventory()
+      ]);
+
+      if (requestsResult.status === 'fulfilled') {
+        setRequests(toArray(requestsResult.value));
+      } else {
+        throw requestsResult.reason;
+      }
+
+      if (inventoryResult.status === 'fulfilled') {
+        setWholesaleInventory(toArray(inventoryResult.value));
+      } else {
+        console.error('Failed to load wholesale stock levels:', inventoryResult.reason);
+        setWholesaleInventory([]);
+        setInventoryError('Current wholesale stock could not be loaded. Refresh before approving or making an offer.');
+      }
     } catch (error) {
       console.error('Failed to load transfer requests:', error);
       toast.error('Failed to load stock requests');
@@ -231,17 +286,93 @@ const WholesaleStockRequestsPage = () => {
         return;
       }
 
-      const note = (decisionComment[requestId] || '').trim() || actionConfig.approveDefaultNote;
+      const enteredNote = (decisionComment[requestId] || '').trim();
+      let action = actionConfig.approveAction;
+      let defaultActionNote = actionConfig.approveDefaultNote;
+      let offerPayload = {};
+
+      if (role === 'OWNER' && normalizeRetailRequestStatus(request?.status) === 'PENDING') {
+        if (inventoryError) {
+          toast.error(inventoryError);
+          return;
+        }
+        const requestedItems = getRequestItems(request);
+        if (requestedItems.length === 0) {
+          throw new Error('This request has no medicine items to approve.');
+        }
+        const normalizedOffer = offerItems.map((offer, index) => {
+          const requestItem = requestedItems[index];
+          const quantity = Number(offer.quantity);
+          const unitPrice = Number(offer.unitPrice);
+          const requestedQuantity = Number(requestItem?.quantity || requestItem?.requested_quantity || 0);
+          const requestedPrice = getItemUnitPrice(requestItem);
+          const medicineId = getItemMedicineId(requestItem);
+
+          if (!Number.isFinite(quantity) || quantity < 1 || quantity > requestedQuantity) {
+            throw new Error(`Offer quantity for ${requestItem?.medicineName || requestItem?.medicine_name || 'a medicine'} must be between 1 and ${requestedQuantity}.`);
+          }
+          if (!Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > requestedPrice) {
+            throw new Error(`Offer price cannot exceed the requested unit price.`);
+          }
+
+          const inventoryItem = wholesaleInventory.find(
+            (medicine) => String(medicine.id ?? medicine.medicineId ?? medicine.medicine_id) === String(medicineId)
+          );
+          const availableQuantity = inventoryItem ? getInventoryQuantity(inventoryItem) : null;
+          if (availableQuantity === null) {
+            throw new Error(`Current stock is unavailable for ${requestItem?.medicineName || requestItem?.medicine_name || 'a requested medicine'}.`);
+          }
+          if (quantity > availableQuantity) {
+            throw new Error(`Offer quantity for ${requestItem?.medicineName || requestItem?.medicine_name || 'a medicine'} exceeds available stock (${availableQuantity}).`);
+          }
+
+          return {
+            ...requestItem,
+            medicineId,
+            medicine_id: medicineId,
+            requestedQuantity,
+            requested_quantity: requestedQuantity,
+            quantity,
+            unitPrice,
+            unit_price: unitPrice,
+            subtotal: quantity * unitPrice,
+          };
+        });
+
+        const hasChangedTerms = normalizedOffer.some((item, index) => {
+          const original = requestedItems[index];
+          return item.quantity !== Number(original?.quantity || original?.requested_quantity || 0) ||
+            item.unitPrice !== getItemUnitPrice(original);
+        });
+
+        if (hasChangedTerms) {
+          action = 'OWNER_COUNTER_OFFER';
+          defaultActionNote = 'Owner proposed adjusted quantity and/or price.';
+        }
+        const offeredTotalAmount = normalizedOffer.reduce((sum, item) => sum + item.subtotal, 0);
+        offerPayload = {
+          items: normalizedOffer,
+          offeredItems: normalizedOffer,
+          offered_items: normalizedOffer,
+          offeredTotalAmount,
+          offered_total_amount: offeredTotalAmount,
+          totalAmount: offeredTotalAmount,
+          total_amount: offeredTotalAmount,
+        };
+      }
+
+      const note = enteredNote || defaultActionNote;
       await stockService.approveTransferRequest(requestId, {
-        action: actionConfig.approveAction,
-        note
+        action,
+        note,
+        ...offerPayload
       });
-      toast.success('Request updated successfully.');
+      toast.success(action === 'OWNER_COUNTER_OFFER' ? 'Offer sent to retail for confirmation.' : 'Request updated successfully.');
       setApproveDialogRequest(null);
       await loadRequests();
     } catch (error) {
       console.error('Failed to approve request:', error);
-      toast.error(error?.response?.data?.error || 'Failed to approve request');
+      toast.error(error?.response?.data?.error || error.message || 'Failed to approve request');
     } finally {
       setApprovingRequestId(null);
     }
@@ -274,9 +405,53 @@ const WholesaleStockRequestsPage = () => {
     }
   };
 
-  const openApproveDialog = (request) => {
+  const openApproveDialog = async (request) => {
     setApproveDialogRequest(request);
+    setOfferItems(getRequestItems(request).map((item) => ({
+      quantity: Number(item?.quantity || item?.requested_quantity || 0),
+      unitPrice: getItemUnitPrice(item),
+    })));
+    if (role === 'OWNER' && normalizeRetailRequestStatus(request.status) === 'PENDING') {
+      setRefreshingInventory(true);
+      setInventoryError('');
+      try {
+        const inventory = await ownerService.getInventory();
+        setWholesaleInventory(toArray(inventory));
+      } catch (error) {
+        console.error('Failed to refresh wholesale stock before review:', error);
+        setWholesaleInventory([]);
+        setInventoryError('Current wholesale stock could not be loaded. Refresh before approving or making an offer.');
+      } finally {
+        setRefreshingInventory(false);
+      }
+    }
   };
+
+  const updateOfferItem = (index, field, value) => {
+    setOfferItems((current) => current.map((item, itemIndex) =>
+      itemIndex === index ? { ...item, [field]: value } : item
+    ));
+  };
+
+  const getAvailableStock = (item) => {
+    const medicineId = getItemMedicineId(item);
+    const inventoryItem = wholesaleInventory.find(
+      (medicine) => String(medicine.id ?? medicine.medicineId ?? medicine.medicine_id) === String(medicineId)
+    );
+    return inventoryItem ? getInventoryQuantity(inventoryItem) : null;
+  };
+
+  const ownerOfferReview = role === 'OWNER' &&
+    normalizeRetailRequestStatus(approveDialogRequest?.status) === 'PENDING';
+  const hasUnavailableStock = ownerOfferReview &&
+    getRequestItems(approveDialogRequest).some((item) => getAvailableStock(item) === null);
+  const ownerAction = approveDialogRequest
+    ? getRetailRequestActions(role, normalizeRetailRequestStatus(approveDialogRequest.status))
+    : null;
+  const offerHasChanged = getRequestItems(approveDialogRequest || {}).some((item, index) =>
+    Number(offerItems[index]?.quantity) !== Number(item?.quantity || item?.requested_quantity || 0) ||
+    Number(offerItems[index]?.unitPrice) !== getItemUnitPrice(item)
+  );
 
   return (
     <DashboardLayout>
@@ -433,7 +608,13 @@ const WholesaleStockRequestsPage = () => {
 >
   <DialogContent className="sm:max-w-7xl max-h-[90vh] flex flex-col p-0">
     <DialogHeader className="px-6 pt-6 pb-4 border-b flex-shrink-0">
-      <DialogTitle>Confirm Approval</DialogTitle>
+      <DialogTitle>
+        {ownerOfferReview
+          ? 'Review Retail Request'
+          : normalizeRetailRequestStatus(approveDialogRequest?.status) === 'PAYMENT_CONFIRMED' && role === 'OWNER'
+            ? 'Prepare Paid Order'
+            : 'Confirm Request Action'}
+      </DialogTitle>
     </DialogHeader>
     
     <div className="flex-1 overflow-y-auto px-6 py-4">
@@ -514,6 +695,20 @@ const WholesaleStockRequestsPage = () => {
             </div>
           </div>
 
+          {ownerOfferReview && inventoryError && (
+            <div role="alert" className="rounded-md border border-destructive/50 bg-destructive/5 p-3 text-sm text-destructive">
+              {inventoryError}
+            </div>
+          )}
+          {ownerOfferReview && !refreshingInventory && !inventoryError && hasUnavailableStock && (
+            <div role="alert" className="rounded-md border border-destructive/50 bg-destructive/5 p-3 text-sm text-destructive">
+              Stock information is unavailable for one or more requested medicines. Do not approve until the inventory is refreshed.
+            </div>
+          )}
+          {ownerOfferReview && refreshingInventory && (
+            <p className="text-sm text-muted-foreground">Refreshing current wholesale stock levels…</p>
+          )}
+
           {/* Medicines Table - Always visible for all statuses */}
           <div className="space-y-3 rounded-lg border p-4">
             <div>
@@ -531,10 +726,22 @@ const WholesaleStockRequestsPage = () => {
                     <TableHead>Medicine Name</TableHead>
                     <TableHead>Generic Name</TableHead>
                     <TableHead>Batch Number</TableHead>
-                    <TableHead className="text-center">Quantity</TableHead>
-                    <TableHead>Unit</TableHead>
-                    <TableHead className="text-right">Unit Price</TableHead>
-                    <TableHead className="text-right">Total Price</TableHead>
+                    <TableHead className="text-center">Requested Qty</TableHead>
+                    {ownerOfferReview ? (
+                      <>
+                        <TableHead className="text-center">In Stock</TableHead>
+                        <TableHead className="text-center">Offer Qty</TableHead>
+                        <TableHead className="text-right">Requested Unit Price</TableHead>
+                        <TableHead className="text-right">Offer Unit Price</TableHead>
+                        <TableHead className="text-right">Offer Total</TableHead>
+                      </>
+                    ) : (
+                      <>
+                        <TableHead>Unit</TableHead>
+                        <TableHead className="text-right">Unit Price</TableHead>
+                        <TableHead className="text-right">Total Price</TableHead>
+                      </>
+                    )}
                     <TableHead>Expiry Date</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -567,15 +774,49 @@ const WholesaleStockRequestsPage = () => {
                               {quantity}
                             </Badge>
                           </TableCell>
-                          <TableCell>
-                            {getRequestDisplayValue(item?.unit)}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {formatCurrency(unitPrice)}
-                          </TableCell>
-                          <TableCell className="text-right font-medium">
-                            {formatCurrency(totalPrice)}
-                          </TableCell>
+                          {ownerOfferReview ? (
+                            <>
+                              <TableCell className="text-center font-medium">
+                                {getAvailableStock(item) === null ? 'Unavailable' : getAvailableStock(item)}
+                              </TableCell>
+                              <TableCell>
+                                <Input
+                                  aria-label={`Offer quantity for ${item?.medicineName || item?.medicine_name || 'medicine'}`}
+                                  type="number"
+                                  min="1"
+                                  max={Math.min(quantity, getAvailableStock(item) ?? quantity)}
+                                  value={offerItems[index]?.quantity ?? quantity}
+                                  onChange={(event) => updateOfferItem(index, 'quantity', event.target.value)}
+                                  className="w-24"
+                                />
+                              </TableCell>
+                              <TableCell className="text-right">{formatCurrency(unitPrice)}</TableCell>
+                              <TableCell>
+                                <Input
+                                  aria-label={`Offer unit price for ${item?.medicineName || item?.medicine_name || 'medicine'}`}
+                                  type="number"
+                                  min="0"
+                                  max={unitPrice}
+                                  step="0.01"
+                                  value={offerItems[index]?.unitPrice ?? unitPrice}
+                                  onChange={(event) => updateOfferItem(index, 'unitPrice', event.target.value)}
+                                  className="w-28 text-right"
+                                />
+                              </TableCell>
+                              <TableCell className="text-right font-medium">
+                                {formatCurrency(
+                                  Number(offerItems[index]?.quantity ?? quantity) *
+                                  Number(offerItems[index]?.unitPrice ?? unitPrice)
+                                )}
+                              </TableCell>
+                            </>
+                          ) : (
+                            <>
+                              <TableCell>{getRequestDisplayValue(item?.unit)}</TableCell>
+                              <TableCell className="text-right">{formatCurrency(unitPrice)}</TableCell>
+                              <TableCell className="text-right font-medium">{formatCurrency(totalPrice)}</TableCell>
+                            </>
+                          )}
                           <TableCell>
                             {item?.expiryDate || item?.expiry_date
                               ? new Date(item?.expiryDate || item?.expiry_date).toLocaleDateString()
@@ -586,7 +827,7 @@ const WholesaleStockRequestsPage = () => {
                     })
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={9} className="text-center text-muted-foreground py-8">
+                      <TableCell colSpan={ownerOfferReview ? 11 : 9} className="text-center text-muted-foreground py-8">
                         No medicine items were attached to this request.
                       </TableCell>
                     </TableRow>
@@ -603,11 +844,30 @@ const WholesaleStockRequestsPage = () => {
                           {getRequestTotalQuantity(approveDialogRequest)}
                         </Badge>
                       </TableCell>
-                      <TableCell></TableCell>
-                      <TableCell></TableCell>
-                      <TableCell className="text-right font-semibold">
-                        {formatCurrency(getRequestTotalPrice(approveDialogRequest))}
-                      </TableCell>
+                      {ownerOfferReview ? (
+                        <>
+                          <TableCell></TableCell>
+                          <TableCell className="text-center font-semibold">
+                            {offerItems.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0)}
+                          </TableCell>
+                          <TableCell></TableCell>
+                          <TableCell></TableCell>
+                          <TableCell className="text-right font-semibold">
+                            {formatCurrency(offerItems.reduce(
+                              (sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0),
+                              0
+                            ))}
+                          </TableCell>
+                        </>
+                      ) : (
+                        <>
+                          <TableCell></TableCell>
+                          <TableCell></TableCell>
+                          <TableCell className="text-right font-semibold">
+                            {formatCurrency(getRequestTotalPrice(approveDialogRequest))}
+                          </TableCell>
+                        </>
+                      )}
                       <TableCell></TableCell>
                     </TableRow>
                   </tfoot>
@@ -616,12 +876,12 @@ const WholesaleStockRequestsPage = () => {
             </div>
           </div>
 
-          {normalizeRetailRequestStatus(approveDialogRequest.status) === 'OWNER_APPROVED' && (
+          {normalizeRetailRequestStatus(approveDialogRequest.status) === 'PENDING' && role === 'OWNER' && (
             <div className="space-y-3 rounded-lg border p-4">
               <div>
-                <h3 className="text-sm font-semibold">Owner Approval Review</h3>
+                <h3 className="text-sm font-semibold">Owner Review</h3>
                 <p className="text-xs text-muted-foreground">
-                  Review the approved request details before confirming stock availability.
+                  Review requested quantities against available stock. Reduce quantity or unit price to send an offer; retail must accept it before payment.
                 </p>
               </div>
 
@@ -827,10 +1087,16 @@ const WholesaleStockRequestsPage = () => {
       </Button>
       {approveDialogRequest && (
         <Button
-          disabled={Boolean(approvingRequestId)}
+          disabled={Boolean(approvingRequestId) || refreshingInventory || Boolean(ownerOfferReview && (inventoryError || hasUnavailableStock))}
           onClick={() => handleApprove(approveDialogRequest.id)}
         >
-          {approvingRequestId === approveDialogRequest.id ? 'Confirming...' : 'Submit Action'}
+          {refreshingInventory
+            ? 'Checking Stock...'
+            : approvingRequestId === approveDialogRequest.id
+            ? 'Submitting...'
+            : ownerOfferReview
+              ? (offerHasChanged ? 'Send Offer' : 'Approve Request')
+              : ownerAction?.approveLabel || 'Submit Action'}
         </Button>
       )}
     </div>

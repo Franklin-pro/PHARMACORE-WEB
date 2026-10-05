@@ -97,6 +97,8 @@ const getApiErrorMessage = (error, fallbackMessage) => {
 };
 
 const getRequestItems = (request) => {
+  if (Array.isArray(request?.offeredItems)) return request.offeredItems;
+  if (Array.isArray(request?.offered_items)) return request.offered_items;
   if (Array.isArray(request?.items)) return request.items;
   if (Array.isArray(request?.medicines)) return request.medicines;
   return [];
@@ -127,11 +129,11 @@ const getRequestMedicineSummary = (request) => {
 };
 
 const getRequestTotalQuantity = (request) => {
-  if (request.quantity || request.requested_quantity) {
-    return request.quantity || request.requested_quantity;
+  const items = getRequestItems(request);
+  if (items.length > 0) {
+    return items.reduce((sum, item) => sum + (Number(item?.quantity || item?.offered_quantity) || 0), 0);
   }
-
-  return getRequestItems(request).reduce((sum, item) => sum + (Number(item?.quantity) || 0), 0);
+  return request.quantity || request.requested_quantity || 0;
 };
 
 const toNumber = (value) => {
@@ -140,10 +142,22 @@ const toNumber = (value) => {
 };
 
 const getRequestTotalAmount = (request) => {
+  const offeredTotal = toNumber(request?.offeredTotalAmount ?? request?.offered_total_amount);
+  if (offeredTotal > 0) return offeredTotal;
+
+  const items = getRequestItems(request);
+  if ((request?.offeredItems || request?.offered_items) && items.length > 0) {
+    return items.reduce((sum, item) => {
+      const quantity = toNumber(item?.quantity || item?.offered_quantity);
+      const unitPrice = toNumber(item?.unitPrice || item?.unit_price || item?.price || item?.selling_price);
+      return sum + quantity * unitPrice;
+    }, 0);
+  }
+
   const explicitTotal = toNumber(request?.totalAmount ?? request?.total_amount);
   if (explicitTotal > 0) return explicitTotal;
 
-  return getRequestItems(request).reduce((sum, item) => {
+  return items.reduce((sum, item) => {
     const quantity = toNumber(item?.quantity || item?.requested_quantity);
     const unitPrice = toNumber(item?.unitPrice || item?.unit_price || item?.price || item?.selling_price);
     return sum + quantity * unitPrice;
@@ -160,6 +174,11 @@ const getRequestBalancePaymentAmount = (request) =>
   Math.max(getRequestPaidAmount(request), getRequestDeclaredPaidAmount(request));
 
 const getRequestDueAmount = (request) => {
+  const requestStatus = normalizeRetailRequestStatus(request?.status);
+  if (requestStatus === 'OWNER_OFFERED' || requestStatus === 'AWAITING_PAYMENT') {
+    return Math.max(0, getRequestTotalAmount(request) - getRequestPaidAmount(request));
+  }
+
   const explicitDue = request?.dueAmount ?? request?.due_amount ?? request?.remainingAmount ?? request?.remaining_amount;
   const balancePaymentAmount = getRequestBalancePaymentAmount(request);
   const computedDue = Math.max(0, getRequestTotalAmount(request) - balancePaymentAmount);
@@ -285,11 +304,9 @@ const RetailStockRequestsPage = () => {
         saleData?.totalAmount ??
         requestItems.reduce((sum, item) => sum + toNumber(item.subtotal || item.quantity * item.unitPrice), 0)
       );
-      const paymentOption = saleData?.payment_option || 'FULL';
-      const paidAmount = paymentOption === 'FULL'
-        ? totalAmount
-        : Math.min(toNumber(saleData?.paidAmount ?? saleData?.paid_amount), totalAmount);
-      const dueAmount = Math.max(0, toNumber(saleData?.dueAmount ?? saleData?.due_amount ?? totalAmount - paidAmount));
+      const paymentOption = 'CREDIT';
+      const paidAmount = 0;
+      const dueAmount = totalAmount;
 
       const requestPayload = {
         tenantId,
@@ -301,10 +318,10 @@ const RetailStockRequestsPage = () => {
         notes: saleData?.notes?.trim() || `Invoice: ${saleData?.invoice_number || ''}`.trim(),
         totalAmount,
         // total_amount: totalAmount,
-        declaredPaidAmount: paidAmount,
-        declared_paid_amount: paidAmount,
+        declaredPaidAmount: 0,
+        declared_paid_amount: 0,
         paidAmount,
-        // paid_amount: paidAmount,
+        paid_amount: paidAmount,
         dueAmount,
         due_amount: dueAmount,
         remainingAmount: dueAmount,
@@ -350,11 +367,7 @@ const handleAdvanceRequest = async (requestId, status) => {
 
     if (currentStatus === 'AWAITING_PAYMENT') {
       const request = requests.find((r) => r.id === requestId);
-      let paidAmount = getRequestDeclaredPaidAmount(request);
-      
-      if (!paidAmount || paidAmount <= 0) {
-        paidAmount = getRequestDueAmount(request);
-      }
+      const paidAmount = getRequestTotalAmount(request);
       
       if (!paidAmount || paidAmount <= 0) {
         toast.error('No payment amount to process');
@@ -380,6 +393,8 @@ const handleAdvanceRequest = async (requestId, status) => {
     toast.success(
       currentStatus === 'AWAITING_PAYMENT'
         ? 'Payment submitted successfully.'
+        : currentStatus === 'OWNER_OFFERED'
+          ? 'Offer accepted. You can now pay for the order.'
         : 'Order receipt confirmed successfully.'
     );
 
@@ -387,6 +402,26 @@ const handleAdvanceRequest = async (requestId, status) => {
   } catch (error) {
     console.error('Failed to update request:', error);
     toast.error(getApiErrorMessage(error, 'Failed to update request'));
+  } finally {
+    setSubmitting(false);
+  }
+};
+
+const handleRejectOffer = async (requestId) => {
+  const actionConfig = getRetailRequestActions('RETAIL', 'OWNER_OFFERED');
+  if (!actionConfig?.rejectAction) return;
+  setSubmitting(true);
+  try {
+    const note = (requestComments[requestId] || '').trim() || actionConfig.rejectDefaultNote;
+    await stockService.rejectTransferRequest(requestId, {
+      action: actionConfig.rejectAction,
+      note,
+    });
+    toast.success('Offer rejected.');
+    await loadData();
+  } catch (error) {
+    console.error('Failed to reject owner offer:', error);
+    toast.error(getApiErrorMessage(error, 'Failed to reject offer'));
   } finally {
     setSubmitting(false);
   }
@@ -432,6 +467,7 @@ const handleAdvanceRequest = async (requestId, status) => {
               batches={normalizedBatches}
               onSubmit={handleSubmit}
               onCancel={() => setShowRequestForm(false)}
+              requestOnly
             />
           </DialogContent>
         </Dialog>
@@ -548,6 +584,15 @@ const handleAdvanceRequest = async (requestId, status) => {
                           <TableCell className="font-medium">
                             <div className="space-y-1">
                               <div>{getRequestMedicineSummary(request)}</div>
+                              {status === 'OWNER_OFFERED' && items.length > 0 && (
+                                <div className="space-y-0.5 text-xs font-normal text-muted-foreground">
+                                  {items.map((item, index) => (
+                                    <div key={item?.id || item?.medicineId || item?.medicine_id || index}>
+                                      {item?.medicineName || item?.medicine_name || 'Medicine'}: {item?.quantity || item?.offered_quantity || 0} × {formatAmount(item?.unitPrice || item?.unit_price || item?.price || 0)}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
                               {items.length > 1 && (
                                 <div className="text-xs text-muted-foreground">
                                   {items
@@ -589,23 +634,23 @@ const handleAdvanceRequest = async (requestId, status) => {
                                     }))
                                   }
                                 />
-                                {status === 'AWAITING_PAYMENT' ? (
+                                {status === 'OWNER_OFFERED' && actionConfig.rejectLabel && (
                                   <Button
                                     size="sm"
+                                    variant="destructive"
                                     disabled={submitting}
-                                    onClick={() => handleAdvanceRequest(request.id, status)}
+                                    onClick={() => handleRejectOffer(request.id)}
                                   >
-                                    {actionConfig.approveLabel}
-                                  </Button>
-                                ) : (
-                                  <Button
-                                    size="sm"
-                                    disabled={submitting}
-                                    onClick={() => handleAdvanceRequest(request.id, status)}
-                                  >
-                                    {actionConfig.approveLabel}
+                                    {actionConfig.rejectLabel}
                                   </Button>
                                 )}
+                                <Button
+                                  size="sm"
+                                  disabled={submitting}
+                                  onClick={() => handleAdvanceRequest(request.id, status)}
+                                >
+                                  {actionConfig.approveLabel}
+                                </Button>
                               </div>
                             ) : (
                               <span className="text-sm text-muted-foreground">No action</span>

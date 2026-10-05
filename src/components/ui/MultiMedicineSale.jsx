@@ -27,8 +27,15 @@ import {
   Percent
 } from 'lucide-react';
 import { useCurrency } from '../../hooks/useCurrency';
+import { getBatchExpiryStatus, getBatchQuantity, sortBatchesByFefo } from '../../utils/inventoryBatches';
 
-export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, onCancel }) => {
+export const MultiMedicineSale = ({
+  availableMedicines,
+  batches = [],
+  onSubmit,
+  onCancel,
+  requestOnly = false
+}) => {
   const { formatCurrency } = useCurrency();
   const [selectedMedicines, setSelectedMedicines] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -55,10 +62,14 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
   useEffect(() => {
     const grouped = {};
     batches.forEach(batch => {
-      if (!grouped[batch.medicine_id]) {
-        grouped[batch.medicine_id] = [];
+      const medicineId = batch.medicine_id || batch.medicineId;
+      if (!grouped[medicineId]) {
+        grouped[medicineId] = [];
       }
-      grouped[batch.medicine_id].push(batch);
+      grouped[medicineId].push(batch);
+    });
+    Object.keys(grouped).forEach((medicineId) => {
+      grouped[medicineId] = sortBatchesByFefo(grouped[medicineId]);
     });
     setMedicineBatches(grouped);
   }, [batches]);
@@ -138,7 +149,9 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
   // Get total stock for a medicine
   const getMedicineStock = useCallback((medicineId) => {
     const batchesForMedicine = medicineBatches[medicineId] || [];
-    const batchStock = batchesForMedicine.reduce((sum, batch) => sum + batch.quantity, 0);
+    const batchStock = batchesForMedicine
+      .filter((batch) => getBatchExpiryStatus(batch) !== 'Expired')
+      .reduce((sum, batch) => sum + getBatchQuantity(batch), 0);
     
     if (batchesForMedicine.length > 0) {
       return batchStock;
@@ -156,20 +169,21 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
   const handleMedicineSelect = useCallback((medicine, isChecked) => {
     if (isChecked) {
       const batchesForMedicine = medicineBatches[medicine.id] || [];
-      const firstBatch = batchesForMedicine[0];
+      const firstBatch = batchesForMedicine.find(
+        (batch) => getBatchQuantity(batch) > 0 && getBatchExpiryStatus(batch) !== 'Expired'
+      ) || batchesForMedicine[0];
       
-      const sellingPrice = medicine.selling_price || medicine.price || 0;
-      
+      const sellingPrice = firstBatch?.selling_price || firstBatch?.sellingPrice || medicine.selling_price || medicine.price || 0;
       const selectedMedicine = {
+        ...medicine,
         id: medicine.id,
         name: medicine.name,
         generic_name: medicine.generic_name,
         selling_price: sellingPrice,
         saleQuantity: 1,
         subtotal: sellingPrice,
-        batch_id: firstBatch?.id || null,
-        batch_number: firstBatch?.batch_number || 'N/A',
-        ...medicine
+        batch_id: firstBatch?.id ? String(firstBatch.id) : null,
+        batch_number: firstBatch?.batch_number || firstBatch?.batchNumber || 'N/A',
       };
       
       setSelectedMedicines(prev => [...prev, selectedMedicine]);
@@ -183,7 +197,10 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
     setSelectedMedicines(prev =>
       prev.map(m => {
         if (m.id === medicineId) {
-          const totalStock = getMedicineStock(m.id);
+          const selectedBatch = (medicineBatches[m.id] || []).find(
+            (batch) => String(batch.id) === String(m.batch_id)
+          );
+          const totalStock = selectedBatch ? getBatchQuantity(selectedBatch) : getMedicineStock(m.id);
           const sellingPrice = m.selling_price || 0;
           
           let newQuantity = m.saleQuantity;
@@ -205,22 +222,27 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
         return m;
       })
     );
-  }, [getMedicineStock]);
+  }, [getMedicineStock, medicineBatches]);
 
   // Update batch selection
   const updateBatch = useCallback((medicineId, batchId) => {
     setSelectedMedicines(prev =>
       prev.map(m => {
         if (m.id === medicineId) {
-          const batch = (medicineBatches[medicineId] || []).find(b => b.id === batchId);
-          const sellingPrice = batch?.selling_price || m.selling_price || 0;
+          const batch = (medicineBatches[medicineId] || []).find(b => String(b.id) === String(batchId));
+          if (!batch || getBatchQuantity(batch) <= 0 || getBatchExpiryStatus(batch) === 'Expired') {
+            return m;
+          }
+          const sellingPrice = batch.selling_price || batch.sellingPrice || m.selling_price || 0;
+          const saleQuantity = Math.min(m.saleQuantity, getBatchQuantity(batch));
           
           return {
             ...m,
             batch_id: batchId,
-            batch_number: batch?.batch_number || 'N/A',
+            batch_number: batch.batch_number || batch.batchNumber || 'N/A',
+            saleQuantity,
             selling_price: sellingPrice,
-            subtotal: m.saleQuantity * sellingPrice
+            subtotal: saleQuantity * sellingPrice
           };
         }
         return m;
@@ -250,7 +272,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
     }
     
     // Validate due date for partial/credit payments
-    if ((paymentOption === 'PARTIAL' || paymentOption === 'CREDIT') && !dueDate) {
+    if (!requestOnly && (paymentOption === 'PARTIAL' || paymentOption === 'CREDIT') && !dueDate) {
       alert('Please select a due date for partial/credit payments');
       return;
     }
@@ -269,14 +291,16 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
       }));
 
       // Determine actual payment option based on amounts
-      let actualPaymentOption = paymentOption;
-      if (effectivePaidAmount >= calculateTotal) {
+      let actualPaymentOption = requestOnly ? 'CREDIT' : paymentOption;
+      if (!requestOnly && effectivePaidAmount >= calculateTotal) {
         actualPaymentOption = 'FULL';
-      } else if (effectivePaidAmount > 0) {
+      } else if (!requestOnly && effectivePaidAmount > 0) {
         actualPaymentOption = 'PARTIAL';
-      } else {
+      } else if (!requestOnly) {
         actualPaymentOption = 'CREDIT';
       }
+      const submissionPaidAmount = requestOnly ? 0 : effectivePaidAmount;
+      const submissionDueAmount = requestOnly ? calculateTotal : calculateDueAmount;
 
       const saleData = {
         invoice_number: invoiceNumber,
@@ -285,7 +309,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
         items: items,
         discount: parseFloat(discount) || 0,
         payment_method: paymentMethod,
-        paidAmount: effectivePaidAmount,
+        paidAmount: submissionPaidAmount,
         due_date: (actualPaymentOption === 'PARTIAL' || actualPaymentOption === 'CREDIT') && dueDate ? dueDate : null,
         accountantNumber: accountantNumber,
         notes: notes || `Invoice: ${invoiceNumber}`,
@@ -296,7 +320,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
         // Also include calculated totals to ensure backend has correct values
         subtotal: calculateSubtotal,
         totalAmount: calculateTotal,
-        dueAmount: calculateDueAmount
+        dueAmount: submissionDueAmount
       };
       
       await onSubmit(saleData);
@@ -439,7 +463,11 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                 {selectedMedicines.map((medicine) => {
                   const totalStock = getMedicineStock(medicine.id);
                   const batchesForMedicine = medicineBatches[medicine.id] || [];
-                  const isLowStock = totalStock < medicine.saleQuantity;
+                  const selectedBatch = batchesForMedicine.find(
+                    (batch) => String(batch.id) === String(medicine.batch_id)
+                  );
+                  const quantityLimit = selectedBatch ? getBatchQuantity(selectedBatch) : totalStock;
+                  const isLowStock = quantityLimit < medicine.saleQuantity;
                   
                   return (
                     <div
@@ -466,6 +494,16 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                             {/* Batch Selection */}
                             {batchesForMedicine.length > 0 && (
                               <div className="mb-2">
+                                {(() => {
+                                  const recommended = batchesForMedicine.find(
+                                    (batch) => getBatchQuantity(batch) > 0 && getBatchExpiryStatus(batch) !== 'Expired'
+                                  );
+                                  return recommended ? (
+                                    <p className="mb-1 text-xs font-medium text-green-700">
+                                      Recommended (FEFO): {recommended.batch_number || recommended.batchNumber || 'Batch'} · Expires {recommended.expiry_date || recommended.expiryDate || '—'} · Available {getBatchQuantity(recommended)}
+                                    </p>
+                                  ) : null;
+                                })()}
                                 <Label className="text-xs text-gray-500 mb-1 block">
                                   Select Batch:
                                 </Label>
@@ -478,9 +516,14 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                                   </SelectTrigger>
                                   <SelectContent>
                                     {batchesForMedicine.map(batch => (
-                                      <SelectItem key={batch.id} value={batch.id}>
-                                        Batch: {batch.batch_number} 
-                                        - Stock: {batch.quantity} - Price: {formatCurrency(batch.selling_price)}
+                                      <SelectItem
+                                        key={batch.id}
+                                        value={String(batch.id)}
+                                        disabled={getBatchQuantity(batch) <= 0 || getBatchExpiryStatus(batch) === 'Expired'}
+                                      >
+                                        Batch: {batch.batch_number || batch.batchNumber}
+                                        - Stock: {getBatchQuantity(batch)} - Price: {formatCurrency(batch.selling_price || batch.sellingPrice)}
+                                        - Expires: {batch.expiry_date || batch.expiryDate || '—'}
                                       </SelectItem>
                                     ))}
                                   </SelectContent>
@@ -512,7 +555,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                               <Input
                                 type="number"
                                 min="1"
-                                max={totalStock}
+                                max={quantityLimit}
                                 value={medicine.saleQuantity}
                                 onChange={(e) => updateQuantity(medicine.id, e.target.value)}
                                 className="text-center text-sm"
@@ -524,7 +567,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                               size="icon"
                               className="h-8 w-8"
                               onClick={() => updateQuantity(medicine.id, 'increment')}
-                              disabled={medicine.saleQuantity >= totalStock}
+                              disabled={medicine.saleQuantity >= quantityLimit}
                             >
                               <Plus className="h-3 w-3" />
                             </Button>
@@ -634,6 +677,14 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
 
               <Separator />
 
+              {requestOnly && (
+                <div className="rounded-md border border-primary/20 bg-primary/5 p-3 text-sm text-muted-foreground">
+                  Payment is collected only after the wholesaler confirms the available quantity and price.
+                </div>
+              )}
+
+              {!requestOnly && (
+              <>
               {/* Payment Options */}
               <div className="space-y-4">
                 <div>
@@ -796,6 +847,8 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                   </div>
                 </div>
               </div>
+              </>
+              )}
 
               <Separator />
 
@@ -806,23 +859,28 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
                   <span className="font-medium">{formatCurrency(calculateSubtotal)}</span>
                 </div>
                 
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">Paid Amount</span>
-                  <span className="text-green-600 font-medium">{formatCurrency(effectivePaidAmount)}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">Due Amount</span>
-                  <span className="text-amber-600 font-medium">{formatCurrency(calculateDueAmount)}</span>
-                </div>
+                {!requestOnly && (
+                  <>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-600">Paid Amount</span>
+                      <span className="text-green-600 font-medium">{formatCurrency(effectivePaidAmount)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-600">Due Amount</span>
+                      <span className="text-amber-600 font-medium">{formatCurrency(calculateDueAmount)}</span>
+                    </div>
+                  </>
+                )}
                 
                 <Separator />
                 <div className="flex justify-between items-center pt-2">
                   <div>
-                    <span className="font-semibold text-lg">Total Amount</span>
+                    <span className="font-semibold text-lg">{requestOnly ? 'Requested Amount' : 'Total Amount'}</span>
                     <div className="text-xs text-gray-500 mt-1">
-                      {paymentOption === 'FULL' && 'Fully paid'}
-                      {paymentOption === 'PARTIAL' && `Partial payment - ${formatCurrency(calculateDueAmount)} due`}
-                      {paymentOption === 'CREDIT' && `Credit sale - ${formatCurrency(calculateDueAmount)} due`}
+                      {requestOnly && 'Payment due after offer acceptance'}
+                      {!requestOnly && paymentOption === 'FULL' && 'Fully paid'}
+                      {!requestOnly && paymentOption === 'PARTIAL' && `Partial payment - ${formatCurrency(calculateDueAmount)} due`}
+                      {!requestOnly && paymentOption === 'CREDIT' && `Credit sale - ${formatCurrency(calculateDueAmount)} due`}
                     </div>
                   </div>
                   <div className="text-right">
@@ -851,9 +909,13 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
             ) : (
               <>
                 <ShoppingCart className="h-5 w-5 mr-2" />
-                {paymentOption === 'FULL' && 'Complete Sale'}
-                {paymentOption === 'PARTIAL' && 'Partial Payment'}
-                {paymentOption === 'CREDIT' && 'Create Credit Sale'}
+                {requestOnly
+                  ? 'Submit Stock Request'
+                  : paymentOption === 'FULL'
+                    ? 'Complete Sale'
+                    : paymentOption === 'PARTIAL'
+                      ? 'Partial Payment'
+                      : 'Create Credit Sale'}
                 <span className="ml-2 font-bold text-sm">{formatCurrency(calculateTotal)}</span>
               </>
             )}
@@ -892,7 +954,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
           )}
 
           {/* Payment Information */}
-          {(paymentOption === 'PARTIAL' || paymentOption === 'CREDIT') && calculateDueAmount > 0 && (
+          {!requestOnly && (paymentOption === 'PARTIAL' || paymentOption === 'CREDIT') && calculateDueAmount > 0 && (
             <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg">
               <div className="flex items-start gap-2">
                 <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5" />
@@ -917,7 +979,7 @@ export const MultiMedicineSale = ({ availableMedicines, batches = [], onSubmit, 
           )}
 
           {/* Full Payment Confirmation */}
-          {paymentOption === 'FULL' && (
+          {!requestOnly && paymentOption === 'FULL' && (
             <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
               <div className="flex items-start gap-2">
                 <AlertCircle className="h-5 w-5 text-green-600 mt-0.5" />
