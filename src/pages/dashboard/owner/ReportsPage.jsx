@@ -38,6 +38,16 @@ export const ReportsPage = () => {
     loadReports();
   }, []);
 
+  const formatNumberCompact = (value) => {
+  if (value >= 1000000) {
+    return (value / 1000000).toFixed(1) + 'M';
+  }
+  if (value >= 1000) {
+    return (value / 1000).toFixed(1) + 'K';
+  }
+  return value.toFixed(0);
+};
+
   const loadReports = async () => {
     try {
       setLoading(true);
@@ -330,7 +340,7 @@ export const ReportsPage = () => {
                   <LineChart data={salesTrendData}>
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="date" />
-                    <YAxis />
+                    <YAxis tickFormatter={formatNumberCompact}/>
                     <Tooltip 
                       formatter={(value) => [formatCurrency(value), 'Revenue']}
                       labelFormatter={(label) => `Date: ${label}`}
@@ -367,7 +377,7 @@ export const ReportsPage = () => {
                   <BarChart data={revenueByDayData}>
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="date" />
-                    <YAxis />
+                    <YAxis tickFormatter={formatNumberCompact} />
                     <Tooltip 
                       formatter={(value) => [formatCurrency(value), 'Revenue']}
                       labelFormatter={(label) => `Date: ${label}`}
@@ -481,10 +491,6 @@ export const ReportsPage = () => {
                   <div className="flex justify-between items-center pb-2 border-b">
                     <span className="text-sm text-muted-foreground">Total Categories</span>
                     <span className="font-medium">{summary.totalCategories}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm text-muted-foreground">Currency</span>
-                    <span className="font-medium">{summary.currency}</span>
                   </div>
                 </div>
               )}

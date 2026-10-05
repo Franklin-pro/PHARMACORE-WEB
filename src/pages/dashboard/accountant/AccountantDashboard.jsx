@@ -25,13 +25,50 @@ import {
 } from '../../../components/ui/dropdown-menu';
 
 export const AccountantDashboard = () => {
-  const { formatCurrency } = useCurrency();
+  const { formatCurrency, currency, resolveCurrencyFromApi } = useCurrency();
+  const toNumber = (value) => parseFloat(value ?? 0) || 0;
+  const getDueAmount = (payment) => toNumber(payment?.dueAmount ?? payment?.due_amount);
+  const getPaidAmount = (payment) => toNumber(payment?.paidAmount ?? payment?.paid_amount);
+  const getDueDate = (payment) =>
+    payment?.dueDate ??
+    payment?.due_date ??
+    payment?.scheduleDueDate ??
+    payment?.schedule_due_date ??
+    payment?.requestedAt ??
+    payment?.requested_at ??
+    payment?.createdAt ??
+    payment?.created_at;
+  const getPaymentOption = (payment) =>
+    payment?.paymentOption ?? payment?.payment_option ?? payment?.status ?? 'UNPAID';
+  const isAccountantApproved = (payment) =>
+    payment?.accountant_approved === true ||
+    payment?.approvedByRole === 'ACCOUNTANT' ||
+    payment?.approved_by_role === 'ACCOUNTANT';
+  const isPaymentOverdue = (payment) => {
+    const option = getPaymentOption(payment);
+    if (option !== 'PARTIAL' || isAccountantApproved(payment)) {
+      return false;
+    }
+
+    // If API already flags overdue state, trust it.
+    if ((payment?.status || '').toUpperCase().includes('OVERDUE')) {
+      return true;
+    }
+
+    const dueDate = getDueDate(payment);
+    if (!dueDate) {
+      return false;
+    }
+
+    return new Date(dueDate) < new Date();
+  };
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
     totalPending: 0,
     totalAmount: 0,
     overduePayments: 0,
+    overdueAmount: 0,
     partialPayments: 0,
     totalPaid: 0
   });
@@ -96,7 +133,9 @@ export const AccountantDashboard = () => {
 
   // Update select all checkbox
   useEffect(() => {
-    const pendingPayments = payments.filter(p => p.paymentOption === 'PARTIAL' && !p.accountant_approved);
+    const pendingPayments = payments.filter(
+      (p) => getPaymentOption(p) === 'PARTIAL' && !isAccountantApproved(p)
+    );
     setSelectAll(pendingPayments.length > 0 && selectedPayments.length === pendingPayments.length);
   }, [selectedPayments, payments]);
 
@@ -104,26 +143,35 @@ export const AccountantDashboard = () => {
     try {
       setLoading(true);
       const response = await accountantService.getInvoices();
-      const paymentData = response?.results || response || [];
+      const rawPaymentData = response?.results || response?.items || response?.data || response || [];
+      const paymentData = Array.isArray(rawPaymentData) ? rawPaymentData : [];
+      resolveCurrencyFromApi(response, 'RWF');
       
       // Calculate statistics
-      const partialPayments = paymentData.filter(p => p.paymentOption === 'PARTIAL' && !p.accountant_approved);
-      const overduePayments = paymentData.filter(p => 
-        p.paymentOption === 'PARTIAL' && new Date(p.due_date) < new Date() && !p.accountant_approved
+      const partialPayments = paymentData.filter(
+        (p) => getPaymentOption(p) === 'PARTIAL' && !isAccountantApproved(p)
       );
+      const overduePayments = paymentData.filter((p) => isPaymentOverdue(p));
       
       const totalPendingAmount = partialPayments.reduce(
-        (sum, p) => sum + parseFloat(p.due_amount || 0), 0
+        (sum, p) => sum + getDueAmount(p), 0
+      );
+
+      const overdueAmount = overduePayments.reduce(
+        (sum, p) => sum + getDueAmount(p), 0
       );
       
-      const totalPaidAmount = paymentData.filter(p => p.paymentOption === 'PAID' || p.accountant_approved)
-        .reduce((sum, p) => sum + parseFloat(p.paid_amount || 0), 0);
+      const totalPaidAmount = paymentData.filter(
+        (p) => getPaymentOption(p) === 'PAID' || isAccountantApproved(p) || getPaidAmount(p) > 0
+      )
+        .reduce((sum, p) => sum + getPaidAmount(p), 0);
 
       setPayments(paymentData);
       setStats({
         totalPending: partialPayments.length,
         totalAmount: totalPendingAmount,
         overduePayments: overduePayments.length,
+        overdueAmount,
         partialPayments: partialPayments.length,
         totalPaid: totalPaidAmount
       });
@@ -151,13 +199,13 @@ export const AccountantDashboard = () => {
   };
 
   const getStatusBadge = (payment) => {
-    const isOverdue = new Date(payment.due_date) < new Date() && payment.paymentOption === 'PARTIAL';
+    const isOverdue = getDueDate(payment) && new Date(getDueDate(payment)) < new Date() && getPaymentOption(payment) === 'PARTIAL';
     
-    if (payment.accountant_approved) {
+    if (isAccountantApproved(payment)) {
       return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Approved</Badge>;
     }
     
-    switch (payment.paymentOption) {
+    switch (getPaymentOption(payment)) {
       case 'PAID':
         return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Paid</Badge>;
       case 'PARTIAL':
@@ -188,7 +236,7 @@ export const AccountantDashboard = () => {
   const handlePaymentSelection = (paymentId, checked) => {
     const payment = payments.find(p => p.id === paymentId);
     // Only allow selection of PARTIAL payments that are not yet approved
-    if (payment && payment.paymentOption === 'PARTIAL' && !payment.accountant_approved) {
+    if (payment && getPaymentOption(payment) === 'PARTIAL' && !isAccountantApproved(payment)) {
       if (checked) {
         setSelectedPayments(prev => [...prev, paymentId]);
       } else {
@@ -198,7 +246,9 @@ export const AccountantDashboard = () => {
   };
 
   const handleSelectAll = (checked) => {
-    const partialPayments = payments.filter(p => p.paymentOption === 'PARTIAL' && !p.accountant_approved);
+    const partialPayments = payments.filter(
+      (p) => getPaymentOption(p) === 'PARTIAL' && !isAccountantApproved(p)
+    );
     if (checked) {
       setSelectedPayments(partialPayments.map(p => p.id));
     } else {
@@ -209,7 +259,7 @@ export const AccountantDashboard = () => {
   const calculateSelectedTotal = () => {
     return selectedPayments.reduce((total, paymentId) => {
       const payment = payments.find(p => p.id === paymentId);
-      return total + (payment ? parseFloat(payment.due_amount) : 0);
+      return total + (payment ? getDueAmount(payment) : 0);
     }, 0);
   };
 
@@ -308,11 +358,12 @@ export const AccountantDashboard = () => {
   };
 
   const isOverdue = (dueDate) => {
+    if (!dueDate) return false;
     return new Date(dueDate) < new Date();
   };
 
   const canSelectPayment = (payment) => {
-    return payment.paymentOption === 'PARTIAL' && !payment.accountant_approved;
+    return getPaymentOption(payment) === 'PARTIAL' && !isAccountantApproved(payment);
   };
 
   if (loading) {
@@ -326,7 +377,9 @@ export const AccountantDashboard = () => {
     );
   }
 
-  const partialPayments = payments.filter(p => p.paymentOption === 'PARTIAL' && !p.accountant_approved);
+  const partialPayments = payments.filter(
+    (p) => getPaymentOption(p) === 'PARTIAL' && !isAccountantApproved(p)
+  );
   const selectedTotal = calculateSelectedTotal();
 
   return (
@@ -349,7 +402,7 @@ export const AccountantDashboard = () => {
             <CardContent>
               <div className="text-2xl font-bold text-yellow-600">{stats.totalPending}</div>
               <p className="text-xs text-muted-foreground">
-                {formatCurrency(stats.totalAmount)} total due
+               {currency} {stats.totalAmount} total due
               </p>
             </CardContent>
           </Card>
@@ -361,7 +414,9 @@ export const AccountantDashboard = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-red-600">{stats.overduePayments}</div>
-              <p className="text-xs text-muted-foreground">Require immediate attention</p>
+              <p className="text-xs text-muted-foreground">
+               {currency} {stats.overdueAmount} overdue amount
+              </p>
             </CardContent>
           </Card>
 
@@ -371,7 +426,7 @@ export const AccountantDashboard = () => {
               <DollarSign className="h-4 w-4 text-green-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-green-600">{formatCurrency(stats.totalPaid)}</div>
+              <div className="text-2xl font-bold text-green-600">{currency} {stats.totalPaid}</div>
               <p className="text-xs text-muted-foreground">Approved payments</p>
             </CardContent>
           </Card>
@@ -384,7 +439,7 @@ export const AccountantDashboard = () => {
             <CardContent>
               <div className="text-2xl font-bold text-blue-600">{selectedPayments.length}</div>
               <p className="text-xs text-muted-foreground">
-                {formatCurrency(selectedTotal)} total
+               {currency} {selectedTotal} total
               </p>
             </CardContent>
           </Card>
@@ -472,34 +527,35 @@ export const AccountantDashboard = () => {
                           </div>
                         </TableCell>
                         <TableCell className="font-bold">
-                          {formatCurrency(payment.totalAmount)}
+                         {currency} {payment.totalAmount}
                         </TableCell>
                         <TableCell className="text-green-600 font-bold">
-                          {formatCurrency(payment.paidAmount)}
+                         {currency} {payment.paidAmount}
                         </TableCell>
                         <TableCell className="text-amber-600 font-bold">
-                          {formatCurrency(payment.dueAmount)}
+                          {currency} {payment.dueAmount}
                         </TableCell>
                         <TableCell>
-                          {getPaymentMethodBadge(payment.payment_method)}
+                          {getPaymentMethodBadge(payment.paymentMethod)}
                         </TableCell>
                          <TableCell>
                           <div>
-                            <span className='text-sm'>{payment.approvedBy}</span>
+                            <span className='text-sm'>{payment.approvedByName}</span>
+                            <p className='text-xs'>{ payment.approvedByRole }</p>
                             <p className='text-xs'>{ formatDate(payment.approvedAt) }</p>
                           </div>
                         </TableCell>
                         <TableCell>
-                          <div className={isOverdue(payment.due_date) && payment.paymentOption === 'PARTIAL' ? 'text-red-600 font-medium' : ''}>
-                            {formatDate(payment.due_date)}
-                            {isOverdue(payment.due_date) && payment.paymentOption === 'PARTIAL' && (
+                          <div className={isOverdue(getDueDate(payment)) && getPaymentOption(payment) === 'PARTIAL' ? 'text-red-600 font-medium' : ''}>
+                            {formatDate(getDueDate(payment))}
+                            {isOverdue(getDueDate(payment)) && getPaymentOption(payment) === 'PARTIAL' && (
                               <div className="text-xs text-red-500">Overdue!</div>
                             )}
                           </div>
                         </TableCell>
                         <TableCell>
                           {getStatusBadge(payment)}
-                          {payment.accountant_approved && (
+                          {isAccountantApproved(payment) && (
                             <div className="text-xs text-green-600 mt-1">Approved</div>
                           )}
                         </TableCell>
@@ -525,11 +581,11 @@ export const AccountantDashboard = () => {
                                   View Details
                                 </DropdownMenuItem>
                                 
-                                {!payment.accountant_approved && (
+                                {!isAccountantApproved(payment) && (
   <>
     <DropdownMenuSeparator />
     {(() => {
-      switch(payment.paymentOption) {
+      switch(getPaymentOption(payment)) {
         case 'PARTIAL':
           return (
             <>
@@ -651,15 +707,18 @@ export const AccountantDashboard = () => {
                 <div className="grid grid-cols-3 gap-4">
                   <div className="space-y-2">
                     <Label className="text-sm font-medium">Total Amount</Label>
-                    <p className="text-sm font-bold">{formatCurrency(selectedPayment.total_amount)}</p>
+                    <p className="text-sm font-bold">
+                     {currency} {selectedPayment.total_amount}</p>
                   </div>
                   <div className="space-y-2">
                     <Label className="text-sm font-medium">Paid Amount</Label>
-                    <p className="text-sm font-bold text-green-600">{formatCurrency(selectedPayment.paid_amount)}</p>
+                    <p className="text-sm font-bold text-green-600">
+                     {currency} {selectedPayment.paid_amount}</p>
                   </div>
                   <div className="space-y-2">
                     <Label className="text-sm font-medium">Due Amount</Label>
-                    <p className="text-sm font-bold text-amber-600">{formatCurrency(selectedPayment.due_amount)}</p>
+                    <p className="text-sm font-bold text-amber-600">
+                     {currency} {selectedPayment.due_amount}</p>
                   </div>
                 </div>
                 
@@ -721,11 +780,11 @@ export const AccountantDashboard = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label className="text-sm font-medium">Total Amount</Label>
-                  <p className="text-sm">{formatCurrency(selectedPayment.totalAmount)}</p>
+                  <p className="text-sm">{currency} {selectedPayment.totalAmount}</p>
                 </div>
                 <div className="space-y-2">
                   <Label className="text-sm font-medium">Already Paid</Label>
-                  <p className="text-sm text-green-600 font-bold">{formatCurrency(selectedPayment.paidAmount)}</p>
+                  <p className="text-sm text-green-600 font-bold">{currency} {selectedPayment.paidAmount}</p>
                 </div>
               </div>
               
@@ -734,7 +793,7 @@ export const AccountantDashboard = () => {
               <div className="space-y-3">
                 <div className="space-y-2">
                   <Label className="text-sm font-medium">Remaining Due Amount</Label>
-                  <p className="text-lg font-bold text-amber-600">{formatCurrency(selectedPayment.dueAmount)}</p>
+                  <p className="text-lg font-bold text-amber-600">{currency} {selectedPayment.dueAmount}</p>
                 </div>
                 
                 <div className="space-y-2">
@@ -744,7 +803,7 @@ export const AccountantDashboard = () => {
                       <SelectValue placeholder="Select approval type" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem  value="FULL">Full Payment ({formatCurrency(selectedPayment.dueAmount)})</SelectItem>
+                      <SelectItem  value="FULL">Full Payment ({currency} {selectedPayment.dueAmount})</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -811,7 +870,7 @@ export const AccountantDashboard = () => {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-sm font-medium">Due Amount:</span>
-                  <span className="text-sm font-bold text-amber-600">{formatCurrency(selectedPayment.due_amount)}</span>
+                  <span className="text-sm font-bold text-amber-600">{currency} {selectedPayment.due_amount}</span>
                 </div>
               </div>
             )}
@@ -887,7 +946,7 @@ export const AccountantDashboard = () => {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm font-medium">Amount Due:</span>
-                    <span className="text-sm font-bold text-red-600">{formatCurrency(selectedPayment.due_amount)}</span>
+                    <span className="text-sm font-bold text-red-600">{currency} {selectedPayment.due_amount}</span>
                   </div>
                 </div>
                 
@@ -899,7 +958,7 @@ export const AccountantDashboard = () => {
                     onChange={(e) => setReminderMessage(e.target.value)}
                     placeholder="Enter reminder message..."
                     rows={3}
-                    defaultValue={`Reminder: Your payment of ${formatCurrency(selectedPayment.due_amount)} for invoice ${selectedPayment.invoice_number} is overdue. Please make the payment at your earliest convenience.`}
+                    defaultValue={`Reminder: Your payment of ${currency} {selectedPayment.due_amount} for invoice ${selectedPayment.invoice_number} is overdue. Please make the payment at your earliest convenience.`}
                     required
                   />
                 </div>

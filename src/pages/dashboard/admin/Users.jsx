@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import superAdminService from '../../../services/superAdmin.service';
 
-function UsersPage() {
+function UserPageAdmin() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
@@ -554,4 +554,4 @@ function UsersPage() {
   );
 }
 
-export default UsersPage;
+export default UserPageAdmin;

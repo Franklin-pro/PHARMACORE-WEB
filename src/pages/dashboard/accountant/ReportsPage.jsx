@@ -43,10 +43,14 @@ export const ReportsPage = () => {
         accountantService.getSalesReport(filters)
       ]);
 
+      // Transform the data to match component expectations
+      const transformedInventory = transformInventoryData(inventoryRes);
+      const transformedSales = transformSalesData(salesRes);
+
       setReportData({
         financial: financialRes?.data || financialRes || {},
-        inventory: inventoryRes?.data || inventoryRes || {},
-        sales: salesRes?.data || salesRes || {}
+        inventory: transformedInventory,
+        sales: transformedSales
       });
 
     } catch (error) {
@@ -55,6 +59,76 @@ export const ReportsPage = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const transformInventoryData = (data) => {
+    if (!data) return {};
+    
+    // Handle the specific inventory data structure from your API
+    const inventoryData = data.items ? data : { items: data };
+    
+    // Calculate low stock items (you may need to adjust this logic based on your data)
+    const lowStockItems = inventoryData.items?.filter(item => {
+      const totalQuantity = item.totalQuantity || 0;
+      // Consider items with less than 20 units as low stock (adjust threshold as needed)
+      return totalQuantity < 20;
+    }).length || 0;
+
+    return {
+      totalMedicines: inventoryData.totalMedicines || 0,
+      totalStockValue: parseFloat(inventoryData.totalInventoryValue || '0'),
+      lowStockItems: lowStockItems,
+      expiringSoon: inventoryData.expiringCount || 0,
+      outOfStock: 0, // You may need to calculate this based on your data
+      topSellingMedicines: [], // You may need to get this from another API
+      items: inventoryData.items || []
+    };
+  };
+
+  const transformSalesData = (data) => {
+    if (!data) return {};
+    
+    const salesData = data.items ? data : { items: data };
+    const items = salesData.items || [];
+    
+    // Calculate daily sales from items
+    const dailySales = items.map(item => ({
+      date: new Date(item.createdAt).toLocaleDateString(),
+      amount: parseFloat(item.totalAmount || '0')
+    }));
+
+    // Calculate payment method breakdown
+    const paymentMethodBreakdown = items.reduce((acc, item) => {
+      const method = item.paymentMethod || 'UNKNOWN';
+      const amount = parseFloat(item.paidAmount || '0');
+      acc[method] = (acc[method] || 0) + amount;
+      return acc;
+    }, {});
+
+    // Calculate top customers
+    const customerMap = items.reduce((acc, item) => {
+      const customerName = item.customerName || 'Anonymous';
+      const amount = parseFloat(item.totalAmount || '0');
+      if (!acc[customerName]) {
+        acc[customerName] = { name: customerName, amount: 0 };
+      }
+      acc[customerName].amount += amount;
+      return acc;
+    }, {});
+
+    const topCustomers = Object.values(customerMap)
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 5);
+
+    return {
+      totalSales: salesData.totalSales || items.length || 0,
+      totalRevenue: parseFloat(salesData.totalRevenue || '0'),
+      dailySales: dailySales,
+      salesByHour: [], // You may need to calculate this from timestamps
+      paymentMethodBreakdown: paymentMethodBreakdown,
+      topCustomers: topCustomers,
+      items: items
+    };
   };
 
   const exportReport = async (type) => {
@@ -150,13 +224,15 @@ export const ReportsPage = () => {
             <tr><td>Out of Stock</td><td>${report.outOfStock || 0}</td></tr>
           </table>
           
-          <h2 style="margin-top: 30px;">Top Selling Medicines</h2>
+          <h2 style="margin-top: 30px;">Inventory Items</h2>
           <table>
-            <tr><th>Medicine</th><th>Quantity Sold</th></tr>
-            ${(report.topSellingMedicines || []).map(item => `
+            <tr><th>Medicine</th><th>Quantity</th><th>Value</th><th>Expiring</th></tr>
+            ${(report.items || []).map(item => `
               <tr>
-                <td>${item.name}</td>
-                <td>${item.quantity}</td>
+                <td>${item.brandName || 'N/A'}</td>
+                <td>${item.totalQuantity || 0}</td>
+                <td>${formatCurrency(parseFloat(item.totalValue || '0'))}</td>
+                <td>${item.expiringBatches > 0 ? 'Yes' : 'No'}</td>
               </tr>
             `).join('')}
           </table>
@@ -170,14 +246,18 @@ export const ReportsPage = () => {
             <tr><td>Total Revenue</td><td>${formatCurrency(report.totalRevenue || 0)}</td></tr>
           </table>
           
-          <h2 style="margin-top: 30px;">Payment Methods</h2>
+          <h2 style="margin-top: 30px;">Recent Sales</h2>
           <table>
-            <tr><th>Method</th><th>Amount</th><th>%</th></tr>
-            ${Object.entries(report.paymentMethodBreakdown || {}).map(([method, amount]) => `
+            <tr><th>Invoice</th><th>Customer</th><th>Amount</th><th>Paid</th><th>Due</th><th>Method</th><th>Status</th></tr>
+            ${(report.items || []).map(item => `
               <tr>
-                <td>${method}</td>
-                <td>${formatCurrency(amount)}</td>
-                <td>${((amount / (report.totalRevenue || 1)) * 100).toFixed(1)}%</td>
+                <td>${item.invoiceNumber || 'N/A'}</td>
+                <td>${item.customerName || 'N/A'}</td>
+                <td>${formatCurrency(parseFloat(item.totalAmount || '0'))}</td>
+                <td>${formatCurrency(parseFloat(item.paidAmount || '0'))}</td>
+                <td>${formatCurrency(parseFloat(item.dueAmount || '0'))}</td>
+                <td>${item.paymentMethod || 'N/A'}</td>
+                <td>${item.status || 'N/A'}</td>
               </tr>
             `).join('')}
           </table>
@@ -320,21 +400,29 @@ export const ReportsPage = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {(financial.breakdown || []).map((item, index) => (
-                      <TableRow key={index}>
-                        <TableCell className="font-medium">{item.metric}</TableCell>
-                        <TableCell className={
-                          item.metric.includes('Revenue') ? 'text-green-600 font-bold' :
-                          item.metric.includes('Profit') ? 'text-green-600 font-bold' :
-                          'text-red-600'
-                        }>
-                          {item.metric.includes('Revenue') || item.metric.includes('Profit')
-                            ? formatCurrency(item.amount || 0)
-                            : `-${formatCurrency(item.amount || 0)}`}
+                    {(financial.breakdown || []).length > 0 ? (
+                      (financial.breakdown || []).map((item, index) => (
+                        <TableRow key={index}>
+                          <TableCell className="font-medium">{item.metric}</TableCell>
+                          <TableCell className={
+                            item.metric.includes('Revenue') ? 'text-green-600 font-bold' :
+                            item.metric.includes('Profit') ? 'text-green-600 font-bold' :
+                            'text-red-600'
+                          }>
+                            {item.metric.includes('Revenue') || item.metric.includes('Profit')
+                              ? formatCurrency(item.amount || 0)
+                              : `-${formatCurrency(item.amount || 0)}`}
+                          </TableCell>
+                          <TableCell>{item.percentageOfRevenue || 0}%</TableCell>
+                        </TableRow>
+                      ))
+                    ) : (
+                      <TableRow>
+                        <TableCell colSpan={3} className="text-center py-4 text-muted-foreground">
+                          No financial data available for this period
                         </TableCell>
-                        <TableCell>{item.percentageOfRevenue || 0}%</TableCell>
                       </TableRow>
-                    ))}
+                    )}
                   </TableBody>
                 </Table>
               </CardContent>
@@ -408,34 +496,38 @@ export const ReportsPage = () => {
 
             <Card>
               <CardHeader>
-                <CardTitle>Top Selling Medicines</CardTitle>
+                <CardTitle>Inventory Items</CardTitle>
               </CardHeader>
               <CardContent>
-                {(inventory.topSellingMedicines || []).length > 0 ? (
+                {(inventory.items || []).length > 0 ? (
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Medicine Name</TableHead>
-                        <TableHead>Quantity Sold</TableHead>
-                        <TableHead>Rank</TableHead>
+                        <TableHead>Medicine</TableHead>
+                        <TableHead>Quantity</TableHead>
+                        <TableHead>Value</TableHead>
+                        <TableHead>Expiring</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {(inventory.topSellingMedicines || []).map((medicine, index) => (
-                        <TableRow key={medicine.name || index}>
-                          <TableCell className="font-medium">{medicine.name}</TableCell>
-                          <TableCell>{medicine.quantity}</TableCell>
+                      {(inventory.items || []).map((item, index) => (
+                        <TableRow key={item.medicineId || index}>
+                          <TableCell className="font-medium">{item.brandName || 'N/A'}</TableCell>
+                          <TableCell>{item.totalQuantity || 0}</TableCell>
+                          <TableCell>{formatCurrency(parseFloat(item.totalValue || '0'))}</TableCell>
                           <TableCell>
-                            <Badge variant={index < 3 ? 'default' : 'secondary'}>
-                              #{index + 1}
-                            </Badge>
+                            {item.expiringBatches > 0 ? (
+                              <Badge variant="destructive">{item.expiringBatches} expiring</Badge>
+                            ) : (
+                              <Badge variant="outline">No</Badge>
+                            )}
                           </TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
                   </Table>
                 ) : (
-                  <p className="text-muted-foreground text-center py-8">No sales data available</p>
+                  <p className="text-muted-foreground text-center py-8">No inventory data available</p>
                 )}
               </CardContent>
             </Card>
@@ -459,48 +551,24 @@ export const ReportsPage = () => {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <Card>
                 <CardHeader>
-                  <CardTitle>Daily Sales Trend</CardTitle>
+                  <CardTitle>Sales Summary</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {(sales.dailySales || []).length > 0 ? (
-                    <ResponsiveContainer width="100%" height={300}>
-                      <LineChart data={sales.dailySales}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="date" />
-                        <YAxis />
-                        <Tooltip formatter={(value) => [formatCurrency(value), 'Revenue']} />
-                        <Line type="monotone" dataKey="amount" stroke="#3b82f6" strokeWidth={2} />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  ) : (
-                    <p className="text-muted-foreground text-center py-12">No sales data available</p>
-                  )}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-sm text-muted-foreground">Total Sales</p>
+                      <p className="text-2xl font-bold">{sales.totalSales || 0}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Total Revenue</p>
+                      <p className="text-2xl font-bold text-green-600">
+                        {formatCurrency(sales.totalRevenue || 0)}
+                      </p>
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle>Sales by Hour</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {(sales.salesByHour || []).length > 0 ? (
-                    <ResponsiveContainer width="100%" height={300}>
-                      <BarChart data={sales.salesByHour}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="hour" />
-                        <YAxis />
-                        <Tooltip />
-                        <Bar dataKey="sales" fill="#10b981" />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  ) : (
-                    <p className="text-muted-foreground text-center py-12">No hourly data available</p>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <Card>
                 <CardHeader>
                   <CardTitle>Payment Methods</CardTitle>
@@ -528,45 +596,55 @@ export const ReportsPage = () => {
                       </TableBody>
                     </Table>
                   ) : (
-                    <p className="text-muted-foreground text-center py-8">No payment data available</p>
-                  )}
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle>Top Customers</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {(sales.topCustomers || []).length > 0 ? (
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Customer Name</TableHead>
-                          <TableHead>Total Spent</TableHead>
-                          <TableHead>Rank</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {(sales.topCustomers || []).map((customer, index) => (
-                          <TableRow key={customer.name || index}>
-                            <TableCell className="font-medium">{customer.name}</TableCell>
-                            <TableCell>{formatCurrency(customer.amount || 0)}</TableCell>
-                            <TableCell>
-                              <Badge variant={index < 3 ? 'default' : 'secondary'}>
-                                #{index + 1}
-                              </Badge>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  ) : (
-                    <p className="text-muted-foreground text-center py-8">No customer data available</p>
+                    <p className="text-muted-foreground text-center py-4">No payment data available</p>
                   )}
                 </CardContent>
               </Card>
             </div>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Recent Sales</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {(sales.items || []).length > 0 ? (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Invoice</TableHead>
+                        <TableHead>Customer</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Total</TableHead>
+                        <TableHead>Paid</TableHead>
+                        <TableHead>Due</TableHead>
+                        <TableHead>Method</TableHead>
+                        <TableHead>Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {(sales.items || []).map((item, index) => (
+                        <TableRow key={item.invoiceNumber || index}>
+                          <TableCell className="font-medium">{item.invoiceNumber || 'N/A'}</TableCell>
+                          <TableCell>{item.customerName || 'N/A'}</TableCell>
+                          <TableCell>{new Date(item.createdAt).toLocaleDateString()}</TableCell>
+                          <TableCell>{formatCurrency(parseFloat(item.totalAmount || '0'))}</TableCell>
+                          <TableCell>{formatCurrency(parseFloat(item.paidAmount || '0'))}</TableCell>
+                          <TableCell>{formatCurrency(parseFloat(item.dueAmount || '0'))}</TableCell>
+                          <TableCell className="capitalize">{(item.paymentMethod || 'N/A').toLowerCase()}</TableCell>
+                          <TableCell>
+                            <Badge variant={item.status === 'APPROVED' ? 'default' : 'secondary'}>
+                              {item.status || 'N/A'}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                ) : (
+                  <p className="text-muted-foreground text-center py-8">No sales data available for this period</p>
+                )}
+              </CardContent>
+            </Card>
           </TabsContent>
         </Tabs>
       </div>

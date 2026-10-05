@@ -12,6 +12,7 @@ import { Button } from '../components/ui/button';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import Navbar from '../components/homepage/Navbar';
 
 export const PricingPage = () => {
   const navigate = useNavigate();
@@ -118,7 +119,13 @@ export const PricingPage = () => {
       setUpgradeLoading(true);
       setUpgradeError(null);
 
-      const response = await subscriptionService.upgradeSubscription(selectedPlan.id, data.promoCode);
+      const response = await subscriptionService.upgradeSubscription(selectedPlan.id, {
+        email: data?.email,
+        billingCycle: data?.billingCycle || billingCycle.toUpperCase(),
+        paymentMethod: 'mtn',
+        transactionId: data?.paymentData?.transaction_id || data?.paymentData?.transactionId,
+        promoCode: data?.promoCode,
+      });
 
       if (response.success) {
         toast.success('Upgrade successful! Your plan has been updated.');
@@ -150,7 +157,7 @@ export const PricingPage = () => {
       setUpgradeLoading(true);
       setUpgradeError(null);
 
-      const response = await subscriptionService.downgradeSubscription(selectedPlan.id);
+      const response = await subscriptionService.downgradeSubscription(selectedPlan.id, data?.reason || '');
 
       if (response.success) {
         toast.success('Downgrade successful! Your plan has been updated.');
@@ -177,14 +184,7 @@ export const PricingPage = () => {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <div className="bg-gradient-to-r from-primary/10 to-primary/5 border-b py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h1 className="text-4xl font-bold text-foreground">Pricing & Plans</h1>
-          <p className="text-lg text-muted-foreground mt-2">
-            Choose the perfect plan for your pharmacy
-          </p>
-        </div>
-      </div>
+    <Navbar/>
 
       {/* Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -406,7 +406,7 @@ export const PricingPage = () => {
         isOpen={showUpgradeModal}
         onClose={() => {
           setShowUpgradeModal(false);
-          setUpgradeError(null);
+          navigate('/dashboard');
         }}
         onConfirm={handleUpgradeConfirm}
         plan={selectedPlan}

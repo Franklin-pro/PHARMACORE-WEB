@@ -21,10 +21,10 @@ export const authService = {
   async confirmTenantSelection(email, tenantId, tempToken) {
     try {
       // Use temp token for tenant confirmation
-      const response = await api.post('/confirm-tenant/', 
+      const response = await api.post('/select-tenant/', 
         {
           email,
-          selected_tenant_id: tenantId
+          tenantId: tenantId
         },
         {
           headers: {
@@ -43,6 +43,10 @@ export const authService = {
     const response = await api.post('/register-tenant/', data);
     return response.data;
   },
+  forgotPassword: async (email) => {
+    const response = await api.post('/forgot-password/', { email });
+    return response.data;
+  },
 
   logout: async () => {
     try {
@@ -54,6 +58,18 @@ export const authService = {
 
   changePassword: async (passwordData) => {
     const response = await api.post('/change-password/', passwordData);
+    return response.data;
+  },
+
+  // Demo accounts only: roles available in the role switcher
+  getDemoRoles: async (tenantId) => {
+    const response = await api.get('/auth/demo-roles/', { params: { tenantId } });
+    return response.data;
+  },
+
+  // Demo accounts only: switch role in the same pharmacy (returns a new login payload)
+  switchRole: async (tenantId, role) => {
+    const response = await api.post('/auth/switch-role/', { tenantId, role });
     return response.data;
   }
 };

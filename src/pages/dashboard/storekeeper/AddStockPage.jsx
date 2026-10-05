@@ -1,19 +1,19 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { DashboardLayout } from '../../../components/layout/DashboardLayout';
-import { medicineService } from '../../../services/medicine.service';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/card';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { Textarea } from '../../../components/ui/textarea';
-import { Skeleton } from '../../../components/ui/skeleton';
 import { Package, Plus, ArrowRight, ArrowLeft, Check } from 'lucide-react';
 import { toast } from 'sonner';
+import useAuthStore from '../../../store/auth.store';
 import { storekeeperService } from '../../../services/storekeeper.service';
+import { formatCurrency } from '../../../utils/currency';
 
 export const AddStockPage = () => {
-  const [loading, setLoading] = useState(false);
+  const tenantId = useAuthStore((state) => state.tenantId);
   const [submitting, setSubmitting] = useState(false);
   const [batchCounter, setBatchCounter] = useState(1);
   const [currentStep, setCurrentStep] = useState(1);
@@ -22,47 +22,45 @@ export const AddStockPage = () => {
   
   // Predefined medicine categories
   const medicineCategories = [
-    'Analgesics',
+    'Analgesics (Pain Relievers)',
     'Antibiotics',
+    'Antimalarials',
     'Antivirals',
     'Antifungals',
-    'Antiparasitics',
-    'Antihypertensives',
-    'Antidiabetics',
     'Antihistamines',
-    'Antipyretics',
     'Anti-inflammatory',
+    'Antipyretics (Fever)',
+    'Antidiabetics',
+    'Antihypertensives',
     'Cardiovascular',
-    'Gastrointestinal',
     'Respiratory',
-    'Vitamins & Supplements',
+    'Gastrointestinal',
+    'Neurological',
+    'Psychiatric',
+    'Endocrine',
     'Dermatological',
-    'Hormones',
-    'Immunosuppressants',
-    'Anticoagulants',
-    'Sedatives',
-    'Other'
+    'Ophthalmic (Eye)',
+    'Otic (Ear)',
+    'Urological',
+    'Gynecological',
+    'Pediatric',
+    'Geriatric',
+    'Oncology',
+    'Immunological',
+    'Vaccines'
   ];
   
   // Predefined units
   const medicineUnits = [
-    'Tablet',
-    'Capsule',
-    'ml (Milliliter)',
-    'mg (Milligram)',
-    'g (Gram)',
-    'Injection',
-    'Syrup',
-    'Cream',
-    'Ointment',
-    'Drops',
-    'Inhaler',
-    'Patch',
-    'Sachet',
-    'Suppository',
-    'Vial',
-    'Ampoule',
-    'Other'
+    'tablet',
+    'capsule',
+    'bottle',
+    'vial',
+    'sachet',
+    'ml',
+    'tube',
+    'strip',
+    'box'
   ];
   
   const [formData, setFormData] = useState({
@@ -90,20 +88,125 @@ export const AddStockPage = () => {
     { number: 3, title: 'Supplier Info', description: 'Supplier details' }
   ];
 
+  // Build the request body in the nested format expected by the API
+  const buildRequestBody = () => {
+    const requestBody = {
+      tenantId: tenantId,
+      medicine: {
+        brandName: formData.name,
+        genericName: formData.generic_name,
+        manufacturer: formData.manufacturer,
+        category: formData.category,
+        unit: formData.unit,
+        description: formData.description
+      },
+      stock: {
+        batchNumber: formData.batch_number,
+        quantity: parseInt(formData.quantity) || 0,
+        purchasePrice: formData.purchase_price,
+        sellingPrice: formData.selling_price,
+        manufactureDate: formData.manufacture_date,
+        expiryDate: formData.expiry_date,
+        supplierName: formData.supplier_name,
+        supplierPhone: formData.supplier_phone,
+        supplierEmail: formData.supplier_email,
+        supplierAddress: formData.supplier_address
+      }
+    };
+    
+    // Log the request body for debugging
+    console.log('Submitting request body:', JSON.stringify(requestBody, null, 2));
+    
+    return requestBody;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    // Validate required fields - ALL FIELDS REQUIRED NOW
+    if (!formData.name) {
+      toast.error('Medicine name is required');
+      setCurrentStep(1);
+      return;
+    }
+    if (!formData.category) {
+      toast.error('Please select a category');
+      setCurrentStep(1);
+      return;
+    }
+    if (!formData.unit) {
+      toast.error('Please select a unit');
+      setCurrentStep(1);
+      return;
+    }
+    if (!formData.quantity) {
+      toast.error('Quantity is required');
+      setCurrentStep(2);
+      return;
+    }
+    if (!formData.purchase_price) {
+      toast.error('Purchase price is required');
+      setCurrentStep(2);
+      return;
+    }
+    if (!formData.selling_price) {
+      toast.error('Selling price is required');
+      setCurrentStep(2);
+      return;
+    }
+    if (!formData.manufacture_date) {
+      toast.error('Manufacture date is required');
+      setCurrentStep(2);
+      return;
+    }
+    if (!formData.expiry_date) {
+      toast.error('Expiry date is required');
+      setCurrentStep(2);
+      return;
+    }
+    // Supplier fields are now required
+    if (!formData.supplier_name) {
+      toast.error('Supplier name is required');
+      setCurrentStep(3);
+      return;
+    }
+    if (!formData.supplier_phone) {
+      toast.error('Supplier phone is required');
+      setCurrentStep(3);
+      return;
+    }
+    if (!formData.supplier_email) {
+      toast.error('Supplier email is required');
+      setCurrentStep(3);
+      return;
+    }
+    if (!formData.supplier_address) {
+      toast.error('Supplier address is required');
+      setCurrentStep(3);
+      return;
+    }
+    
     setSubmitting(true);
     try {
-      await medicineService.create(formData);
+      const requestBody = buildRequestBody();
+      const response = await storekeeperService.recordMedicine(requestBody);
+      
+      console.log('API Response:', response);
+      
       toast.success('Medicine and stock added successfully');
       
       const nextCounter = batchCounter + 1;
       setBatchCounter(nextCounter);
       
       resetForm(nextCounter);
-      setCurrentStep(1); // Reset to first step
+      setCurrentStep(1);
     } catch (error) {
-      toast.error(error.response?.data?.error || 'Failed to add medicine and stock');
+      console.error('Error:', error);
+      const errorMsg = error.response?.data?.error || 
+                       error.response?.data?.message ||
+                       error.message ||
+                       'Failed to add medicine and stock';
+      toast.error(errorMsg);
     } finally {
       setSubmitting(false);
     }
@@ -156,7 +259,7 @@ export const AddStockPage = () => {
   };
 
   const nextStep = () => {
-    if (currentStep < 3) {
+    if (currentStep < steps.length) {
       setCurrentStep(currentStep + 1);
     }
   };
@@ -173,7 +276,65 @@ export const AddStockPage = () => {
         toast.error('Medicine name is required');
         return false;
       }
+      if (!formData.category) {
+        toast.error('Please select a category');
+        return false;
+      }
+      if (!formData.unit) {
+        toast.error('Please select a unit');
+        return false;
+      }
+      return true;
     }
+    
+    if (currentStep === 2) {
+      if (!formData.quantity) {
+        toast.error('Quantity is required');
+        return false;
+      }
+      if (!formData.purchase_price) {
+        toast.error('Purchase price is required');
+        return false;
+      }
+      if (!formData.selling_price) {
+        toast.error('Selling price is required');
+        return false;
+      }
+      if (!formData.manufacture_date) {
+        toast.error('Manufacture date is required');
+        return false;
+      }
+      if (!formData.expiry_date) {
+        toast.error('Expiry date is required');
+        return false;
+      }
+      if (new Date(formData.expiry_date) <= new Date(formData.manufacture_date)) {
+        toast.error('Expiry date must be after manufacture date');
+        return false;
+      }
+      return true;
+    }
+    
+    if (currentStep === 3) {
+      if (!formData.supplier_name) {
+        toast.error('Supplier name is required');
+        return false;
+      }
+      if (!formData.supplier_phone) {
+        toast.error('Supplier phone is required');
+        return false;
+      }
+      if (!formData.supplier_email) {
+        toast.error('Supplier email is required');
+        return false;
+      }
+      if (!formData.supplier_address) {
+        toast.error('Supplier address is required');
+        return false;
+      }
+      return true;
+    }
+    
     return true;
   };
 
@@ -192,7 +353,7 @@ export const AddStockPage = () => {
         </div>
 
         {/* Progress Steps */}
-        <div className="flex items-center justify-between max-w-3xl mx-auto">
+        <div className="flex items-center justify-between max-w-4xl mx-auto">
           {steps.map((step, index) => (
             <div key={step.number} className="flex items-center flex-1">
               <div className="flex flex-col items-center flex-1">
@@ -269,7 +430,7 @@ export const AddStockPage = () => {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <Label>Category</Label>
+                      <Label>Category *</Label>
                       {showCustomCategory ? (
                         <div className="space-y-2">
                           <Input
@@ -313,7 +474,7 @@ export const AddStockPage = () => {
                       )}
                     </div>
                     <div>
-                      <Label>Unit</Label>
+                      <Label>Unit *</Label>
                       {showCustomUnit ? (
                         <div className="space-y-2">
                           <Input
@@ -380,12 +541,25 @@ export const AddStockPage = () => {
                         value={formData.batch_number}
                         readOnly
                         className="bg-gray-50 dark:bg-gray-900"
-                        placeholder="Auto-generated"
                       />
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Auto-generated sequentially</p>
+                      <p className="text-xs text-gray-500 mt-1">Auto-generated sequentially</p>
                     </div>
                     <div>
-                      <Label>Purchase Price</Label>
+                      <Label>Quantity *</Label>
+                      <Input
+                        type="number"
+                        value={formData.quantity}
+                        onChange={(e) => setFormData({...formData, quantity: e.target.value})}
+                        placeholder="Enter quantity"
+                        min="1"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label>Purchase Price *</Label>
                       <Input
                         type="number"
                         step="0.01"
@@ -393,13 +567,11 @@ export const AddStockPage = () => {
                         onChange={(e) => setFormData({...formData, purchase_price: e.target.value})}
                         placeholder="0.00"
                         min="0"
+                        required
                       />
                     </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <Label>Selling Price</Label>
+                      <Label>Selling Price *</Label>
                       <Input
                         type="number"
                         step="0.01"
@@ -407,105 +579,146 @@ export const AddStockPage = () => {
                         onChange={(e) => setFormData({...formData, selling_price: e.target.value})}
                         placeholder="0.00"
                         min="0"
-                      />
-                    </div>
-                    <div>
-                      <Label>Quantity</Label>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={formData.quantity}
-                        onChange={(e) => setFormData({...formData, quantity: e.target.value})}
-                        placeholder="Enter quantity"
-                        min="0"
+                        required
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <Label>Manufacture Date</Label>
+                      <Label>Manufacture Date *</Label>
                       <Input
                         type="date"
                         value={formData.manufacture_date}
                         onChange={(e) => setFormData({...formData, manufacture_date: e.target.value})}
+                        required
                       />
                     </div>
                     <div>
-                      <Label>Expiry Date</Label>
+                      <Label>Expiry Date *</Label>
                       <Input
                         type="date"
                         value={formData.expiry_date}
                         onChange={(e) => setFormData({...formData, expiry_date: e.target.value})}
+                        required
                       />
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* Step 3: Supplier Information */}
+              {/* Step 3: Supplier Information - ALL FIELDS REQUIRED NOW */}
               {currentStep === 3 && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <Label>Supplier Name</Label>
+                      <Label>Supplier Name *</Label>
                       <Input
                         value={formData.supplier_name}
                         onChange={(e) => setFormData({...formData, supplier_name: e.target.value})}
                         placeholder="Supplier name"
+                        required
                       />
                     </div>
                     <div>
-                      <Label>Supplier Phone</Label>
+                      <Label>Supplier Phone *</Label>
                       <Input
                         value={formData.supplier_phone}
                         onChange={(e) => setFormData({...formData, supplier_phone: e.target.value})}
                         placeholder="Contact number"
+                        required
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <Label>Supplier Email</Label>
+                      <Label>Supplier Email *</Label>
                       <Input
                         type="email"
                         value={formData.supplier_email}
                         onChange={(e) => setFormData({...formData, supplier_email: e.target.value})}
                         placeholder="supplier@example.com"
+                        required
                       />
                     </div>
                     <div>
-                      <Label>Supplier Address</Label>
+                      <Label>Supplier Address *</Label>
                       <Input
                         value={formData.supplier_address}
                         onChange={(e) => setFormData({...formData, supplier_address: e.target.value})}
                         placeholder="Address"
+                        required
                       />
                     </div>
                   </div>
 
-                  {/* Summary Preview */}
-                  <div className="mt-6 p-4 bg-gray-50 rounded-lg">
-                    <h4 className="font-semibold mb-3">Summary</h4>
-                    <div className="grid grid-cols-2 gap-2 text-sm">
-                      <div className="text-gray-600">Medicine:</div>
-                      <div className="font-medium">{formData.name || '-'}</div>
-                      
-                      <div className="text-gray-600">Category:</div>
-                      <div className="font-medium">{formData.category || '-'}</div>
-                      
-                      <div className="text-gray-600">Unit:</div>
-                      <div className="font-medium">{formData.unit || '-'}</div>
-                      
-                      <div className="text-gray-600">Batch:</div>
-                      <div className="font-medium">{formData.batch_number}</div>
-                      
-                      <div className="text-gray-600">Quantity:</div>
-                      <div className="font-medium">{formData.quantity || '-'}</div>
-                      
-                      <div className="text-gray-600">Selling Price:</div>
-                      <div className="font-medium">{formData.selling_price || '-'}</div>
+                  {/* Summary Card */}
+                  <div className="mt-6 p-4 bg-gray-50 dark:bg-gray-900 rounded-lg">
+                    <h3 className="font-semibold mb-3">Summary</h3>
+                    <div className="space-y-2 text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Medicine:</span>
+                        <span className="font-medium">{formData.name || '-'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Generic Name:</span>
+                        <span>{formData.generic_name || '-'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Manufacturer:</span>
+                        <span>{formData.manufacturer || '-'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Category:</span>
+                        <span>{formData.category || '-'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Unit:</span>
+                        <span>{formData.unit || '-'}</span>
+                      </div>
+                      <div className="border-t my-2"></div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Batch Number:</span>
+                        <span>{formData.batch_number}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Quantity:</span>
+                        <span>{formData.quantity || '0'} units</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Purchase Price:</span>
+                        <span>{formatCurrency(formData.purchase_price || '0')}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Selling Price:</span>
+                        <span>{formatCurrency(formData.selling_price || '0')}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Manufacture Date:</span>
+                        <span>{formData.manufacture_date || '-'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Expiry Date:</span>
+                        <span>{formData.expiry_date || '-'}</span>
+                      </div>
+                      <div className="border-t my-2"></div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Supplier Name:</span>
+                        <span className="font-medium">{formData.supplier_name || '-'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Supplier Phone:</span>
+                        <span>{formData.supplier_phone || '-'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Supplier Email:</span>
+                        <span>{formData.supplier_email || '-'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Supplier Address:</span>
+                        <span>{formData.supplier_address || '-'}</span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -525,11 +738,12 @@ export const AddStockPage = () => {
                   </Button>
                 )}
                 
-                {currentStep < 3 ? (
+                {currentStep < steps.length ? (
                   <Button
                     type="button"
                     onClick={handleNext}
                     className="flex-1"
+                    disabled={submitting}
                   >
                     Next
                     <ArrowRight className="ml-2 h-4 w-4" />

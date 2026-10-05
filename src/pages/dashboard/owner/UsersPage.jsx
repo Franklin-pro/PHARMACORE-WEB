@@ -12,15 +12,18 @@ import { EmptyState } from '../../../components/ui/empty-state';
 import { Users, UserPlus, Search, Edit, Trash2, Shield } from 'lucide-react';
 import { toast } from 'sonner';
 import { ownerService } from '../../../services/owner.service';
+import { useAuth } from '../../../hooks/useAuth';
 
 export const UsersPage = () => {
+  const { tenantId } = useAuth();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
-    name: '', email: '', password: '', role: 'CASHIER'
+    name: '', email: '', role: 'CASHIER', department: 'RETAIL'
   });
 
   useEffect(() => {
@@ -42,26 +45,41 @@ export const UsersPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSubmitting(true);
     try {
       if (editingUser) {
         await ownerService.updateUser(editingUser.id, formData);
         toast.success('User updated successfully');
+        setDialogOpen(false);
+        resetForm();
+        loadUsers();
       } else {
-        await ownerService.createUser(formData);
-        toast.success('User created successfully');
+        const response = await ownerService.createUser({
+          name: formData.name,
+          email: formData.email,
+          role: formData.role,
+          department: formData.department,
+          department_type: formData.department,
+          pharmacyType: formData.department,
+          tenantId
+        });
+        if (response) {
+          toast.success('User created successfully');
+          setDialogOpen(false);
+          resetForm();
+          loadUsers();
+        }
       }
-      setDialogOpen(false);
-      resetForm();
-      loadUsers();
     } catch (error) {
-      toast.error('Operation failed');
+      toast.error(error.response?.data?.error || error.response?.data?.detail || 'Operation failed');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleDelete = async (id) => {
     if (confirm('Are you sure you want to delete this user?')) {
       try {
-        // Check if ownerService has a deleteUser method, otherwise show error
         if (ownerService.deleteUser) {
           await ownerService.deleteUser(id);
         } else {
@@ -81,14 +99,19 @@ export const UsersPage = () => {
     setFormData({
       name: user.name,
       email: user.email,
-      password: '',
-      role: user.role
+      role: user.role,
+      department:
+        user.department ||
+        user.department_type ||
+        user.departmentType ||
+        user.pharmacyType ||
+        'RETAIL'
     });
     setDialogOpen(true);
   };
 
   const resetForm = () => {
-    setFormData({ name: '', email: '', password: '', role: 'CASHIER' });
+    setFormData({ name: '', email: '', role: 'CASHIER', department: 'RETAIL' });
     setEditingUser(null);
   };
 
@@ -137,15 +160,6 @@ export const UsersPage = () => {
                   />
                 </div>
                 <div>
-                  <Label>Password {editingUser && '(leave blank to keep current)'}</Label>
-                  <Input
-                    type="password"
-                    value={formData.password}
-                    onChange={(e) => setFormData({...formData, password: e.target.value})}
-                    required={!editingUser}
-                  />
-                </div>
-                <div>
                   <Label>Role</Label>
                   <Select value={formData.role} onValueChange={(value) => setFormData({...formData, role: value})}>
                     <SelectTrigger>
@@ -155,12 +169,25 @@ export const UsersPage = () => {
                       <SelectItem value="OWNER">Owner</SelectItem>
                       <SelectItem value="ACCOUNTANT">Accountant</SelectItem>
                       <SelectItem value="CASHIER">Cashier</SelectItem>
+                      <SelectItem value="PHARMACIST">Pharmacist</SelectItem>
                       <SelectItem value="STORE_KEEPER">Store Keeper</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
-                <Button type="submit" className="w-full">
-                  {editingUser ? 'Update' : 'Create'} User
+                <div>
+                  <Label>Department</Label>
+                  <Select value={formData.department} onValueChange={(value) => setFormData({ ...formData, department: value })}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="WHOLESALE">Wholesale</SelectItem>
+                      <SelectItem value="RETAIL">Retail</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button type="submit" className="w-full" disabled={submitting}>
+                  {submitting ? (editingUser ? 'Updating...' : 'Creating...') : (editingUser ? 'Update' : 'Create') + ' User'}
                 </Button>
               </form>
             </DialogContent>
@@ -242,6 +269,7 @@ export const UsersPage = () => {
                     <TableHead>Name</TableHead>
                     <TableHead>Email</TableHead>
                     <TableHead>User Role</TableHead>
+                    <TableHead>Department</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -255,6 +283,9 @@ export const UsersPage = () => {
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
                           {user.role}
                         </span>
+                      </TableCell>
+                      <TableCell>
+                        {user.department || user.department_type || user.departmentType || user.pharmacyType || '-'}
                       </TableCell>
                       <TableCell>
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">

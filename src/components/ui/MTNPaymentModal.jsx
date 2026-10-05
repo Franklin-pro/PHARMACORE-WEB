@@ -55,7 +55,6 @@ export const MTNPaymentModal = ({ isOpen, onClose, plan, billingCycle = 'MONTHLY
     setError('');
 
     try {
-      console.log('Initiating payment...', { planId: plan.id, billingCycle, phoneNumber, email: tenantEmail });
       const response = await subscriptionPaymentService.initiatePayment(
         plan.id,
         billingCycle,
@@ -63,14 +62,12 @@ export const MTNPaymentModal = ({ isOpen, onClose, plan, billingCycle = 'MONTHLY
         tenantEmail
       );
 
-      console.log('Payment response:', response);
-
       if (response.success) {
-        setTransactionId(response.data.transaction_id);
+        setTransactionId(response.data.invoiceId);
         setStep('processing');
         setCountdown(120);
         // Start auto-verification
-        startAutoVerification(response.data.transaction_id);
+        startAutoVerification(response.data.invoiceId);
       } else {
         setError(response.message || 'Failed to initiate payment');
         setStep('phone');
@@ -84,19 +81,24 @@ export const MTNPaymentModal = ({ isOpen, onClose, plan, billingCycle = 'MONTHLY
     }
   };
 
+  const getPaymentStatus = (response) => {
+    return response?.data?.status || response?.status || response?.payment_status;
+  };
+
   const startAutoVerification = (txnId) => {
     const interval = setInterval(async () => {
       try {
-        const response = await subscriptionPaymentService.verifyPayment(txnId, plan.id);
-        
-        if (response.success && response.data.status === 'COMPLETED') {
+        const response = await subscriptionPaymentService.verifyPayment(txnId);
+        const status = getPaymentStatus(response);
+
+        if (response.success && status === 'COMPLETED') {
           clearInterval(interval);
           setStep('success');
           setTimeout(() => {
             onSuccess?.(response.data);
             onClose();
           }, 2000);
-        } else if (response.data.status === 'FAILED') {
+        } else if (status === 'FAILED') {
           clearInterval(interval);
           setError('Payment failed. Please try again.');
           setStep('error');
@@ -115,15 +117,16 @@ export const MTNPaymentModal = ({ isOpen, onClose, plan, billingCycle = 'MONTHLY
     setError('');
 
     try {
-      const response = await subscriptionPaymentService.verifyPayment(transactionId, plan.id);
+      const response = await subscriptionPaymentService.verifyPayment(transactionId);
+      const status = getPaymentStatus(response);
 
-      if (response.success && response.data.status === 'COMPLETED') {
+      if (response.success && status === 'COMPLETED') {
         setStep('success');
         setTimeout(() => {
           onSuccess?.(response.data);
           onClose();
         }, 2000);
-      } else if (response.data.status === 'FAILED') {
+      } else if (status === 'FAILED') {
         setError('Payment failed. Please try again.');
         setStep('error');
       } else {

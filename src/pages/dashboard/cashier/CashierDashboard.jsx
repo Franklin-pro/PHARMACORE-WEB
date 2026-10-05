@@ -46,7 +46,7 @@ import useAuthStore from '../../../store/auth.store';
 import { Navigate, useNavigate } from 'react-router-dom';
 
 export const CashierDashboard = () => {
-  const { formatCurrency } = useCurrency();
+  const { currency, resolveCurrencyFromApi } = useCurrency();
   const { user, getCurrentUser } = useAuthStore();
   const [stats, setStats] = useState({
     todaySales: 0,
@@ -74,180 +74,206 @@ export const CashierDashboard = () => {
     loadDashboardData();
   }, []);
 
-  const loadDashboardData = async () => {
-    try {
-      setLoading(true);
-      
-      // Get current user from auth store
-      const currentUser = getCurrentUser();
-      const currentUserId = currentUser?.id || user?.id;
-  
-      const [requestsRes, medicinesRes, salesRes] = await Promise.all([
-        cashierService.getPendingRequests(),
-        cashierService.getMedicines({ page: 1, limit: 100 }),
-        cashierService.getSalesList()
-      ]);
-  
-      // Process requests
-      let requests = [];
-      if (requestsRes?.data && Array.isArray(requestsRes.data)) {
-        requests = requestsRes.data;
-      } else if (Array.isArray(requestsRes)) {
-        requests = requestsRes;
-      }
-      
-      const formattedRequests = requests
-        .filter(request => {
-          return request.cashier_id === currentUserId;
-        })
-        .map(request => ({
-          id: request.id,
-          medicine: request.Medicine?.name || request.medicine_name || 'Unknown Medicine',
-          medicineId: request.medicine_id,
-          quantity: request.quantity || 0,
-          priority: getPriorityFromNotes(request.notes),
-          status: request.status || 'PENDING',
-          requestDate: formatDate(request.createdAt),
-          reason: request.notes,
-          approvedBy: request.approved_by,
-          approvedAt: formatDate(request.approved_at),
-          totalValue: (request.quantity || 0) * (parseFloat(request.unit_price) || 0)
-        }));
+const loadDashboardData = async () => {
+  try {
+    setLoading(true);
+    
+    // Get current user from auth store
+    const currentUser = getCurrentUser();
+    const currentUserId = currentUser?.id || user?.id;
 
-  
-      // Process medicines - CRITICAL FIX: Properly parse prices
-      let medicines = [];
-      if (medicinesRes?.success && Array.isArray(medicinesRes.data)) {
-        medicines = medicinesRes.data;
-      } else if (Array.isArray(medicinesRes)) {
-        medicines = medicinesRes;
-      } else if (Array.isArray(medicinesRes?.data)) {
-        medicines = medicinesRes.data;
-      } else if (medicinesRes?.results && Array.isArray(medicinesRes.results)) {
-        medicines = medicinesRes.results;
+    const [requestsRes, medicinesRes, salesRes, stockRes] = await Promise.all([
+      cashierService.getPendingRequests(),
+      cashierService.getMedicines({ page: 1, limit: 100 }),
+      cashierService.getSalesList(),
+      cashierService.getStockAlerts({ page: 1, limit: 100 })
+    ]);
+
+    resolveCurrencyFromApi(salesRes, 'RWF');
+    // Process requests
+    let requests = [];
+    if (requestsRes?.data && Array.isArray(requestsRes.data)) {
+      requests = requestsRes.data;
+    } else if (Array.isArray(requestsRes)) {
+      requests = requestsRes;
+    }
+    
+    const formattedRequests = requests
+      .filter(request => {
+        return request.cashier_id === currentUserId;
+      })
+      .map(request => ({
+        id: request.id,
+        medicine: request.Medicine?.name || request.medicine_name || 'Unknown Medicine',
+        medicineId: request.medicine_id,
+        quantity: request.quantity || 0,
+        priority: getPriorityFromNotes(request.notes),
+        status: request.status || 'PENDING',
+        requestDate: formatDate(request.createdAt),
+        reason: request.notes,
+        approvedBy: request.approved_by,
+        approvedAt: formatDate(request.approved_at),
+        totalValue: (request.quantity || 0) * (parseFloat(request.unit_price) || 0)
+      }));
+
+    // Process medicines
+    let medicines = [];
+    if (medicinesRes?.success && Array.isArray(medicinesRes.data)) {
+      medicines = medicinesRes.data;
+    } else if (Array.isArray(medicinesRes)) {
+      medicines = medicinesRes;
+    } else if (Array.isArray(medicinesRes?.data)) {
+      medicines = medicinesRes.data;
+    } else if (medicinesRes?.results && Array.isArray(medicinesRes.results)) {
+      medicines = medicinesRes.results;
+    }
+
+    // Process stock alerts
+    let stockAlerts = [];
+    if (stockRes?.success && Array.isArray(stockRes.data)) {
+      stockAlerts = stockRes.data;
+    } else if (Array.isArray(stockRes)) {
+      stockAlerts = stockRes;
+    } else if (Array.isArray(stockRes?.data)) {
+      stockAlerts = stockRes.data;
+    } else if (stockRes?.results && Array.isArray(stockRes.results)) {
+      stockAlerts = stockRes.results;
+    }
+
+    const formattedMedicines = medicines.map(medicine => {
+      // Parse price as float, handling both string and number formats
+      let price = 0;
+      if (medicine.selling_price) {
+        price = parseFloat(medicine.selling_price);
+      } else if (medicine.price) {
+        price = parseFloat(medicine.price);
+      } else if (medicine.averagePrice) {
+        price = parseFloat(medicine.averagePrice);
+      } else if (medicine.unit_price) {
+        price = parseFloat(medicine.unit_price);
       }
-  
-      const formattedMedicines = medicines.map(medicine => {
-        // CRITICAL FIX: Parse price as float, handling both string and number formats
-        let price = 0;
-        if (medicine.selling_price) {
-          price = parseFloat(medicine.selling_price);
-        } else if (medicine.price) {
-          price = parseFloat(medicine.price);
-        } else if (medicine.averagePrice) {
-          price = parseFloat(medicine.averagePrice);
-        } else if (medicine.unit_price) {
-          price = parseFloat(medicine.unit_price);
-        }
-        
-        // Ensure price is a valid number
-        price = isNaN(price) ? 0 : price;
-        
-        // Calculate quantity - handle both quantity and totalStock
-        let quantity = 0;
-        if (medicine.quantity !== undefined) {
-          quantity = parseInt(medicine.quantity) || 0;
-        } else if (medicine.totalStock !== undefined) {
-          quantity = parseInt(medicine.totalStock) || 0;
-        } else if (medicine.stock_quantity !== undefined) {
-          quantity = parseInt(medicine.stock_quantity) || 0;
-        }
-        
-        // If there are batches, calculate total from batches
-        if (medicine.batches && Array.isArray(medicine.batches) && medicine.batches.length > 0) {
-          const batchQuantity = medicine.batches.reduce((sum, batch) => {
-            return sum + (parseInt(batch.quantity) || 0);
-          }, 0);
-          if (batchQuantity > 0) quantity = batchQuantity;
-        }
-        
-        return {
-          id: medicine.id,
-          name: medicine.name || medicine.brandName || 'Unknown Medicine',
-          brandName: medicine.brandName,
-          generic_name: medicine.generic_name || medicine.genericName || '-',
-          genericName: medicine.genericName,
-          category: medicine.category || 'Uncategorized',
-          quantity: quantity,
-          totalStock: quantity,
-          // CRITICAL FIX: Set selling_price as a number
-          selling_price: price,
-          price: price,
-          averagePrice: medicine.averagePrice,
-          unit: medicine.unit || 'N/A',
-          has_stock: quantity > 0,
-          low_stock: quantity > 0 && quantity < 10,
-          critical_stock: quantity > 0 && quantity < 5,
-          // Include batches if available
-          batches: medicine.batches || []
-        };
-      });
       
-      // Process sales data
-      let salesData = [];
-      if (salesRes?.data && Array.isArray(salesRes.data)) {
-        salesData = salesRes.data;
-      } else if (Array.isArray(salesRes)) {
-        salesData = salesRes;
-      } else if (salesRes?.results && Array.isArray(salesRes.results)) {
-        salesData = salesRes.results;
+      // Ensure price is a valid number
+      price = isNaN(price) ? 0 : price;
+      
+      // Calculate quantity - handle both quantity and totalStock
+      let quantity = 0;
+      if (medicine.quantity !== undefined) {
+        quantity = parseInt(medicine.quantity) || 0;
+      } else if (medicine.totalStock !== undefined) {
+        quantity = parseInt(medicine.totalStock) || 0;
+      } else if (medicine.stock_quantity !== undefined) {
+        quantity = parseInt(medicine.stock_quantity) || 0;
       }
-  
-      // Calculate today's date
-      const today = new Date().toISOString().split('T')[0];
       
-      // Filter today's sales
-      const todaySales = salesData.filter(sale => {
-        if (!sale?.createdAt && !sale?.created_at && !sale?.sale_date) return false;
-        const dateStr = sale.createdAt || sale.created_at || sale.sale_date;
-        const saleDate = new Date(dateStr).toISOString().split('T')[0];
-        return saleDate === today;
-      });
-  
-      // Calculate statistics
-      const todaySalesTotal = todaySales.reduce((sum, sale) => {
-        const amount = parseFloat(sale.final_amount || sale.total_amount || sale.amount || 0);
-        return sum + (isNaN(amount) ? 0 : amount);
-      }, 0);
-      
-      const todayTransactions = todaySales.length;
-      
-      // Get unique customers today
-      const uniqueCustomers = new Set(
-        todaySales
-          .map(sale => sale.customer_name || sale.customer_id || sale.customer?.name)
-          .filter(name => name && name.trim() !== '')
+      // Check if this medicine has a stock alert
+      const hasStockAlert = stockAlerts.some(alert => 
+        alert.medicine_id === medicine.id || 
+        alert.medicineId === medicine.id ||
+        alert.Medicine?.id === medicine.id
       );
       
-      // Calculate average sale
-      const averageSale = todayTransactions > 0 ? todaySalesTotal / todayTransactions : 0;
+      // If there are batches, calculate total from batches
+      if (medicine.batches && Array.isArray(medicine.batches) && medicine.batches.length > 0) {
+        const batchQuantity = medicine.batches.reduce((sum, batch) => {
+          return sum + (parseInt(batch.quantity) || 0);
+        }, 0);
+        if (batchQuantity > 0) quantity = batchQuantity;
+      }
       
-      // Calculate pending requests (from your own requests)
-      const pendingRequests = formattedRequests.filter(r => r.status === 'PENDING').length;
-  
-      // Count available medicines with stock
-      const availableMedicinesCount = formattedMedicines.filter(m => m.has_stock).length;
-  
-      // Set statistics
-      setMedicineRequests(formattedRequests);
-      setAvailableMedicines(formattedMedicines);
-      setStats({
-        todaySales: todaySalesTotal,
-        todayTransactions: todayTransactions,
-        availableMedicines: availableMedicinesCount,
-        pendingRequests: pendingRequests,
-        averageSale: averageSale,
-        totalCustomers: uniqueCustomers.size
-      });
-  
-    } catch (error) {
-      console.error('Failed to load dashboard data:', error);
-      console.error('Error details:', error.response?.data || error.message);
-      toast.error('Failed to load dashboard data');
-    } finally {
-      setLoading(false);
+      return {
+        id: medicine.id,
+        name: medicine.name || medicine.brandName || 'Unknown Medicine',
+        brandName: medicine.brandName,
+        generic_name: medicine.generic_name || medicine.genericName || '-',
+        genericName: medicine.genericName,
+        category: medicine.category || 'Uncategorized',
+        quantity: quantity,
+        totalStock: quantity,
+        selling_price: price,
+        price: price,
+        averagePrice: medicine.averagePrice,
+        unit: medicine.unit || 'N/A',
+        has_stock: quantity > 0,
+        low_stock: quantity > 0 && quantity < 10,
+        critical_stock: quantity > 0 && quantity < 5,
+        has_alert: hasStockAlert, // Flag for medicines with active alerts
+        batches: medicine.batches || []
+      };
+    });
+    
+    // Process sales data
+    let salesData = [];
+    if (salesRes?.data && Array.isArray(salesRes.data)) {
+      salesData = salesRes.data;
+    } else if (Array.isArray(salesRes)) {
+      salesData = salesRes;
+    } else if (salesRes?.results && Array.isArray(salesRes.results)) {
+      salesData = salesRes.results;
     }
-  };
+
+    // Calculate today's date
+    const today = new Date().toISOString().split('T')[0];
+    
+    // Filter today's sales
+    const todaySales = salesData.filter(sale => {
+      if (!sale?.createdAt && !sale?.created_at && !sale?.sale_date) return false;
+      const dateStr = sale.createdAt || sale.created_at || sale.sale_date;
+      const saleDate = new Date(dateStr).toISOString().split('T')[0];
+      return saleDate === today;
+    });
+
+    // Calculate statistics
+    const todaySalesTotal = todaySales.reduce((sum, sale) => {
+      const amount = parseFloat(sale.final_amount || sale.total_amount || sale.amount || 0);
+      return sum + (isNaN(amount) ? 0 : amount);
+    }, 0);
+    
+    const todayTransactions = todaySales.length;
+    
+    // Get unique customers today
+    const uniqueCustomers = new Set(
+      todaySales
+        .map(sale => sale.customer_name || sale.customer_id || sale.customer?.name)
+        .filter(name => name && name.trim() !== '')
+    );
+    
+    // Calculate average sale
+    const averageSale = todayTransactions > 0 ? todaySalesTotal / todayTransactions : 0;
+    
+    // Calculate pending requests (from your own requests)
+    const pendingRequests = formattedRequests.filter(r => r.status === 'PENDING').length;
+
+    // Count available medicines with stock
+    const availableMedicinesCount = formattedMedicines.filter(m => m.has_stock).length;
+
+    // Count active stock alerts
+    const activeStockAlerts = stockAlerts.filter(alert => alert.status === 'ACTIVE' || !alert.status).length;
+
+    // Set statistics
+    setMedicineRequests(formattedRequests);
+    setAvailableMedicines(formattedMedicines);
+    setStats({
+      todaySales: todaySalesTotal,
+      todayTransactions: todayTransactions,
+      availableMedicines: availableMedicinesCount,
+      pendingRequests: pendingRequests,
+      averageSale: averageSale,
+      totalCustomers: uniqueCustomers.size,
+      activeStockAlerts: activeStockAlerts // Add this to your stats state if needed
+    });
+
+    // Optionally store stock alerts in a separate state if you want to display them
+    // setStockAlerts(stockAlerts);
+
+  } catch (error) {
+    console.error('Failed to load dashboard data:', error);
+    console.error('Error details:', error.response?.data || error.message);
+    toast.error('Failed to load dashboard data');
+  } finally {
+    setLoading(false);
+  }
+};
 
   const getPriorityFromNotes = (notes) => {
     if (!notes) return 'MEDIUM';
@@ -457,7 +483,7 @@ export const CashierDashboard = () => {
                 <div>
                   <p className="text-xs sm:text-sm font-medium text-muted-foreground">Today's Sales</p>
                   <h3 className="text-xl sm:text-2xl xl:text-3xl font-bold mt-1 sm:mt-2">
-                    {formatCurrency(stats.todaySales)}
+                   {currency} {stats.todaySales}
                   </h3>
                   <div className="flex items-center gap-1 sm:gap-2 mt-1">
                     <TrendingUp className="h-3 w-3 sm:h-4 sm:w-4 text-green-600" />
@@ -519,7 +545,7 @@ export const CashierDashboard = () => {
                 <div>
                   <p className="text-xs sm:text-sm font-medium text-muted-foreground">Average Sale</p>
                   <h3 className="text-lg sm:text-xl xl:text-2xl font-bold mt-1 sm:mt-2">
-                    {formatCurrency(stats.averageSale)}
+                   {currency} {stats.averageSale}
                   </h3>
                   <p className="text-xs sm:text-sm text-muted-foreground mt-1">Per transaction</p>
                 </div>
@@ -604,7 +630,7 @@ export const CashierDashboard = () => {
                                   {medicine.quantity} units left
                                 </Badge>
                                 <div className="text-xs sm:text-sm text-gray-600 mt-1">
-                                  {formatCurrency(medicine.selling_price)} each
+                                 {currency} {medicine.selling_price} each
                                 </div>
                               </div>
                             </div>
@@ -697,13 +723,13 @@ export const CashierDashboard = () => {
                                       </div>
                                     </TableCell>
                                     <TableCell className="font-semibold text-sm sm:text-base">
-                                      {formatCurrency(medicine.selling_price)}
+                                     {currency} {medicine.selling_price}
                                     </TableCell>
                                     <TableCell className="text-right">
                                       <Button
                                         size="sm"
                                         onClick={() => {
-                                          navigate('/cashier/sales')
+                                          navigate('/dashboard/cashier/new-sale')
                                         }}
                                         className="gap-1 text-xs sm:text-sm"
                                       >
@@ -809,7 +835,7 @@ export const CashierDashboard = () => {
                                         </div>
                                         <div>
                                           <span className="text-gray-500">Value:</span>
-                                          <span className="font-medium ml-1 sm:ml-2">{formatCurrency(request.totalValue)}</span>
+                                          <span className="font-medium ml-1 sm:ml-2">{currency} {request.totalValue}</span>
                                         </div>
                                         <div>
                                           <span className="text-gray-500">Requested:</span>
@@ -966,7 +992,7 @@ export const CashierDashboard = () => {
                                 </div>
                               </div>
                               <div className="text-right">
-                                <div className="font-semibold text-sm">{formatCurrency(medicine.selling_price)}</div>
+                                <div className="font-semibold text-sm">{currency} {medicine.selling_price}</div>
                                 <Button
                                   size="sm"
                                   onClick={() => navigate(`/cashier/new-sale`)}
@@ -1057,7 +1083,7 @@ export const CashierDashboard = () => {
                                 </div>
                                 <div>
                                   <span>Value: </span>
-                                  <span className="font-medium">{formatCurrency(request.totalValue)}</span>
+                                  <span className="font-medium">{currency} {request.totalValue}</span>
                                 </div>
                                 <div className="col-span-2">
                                   <span>Requested: </span>

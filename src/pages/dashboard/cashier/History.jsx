@@ -3,7 +3,7 @@ import { DashboardLayout } from "../../../components/layout/DashboardLayout"
 import { cashierService } from '../../../services/cashier.service'
 import { cn } from "../../../utils/cn"
 import { format } from 'date-fns'
-import { formatCurrency } from '../../../utils/currency'
+import { useCurrency } from '../../../hooks/useCurrency'
 import { 
   Table, 
   TableBody, 
@@ -35,19 +35,23 @@ import {
   Package,
   Truck,
   RefreshCw,
-  CheckSquare
+  CheckSquare,
+  Building,
+  Smartphone
 } from 'lucide-react'
 
 // Status Badge Component
 const StatusBadge = ({ status, type = 'sale' }) => {
   const statusConfig = {
     sale: {
+      APPROVED: { color: 'bg-green-100 text-green-800', icon: CheckCircle },
       COMPLETED: { color: 'bg-green-100 text-green-800', icon: CheckCircle },
       PENDING: { color: 'bg-yellow-100 text-yellow-800', icon: Clock },
       CANCELLED: { color: 'bg-red-100 text-red-800', icon: AlertCircle }
     },
     payment: {
       PAID: { color: 'bg-green-100 text-green-800', icon: CheckCircle },
+      FULL: { color: 'bg-green-100 text-green-800', icon: CheckCircle },
       PARTIAL: { color: 'bg-blue-100 text-blue-800', icon: Wallet },
       UNPAID: { color: 'bg-red-100 text-red-800', icon: AlertTriangle }
     },
@@ -93,6 +97,7 @@ const NotificationIcon = ({ type, isRead }) => {
 }
 
 function HistoryCashier() {
+  const { currency, resolveCurrencyFromApi } = useCurrency()
   const [historyData, setHistoryData] = useState({
     notifications: [],
     sales: [],
@@ -117,6 +122,7 @@ function HistoryCashier() {
         cashierService.getHistoryPartialPayments(),
         cashierService.getHistoryStockRequests()
       ])
+      resolveCurrencyFromApi(sales, 'RWF')
       
       setHistoryData({
         notifications: summary?.results?.notifications || [],
@@ -138,18 +144,29 @@ function HistoryCashier() {
     getHistory()
   }, [])
 
+  // Helper function to check if sale is completed
+  const isSaleCompleted = (sale) => {
+    return sale.status === 'APPROVED' || sale.status === 'COMPLETED';
+  }
+
+  // Helper function to check if sale is partial payment
+  const isSalePartial = (sale) => {
+    return sale.paymentOption === 'PARTIAL' || 
+           (parseFloat(sale.dueAmount) > 0 && parseFloat(sale.paidAmount) < parseFloat(sale.totalAmount));
+  }
+
   // Filter and memoize data
   const filteredSales = useMemo(() => {
     const salesArray = historyData.sales || []
     return salesArray.filter(sale => {
       const matchesSearch = searchTerm ? 
-        (sale.customer_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        sale.invoice_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        sale.customer_phone?.includes(searchTerm)) : true
+        (sale.customerName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        sale.invoiceNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        sale.customerPhone?.includes(searchTerm)) : true
       
       const matchesTab = activeTab === 'all' ? true : 
-        activeTab === 'completed' ? sale.status === 'COMPLETED' :
-        activeTab === 'partial' ? sale.payment_status === 'PARTIAL' : true
+        activeTab === 'completed' ? isSaleCompleted(sale) :
+        activeTab === 'partial' ? isSalePartial(sale) : true
 
       return matchesSearch && matchesTab
     })
@@ -163,16 +180,16 @@ function HistoryCashier() {
     const salesArray = historyData.sales || []
     return {
       totalSales: salesArray.length,
-      totalAmount: salesArray.reduce((sum, sale) => sum + (parseFloat(sale.final_amount) || 0), 0),
-      pendingAmount: salesArray.reduce((sum, sale) => sum + (parseFloat(sale.due_amount) || 0), 0),
+      totalAmount: salesArray.reduce((sum, sale) => sum + (parseFloat(sale.totalAmount) || 0), 0),
+      pendingAmount: salesArray.reduce((sum, sale) => sum + (parseFloat(sale.dueAmount) || 0), 0),
       stockRequests: (historyData.stock_requests || []).length
     }
   }, [historyData.sales, historyData.stock_requests])
 
   const tabs = [
     { id: 'all', label: 'All Sales', count: (historyData.sales || []).length },
-    { id: 'completed', label: 'Completed', count: (historyData.sales || []).filter(s => s.status === 'COMPLETED').length },
-    { id: 'partial', label: 'Partial Payments', count: (historyData.sales || []).filter(s => s.payment_status === 'PARTIAL').length }
+    { id: 'completed', label: 'Completed', count: (historyData.sales || []).filter(isSaleCompleted).length },
+    { id: 'partial', label: 'Partial Payments', count: (historyData.sales || []).filter(isSalePartial).length }
   ]
 
   if (loading) {
@@ -222,7 +239,7 @@ function HistoryCashier() {
               <div>
                 <p className="text-sm font-medium text-gray-600">Total Amount</p>
                 <p className="text-2xl font-bold text-gray-900 mt-2">
-                  {formatCurrency(stats.totalAmount)}
+                 {currency} {stats.totalAmount}
                 </p>
               </div>
               <div className="p-3 bg-green-50 rounded-lg">
@@ -236,7 +253,7 @@ function HistoryCashier() {
               <div>
                 <p className="text-sm font-medium text-gray-600">Pending Amount</p>
                 <p className="text-2xl font-bold text-gray-900 mt-2">
-                  {formatCurrency(stats.pendingAmount)}
+                  {stats.pendingAmount}
                 </p>
               </div>
               <div className="p-3 bg-yellow-50 rounded-lg">
@@ -325,31 +342,43 @@ function HistoryCashier() {
                       <TableRow key={sale.id} className="hover:bg-gray-50">
                         <TableCell>
                           <div className="font-medium text-blue-600">
-                            {sale.invoice_number}
+                            {sale.invoiceNumber}
                           </div>
                         </TableCell>
                         <TableCell>
                           <div>
-                            <div className="font-medium">{sale.customer_name}</div>
-                            <div className="text-sm text-gray-500">{sale.customer_phone}</div>
+                            <div className="font-medium">{sale.customerName}</div>
+                            <div className="text-sm text-gray-500">{sale.customerPhone}</div>
                           </div>
                         </TableCell>
                         <TableCell>
-                          <div className="font-bold">{formatCurrency(sale.final_amount)}</div>
+                          <div className="font-bold">{currency} {parseFloat(sale.totalAmount) || 0}</div>
                           <div className="text-sm text-gray-500">
-                            Paid: {formatCurrency(sale.paid_amount)}
+                            Paid: {currency} {parseFloat(sale.paidAmount) || 0}
                           </div>
+                          {parseFloat(sale.dueAmount) > 0 && (
+                            <div className="text-sm text-red-500">
+                              Due: {currency} {parseFloat(sale.dueAmount) || 0}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
-                            {sale.payment_method === 'CARD' ? (
+                            {sale.paymentMethod === 'CARD' ? (
                               <CreditCard className="h-4 w-4 text-gray-400" />
+                            ) : sale.paymentMethod === 'BANK_TRANSFER' ? (
+                              <Building className="h-4 w-4 text-gray-400" />
+                            ) : sale.paymentMethod === 'MOBILE_MONEY' ? (
+                              <Smartphone className="h-4 w-4 text-gray-400" />
                             ) : (
                               <Wallet className="h-4 w-4 text-gray-400" />
                             )}
                             <span className="text-sm capitalize">
-                              {sale.payment_method?.toLowerCase().replace('_', ' ') || '-'}
+                              {sale.paymentMethod?.toLowerCase().replace(/_/g, ' ') || '-'}
                             </span>
+                          </div>
+                          <div className="text-xs text-gray-500 mt-1">
+                            Option: {sale.paymentOption || '-'}
                           </div>
                         </TableCell>
                         <TableCell>
@@ -361,7 +390,10 @@ function HistoryCashier() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          <StatusBadge status={sale.payment_status} type="payment" />
+                          <StatusBadge 
+                            status={isSaleCompleted(sale) ? 'APPROVED' : sale.status} 
+                            type="sale" 
+                          />
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
@@ -394,31 +426,38 @@ function HistoryCashier() {
               </div>
               <div className="p-6">
                 <div className="space-y-4">
-                  {(historyData.stock_requests || []).map((request) => (
-                    <div key={request.id} className="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:bg-gray-50">
-                      <div className="flex items-center gap-4">
-                        <div className="p-3 bg-blue-50 rounded-lg">
-                          <Package className="h-5 w-5 text-blue-600" />
+                  {(historyData.stock_requests || []).length > 0 ? (
+                    historyData.stock_requests.map((request) => (
+                      <div key={request.id} className="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:bg-gray-50">
+                        <div className="flex items-center gap-4">
+                          <div className="p-3 bg-blue-50 rounded-lg">
+                            <Package className="h-5 w-5 text-blue-600" />
+                          </div>
+                          <div>
+                            <div className="font-medium">Stock Replenishment</div>
+                            <div className="text-sm text-gray-500">
+                              {request.notes?.split('.')[0] || 'No description'}
+                            </div>
+                            <div className="text-xs text-gray-400 mt-1">
+                              {request.createdAt ? format(new Date(request.createdAt), 'MMM dd, yyyy HH:mm') : '-'}
+                            </div>
+                          </div>
                         </div>
-                        <div>
-                          <div className="font-medium">Stock Replenishment</div>
-                          <div className="text-sm text-gray-500">
-                            {request.notes?.split('.')[0] || 'No description'}
+                        <div className="flex items-center gap-4">
+                          <div className="text-right">
+                            <div className="font-bold">{currency} {parseFloat(request.total_amount) || 0}</div>
+                            <div className="text-sm text-gray-500">Qty: {request.quantity || 0}</div>
                           </div>
-                          <div className="text-xs text-gray-400 mt-1">
-                            {request.createdAt ? format(new Date(request.createdAt), 'MMM dd, yyyy HH:mm') : '-'}
-                          </div>
+                          <StatusBadge status={request.status} type="stock" />
                         </div>
                       </div>
-                      <div className="flex items-center gap-4">
-                        <div className="text-right">
-                          <div className="font-bold">{formatCurrency(request.total_amount || 0)}</div>
-                          <div className="text-sm text-gray-500">Qty: {request.quantity || 0}</div>
-                        </div>
-                        <StatusBadge status={request.status} type="stock" />
-                      </div>
+                    ))
+                  ) : (
+                    <div className="text-center py-8">
+                      <Package className="h-8 w-8 text-gray-300 mx-auto" />
+                      <p className="mt-2 text-gray-500">No stock requests</p>
                     </div>
-                  ))}
+                  )}
                 </div>
               </div>
             </div>
@@ -461,7 +500,7 @@ function HistoryCashier() {
                           <p className="text-sm text-gray-600 mt-1">{notification.message}</p>
                           <div className="mt-2">
                             <span className="inline-block px-2 py-1 text-xs bg-gray-100 rounded">
-                              {notification.type?.replace('_', ' ') || 'General'}
+                              {notification.type?.replace(/_/g, ' ') || 'General'}
                             </span>
                           </div>
                         </div>

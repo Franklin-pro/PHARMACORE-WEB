@@ -1,4 +1,4 @@
 export { PharmacistDashboard } from './PharmacistDashboard';
 export { HistoryPage } from './HistoryPage';
-export { DispensingPage } from './DispensingPage';
+export { PartialPayments } from './PartialPayments';
 export { InvoicesPage } from './PrescriptionsPage';

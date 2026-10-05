@@ -13,7 +13,7 @@ import { useCurrency } from '../../../hooks/useCurrency';
 import { formatDateTime } from '../../../utils/dateFormat';
 
 export const SalesPage = () => {
-  const { formatCurrency } = useCurrency();
+  const { formatCurrency, currency, resolveCurrencyFromApi } = useCurrency();
   const [sales, setSales] = useState([]);
   const [filteredSales, setFilteredSales] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -36,6 +36,16 @@ export const SalesPage = () => {
     loadSalesData();
   }, []);
 
+  const formatNumberCompact = (value) => {
+  if (value >= 1000000) {
+    return (value / 1000000).toFixed(1) + 'M';
+  }
+  if (value >= 1000) {
+    return (value / 1000).toFixed(1) + 'K';
+  }
+  return value.toFixed(0);
+};
+
   useEffect(() => {
     filterSales();
   }, [sales, searchTerm, dateFilter, paymentFilter]);
@@ -54,6 +64,7 @@ export const SalesPage = () => {
       
       // Process invoices data
       const invoices = invoicesResponse?.results || [];
+      resolveCurrencyFromApi(invoicesResponse, 'RWF');
       
       // Transform invoices to sales format
       const salesData = invoices.map(inv => ({
@@ -362,7 +373,7 @@ export const SalesPage = () => {
               <DollarSign className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(stats.totalRevenue)}</div>
+              <div className="text-2xl font-bold">{currency} {stats.totalRevenue}</div>
               <p className="text-xs text-muted-foreground">Total earnings</p>
             </CardContent>
           </Card>
@@ -373,7 +384,7 @@ export const SalesPage = () => {
               <TrendingUp className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(stats.averageOrderValue)}</div>
+              <div className="text-2xl font-bold">{currency} {stats.averageOrderValue}</div>
               <p className="text-xs text-muted-foreground">Per transaction</p>
             </CardContent>
           </Card>
@@ -401,9 +412,9 @@ export const SalesPage = () => {
                 <LineChart data={chartData.daily}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="date" />
-                  <YAxis />
+                  <YAxis tickFormatter={formatNumberCompact} />
                   <Tooltip 
-                    formatter={(value) => formatCurrency(value)}
+                    formatter={(value) => value}
                     labelFormatter={(label) => `Date: ${label}`}
                   />
                   <Line 
@@ -476,11 +487,11 @@ export const SalesPage = () => {
               <LineChart data={chartData.monthly}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="month" />
-                <YAxis yAxisId="left" />
-                <YAxis yAxisId="right" orientation="right" />
+                <YAxis yAxisId="left" tickFormatter={formatNumberCompact} />
+                <YAxis yAxisId="right" orientation="right" tickFormatter={formatNumberCompact} />
                 <Tooltip 
                   formatter={(value, name) => {
-                    if (name === 'revenue') return [formatCurrency(value), 'Revenue'];
+                    if (name === 'revenue') return [{currency} (value), 'Revenue'];
                     return [value, 'Sales Count'];
                   }}
                 />
@@ -621,15 +632,15 @@ export const SalesPage = () => {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right font-medium">
-                          {formatCurrency(sale.totalAmount)}
+                        {currency} {sale.totalAmount}
                         </TableCell>
                         <TableCell className="text-right text-green-600 font-medium">
-                          {formatCurrency(sale.paidAmount)}
+                         {currency} {sale.paidAmount}
                         </TableCell>
                         <TableCell className="text-right">
-                          {sale.dueAmount > 0 ? (
+                        {currency} {sale.dueAmount > 0 ? (
                             <span className="text-red-600 font-medium">
-                              {formatCurrency(sale.dueAmount)}
+                              {sale.dueAmount}
                             </span>
                           ) : (
                             <span className="text-green-600">-</span>
@@ -680,21 +691,21 @@ export const SalesPage = () => {
                   <div>
                     <span className="text-sm text-gray-600">Total Revenue:</span>
                     <span className="ml-2 font-bold text-green-600">
-                      {formatCurrency(filteredSales.reduce((sum, sale) => sum + sale.paidAmount, 0))}
+                     {currency} {filteredSales.reduce((sum, sale) => sum + sale.paidAmount, 0)}
                     </span>
                   </div>
                   <div>
                     <span className="text-sm text-gray-600">Outstanding Balance:</span>
                     <span className="ml-2 font-bold text-red-600">
-                      {formatCurrency(filteredSales.reduce((sum, sale) => sum + sale.dueAmount, 0))}
+                     {currency} {filteredSales.reduce((sum, sale) => sum + sale.dueAmount, 0)}
                     </span>
                   </div>
                   <div>
                     <span className="text-sm text-gray-600">Average Transaction:</span>
                     <span className="ml-2 font-bold">
-                      {formatCurrency(
+                     {currency} {
                         filteredSales.reduce((sum, sale) => sum + sale.paidAmount, 0) / filteredSales.length
-                      )}
+                      }
                     </span>
                   </div>
                 </div>

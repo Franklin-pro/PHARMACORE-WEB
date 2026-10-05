@@ -19,7 +19,7 @@ export const ownerService = {
   },
 
   updateUser: async (userId, userData) => {
-    const response = await api.put(`/owner/users/${userId}/`, userData);
+    const response = await api.patch(`/owner/users/${userId}/`, userData);
     return response.data;
   },
 
@@ -54,6 +54,20 @@ export const ownerService = {
     return response.data;
   },
 
+  // Mark notification as read (PATCH)
+  markNotificationAsRead: async (notificationId) => {
+    const response = await api.patch(`/owner/notifications/${notificationId}/`, {
+      isRead: true
+    });
+    return response.data;
+  },
+
+  // Delete notification (DELETE)
+  deleteNotification: async (notificationId) => {
+    const response = await api.delete(`/owner/notifications/${notificationId}/`);
+    return response.data;
+  },
+
   // Dashboard
   getDashboard: async () => {
     const response = await api.get('/owner/dashboard/');
@@ -74,7 +88,10 @@ export const ownerService = {
     const response = await api.get('/owner/dashboard/partial-invoices/');
     return response.data;
   },
-
+updateNotificationSettings: async (settingsData) => {
+    const response = await api.patch('/owner/notifications/settings/', settingsData);
+    return response.data;
+  },
   // Invoices
   getInvoices: async () => {
     const response = await api.get('/owner/invoices/');
@@ -88,6 +105,10 @@ export const ownerService = {
 
   getInvoicesSummary: async () => {
     const response = await api.get('/owner/invoices/summary/');
+    return response.data;
+  },
+  changePassword: async (passwordData) => {
+    const response = await api.post('/change-password/', passwordData);
     return response.data;
   },
 
@@ -122,24 +143,36 @@ export const ownerService = {
     return response.data;
   },
 
+  // Update medicine/inventory (PATCH)
+  updateMedicine: async (medicineId, medicineData) => {
+    const response = await api.patch(`/owner/inventory/${medicineId}/`, medicineData);
+    return response.data;
+  },
+
+  // Delete medicine/inventory (DELETE)
+  deleteMedicine: async (medicineId) => {
+    const response = await api.delete(`/owner/inventory/${medicineId}/`);
+    return response.data;
+  },
+
   // Sales
-  getSalesDashboard: async () => {
-    const response = await api.get('/owner/sales/');
+  getSalesDashboard: async (params = {}) => {
+    const response = await api.get('/owner/sales/', { params });
     return response.data;
   },
 
-  getSalesSummary: async () => {
-    const response = await api.get('/owner/sales/summary/');
+  getSalesSummary: async (params = {}) => {
+    const response = await api.get('/owner/sales/summary/', { params });
     return response.data;
   },
 
-  getSalesDailyTrend: async () => {
-    const response = await api.get('/owner/sales/daily-trend/');
+  getSalesDailyTrend: async (params = {}) => {
+    const response = await api.get('/owner/sales/daily-trend/', { params });
     return response.data;
   },
 
-  getSalesPaymentDistribution: async () => {
-    const response = await api.get('/owner/sales/payment-distribution/');
+  getSalesPaymentDistribution: async (params = {}) => {
+    const response = await api.get('/owner/sales/payment-distribution/', { params });
     return response.data;
   },
 
@@ -176,7 +209,7 @@ export const ownerService = {
   },
 
   updatePharmacySettings: async (settingsData) => {
-    const response = await api.put('/owner/settings/pharmacy/', settingsData);
+    const response = await api.patch('/owner/settings/pharmacy/', settingsData);
     return response.data;
   },
 

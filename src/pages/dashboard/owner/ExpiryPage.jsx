@@ -9,6 +9,9 @@ import { ownerService } from '../../../services/owner.service';
 import { AlertTriangle, Calendar, Search, Download } from 'lucide-react';
 import { toast } from 'sonner';
 
+// Define the medicine interface based on your API response
+
+
 export const ExpiryPage = () => {
   const [expiringMedicines, setExpiringMedicines] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -23,7 +26,18 @@ export const ExpiryPage = () => {
     try {
       setLoading(true);
       const response = await ownerService.getInventory();
-      const allMedicines = response.data || response || [];
+      
+      // Handle different response structures
+      let allMedicines = [];
+      if (response.data && Array.isArray(response.data)) {
+        allMedicines = response.data;
+      } else if (response.results && Array.isArray(response.results)) {
+        allMedicines = response.results;
+      } else if (Array.isArray(response)) {
+        allMedicines = response;
+      } else {
+        allMedicines = [];
+      }
       
       // Filter medicines expiring within the specified days
       const today = new Date();
@@ -31,8 +45,8 @@ export const ExpiryPage = () => {
       futureDate.setDate(today.getDate() + daysFilter);
       
       const expiring = allMedicines.filter(med => {
-        if (!med.expiry_date) return false;
-        const expiryDate = new Date(med.expiry_date);
+        if (!med.expiryDate) return false;
+        const expiryDate = new Date(med.expiryDate);
         return expiryDate >= today && expiryDate <= futureDate;
       });
       
@@ -46,14 +60,16 @@ export const ExpiryPage = () => {
   };
 
   const filteredMedicines = expiringMedicines.filter(medicine =>
-    medicine.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    medicine.generic_name?.toLowerCase().includes(searchTerm.toLowerCase())
+    (medicine.batch_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+     medicine.supplier_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+     medicine.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+     medicine.generic_name?.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
   const getExpiryStatus = (expiryDate) => {
     const today = new Date();
     const expiry = new Date(expiryDate);
-    const daysUntilExpiry = Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
+    const daysUntilExpiry = Math.ceil((expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
     
     if (daysUntilExpiry < 0) return { status: 'expired', days: Math.abs(daysUntilExpiry) };
     if (daysUntilExpiry <= 7) return { status: 'critical', days: daysUntilExpiry };
@@ -63,15 +79,15 @@ export const ExpiryPage = () => {
 
   const exportData = () => {
     const csvContent = [
-      ['Medicine Name', 'Generic Name', 'Category', 'Quantity', 'Expiry Date', 'Days Until Expiry', 'Status'],
+      ['Batch Number', 'Quantity', 'Manufacture Date', 'Expiry Date', 'Supplier', 'Days Until Expiry', 'Status'],
       ...filteredMedicines.map(medicine => {
-        const { status, days } = getExpiryStatus(medicine.expiry_date);
+        const { status, days } = getExpiryStatus(medicine.expiryDate);
         return [
-          medicine.name,
-          medicine.generic_name,
-          medicine.category,
+          medicine.batch_number,
           medicine.quantity,
-          new Date(medicine.expiry_date).toLocaleDateString(),
+          new Date(medicine.manufactureDate).toLocaleDateString(),
+          new Date(medicine.expiryDate).toLocaleDateString(),
+          medicine.supplier_name,
           status === 'expired' ? `Expired ${days} days ago` : `${days} days`,
           status
         ];
@@ -85,6 +101,11 @@ export const ExpiryPage = () => {
     a.download = `expiring-medicines-${new Date().toISOString().split('T')[0]}.csv`;
     a.click();
   };
+
+  // Calculate statistics based on filtered medicines
+  const expiredCount = filteredMedicines.filter(m => getExpiryStatus(m.expiryDate).status === 'expired').length;
+  const criticalCount = filteredMedicines.filter(m => getExpiryStatus(m.expiryDate).status === 'critical').length;
+  const warningCount = filteredMedicines.filter(m => getExpiryStatus(m.expiryDate).status === 'warning').length;
 
   return (
     <DashboardLayout>
@@ -110,7 +131,7 @@ export const ExpiryPage = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-red-600">
-                {filteredMedicines.filter(m => getExpiryStatus(m.expiry_date).status === 'expired').length}
+                {expiredCount}
               </div>
             </CardContent>
           </Card>
@@ -120,7 +141,7 @@ export const ExpiryPage = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-red-500">
-                {filteredMedicines.filter(m => getExpiryStatus(m.expiry_date).status === 'critical').length}
+                {criticalCount}
               </div>
             </CardContent>
           </Card>
@@ -130,7 +151,7 @@ export const ExpiryPage = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-orange-500">
-                {filteredMedicines.filter(m => getExpiryStatus(m.expiry_date).status === 'warning').length}
+                {warningCount}
               </div>
             </CardContent>
           </Card>
@@ -167,7 +188,7 @@ export const ExpiryPage = () => {
                 <div className="flex items-center space-x-2">
                   <Search className="h-4 w-4 text-muted-foreground" />
                   <Input
-                    placeholder="Search medicines..."
+                    placeholder="Search by batch number or supplier..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="w-64"
@@ -181,29 +202,35 @@ export const ExpiryPage = () => {
               <div className="flex justify-center py-8">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
               </div>
+            ) : filteredMedicines.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                No medicines found expiring within the selected timeframe
+              </div>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Medicine Name</TableHead>
-                    <TableHead>Generic Name</TableHead>
-                    <TableHead>Category</TableHead>
+                    <TableHead>Batch Number</TableHead>
                     <TableHead>Quantity</TableHead>
+                    <TableHead>Manufacture Date</TableHead>
                     <TableHead>Expiry Date</TableHead>
+                    <TableHead>Supplier</TableHead>
+                    <TableHead>Phone</TableHead>
                     <TableHead>Days Until Expiry</TableHead>
                     <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredMedicines.map((medicine) => {
-                    const { status, days } = getExpiryStatus(medicine.expiry_date);
+                    const { status, days } = getExpiryStatus(medicine.expiryDate);
                     return (
                       <TableRow key={medicine.id}>
-                        <TableCell className="font-medium">{medicine.name}</TableCell>
-                        <TableCell>{medicine.generic_name}</TableCell>
-                        <TableCell>{medicine.category}</TableCell>
+                        <TableCell className="font-medium">{medicine.batch_number}</TableCell>
                         <TableCell>{medicine.quantity}</TableCell>
-                        <TableCell>{new Date(medicine.expiry_date).toLocaleDateString()}</TableCell>
+                        <TableCell>{new Date(medicine.manufactureDate).toLocaleDateString()}</TableCell>
+                        <TableCell>{new Date(medicine.expiryDate).toLocaleDateString()}</TableCell>
+                        <TableCell>{medicine.supplier_name}</TableCell>
+                        <TableCell>{medicine.supplier_phone}</TableCell>
                         <TableCell>
                           {status === 'expired' ? `Expired ${days} days ago` : `${days} days`}
                         </TableCell>

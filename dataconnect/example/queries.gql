@@ -1,0 +1,28 @@
+mutation CreateMedicine($name: String!, $category: String!, $unit: String!) @auth(level: USER) {
+  medicine_insert(data: { name: $name, category: $category, unitOfMeasure: $unit })
+}
+
+mutation RequestSupplies($medicineId: UUID!, $quantity: Int!) @auth(level: USER) {
+  supplyRequest_insert(data: {
+    medicineId: $medicineId,
+    requestedQuantity: $quantity,
+    status: "PENDING",
+    requestDate_expr: "request.time"
+  })
+}
+
+query ListInventoryWithMedicines @auth(level: USER) {
+  inventoryItems(orderBy: [{expirationDate: ASC}]) {
+    quantity
+    expirationDate
+    status
+    medicine {
+      name
+      manufacturer
+    }
+  }
+}
+
+mutation UpdateStockSetting($id: UUID!, $threshold: Int!) @auth(level: USER) {
+  stockSetting_update(id: $id, data: { minThreshold: $threshold })
+}

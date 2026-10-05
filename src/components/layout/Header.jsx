@@ -1,7 +1,12 @@
-import { useState, useEffect } from 'react';
-import { useAuth } from '../../hooks/useAuth';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../hooks/useAuth';
 import { ownerService } from '../../services/owner.service';
+import { notificationService } from '../../services/notification.service';
+import { accountantService } from '../../services/accountant.service';
+import { cashierService } from '../../services/cashier.service';
+import { storekeeperService } from '../../services/storekeeper.service';
+import { pharmacistService } from '../../services/pharmacist.service';
 import { 
   Bell, 
   ChevronDown, 
@@ -15,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { ThemeToggle } from '../ui/ThemeToggle';
+import { RoleSwitcher } from './RoleSwitcher';
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -26,26 +32,26 @@ import {
 import { Badge } from '../ui/badge';
 import { Avatar, AvatarFallback } from '../ui/avatar';
 
+// format email like fra*****gmail.com
+const formatEmail = (email) => {
+  if (!email) return 'User';
+  // Safely handle email format
+  const parts = email.split('@');
+  if (parts.length !== 2) return email;
+  const username = parts[0];
+  const domain = parts[1];
+  
+  // Format username to show first 3 characters and hide the rest
+  if (username.length <= 3) {
+    return `${username}*****@${domain}`;
+  }
+  return `${username.substring(0, 3)}*****@${domain}`;
+};
 
-  // format email like fra*****gmail.com
-  const formatEmail = (email) => {
-    if (!email) return 'User';
-    // Safely handle email format
-    const parts = email.split('@');
-    if (parts.length !== 2) return email;
-    const username = parts[0];
-    const domain = parts[1];
-    
-    // Format username to show first 3 characters and hide the rest
-    if (username.length <= 3) {
-      return `${username}*****@${domain}`;
-    }
-    return `${username.substring(0, 3)}*****@${domain}`;
-  };
 // ============================================================================
 // NOTIFICATION ITEM COMPONENT
 // ============================================================================
-const NotificationItem = ({ notification, onMarkAsRead }) => {
+const NotificationItem = ({ notification, onMarkAsRead, onDelete }) => {
   const getNotificationIcon = (title) => {
     const icons = {
       DELIVERY_READY: '🚚',
@@ -66,8 +72,6 @@ const NotificationItem = ({ notification, onMarkAsRead }) => {
     return variants[title] || variants.default;
   };
 
-  
-
   const formatTime = (dateString) => {
     const date = new Date(dateString);
     const now = new Date();
@@ -83,15 +87,13 @@ const NotificationItem = ({ notification, onMarkAsRead }) => {
     return date.toLocaleDateString();
   };
 
-
-
   return (
     <div className="border-b last:border-b-0 border-gray-200 dark:border-gray-800 transition-all duration-200">
       <DropdownMenuItem 
-        className="p-4 cursor-pointer focus:bg-transparent hover:bg-gray-50 dark:hover:bg-gray-800/60 active:bg-gray-100 dark:active:bg-gray-800"
+        className="p-4 cursor-pointer focus:bg-transparent hover:bg-gray-50 dark:hover:bg-gray-800/60 active:bg-gray-100 dark:active:bg-gray-800 flex items-start justify-between"
         onClick={() => onMarkAsRead(notification.id)}
       >
-        <div className="flex items-start w-full gap-3">
+        <div className="flex items-start w-full gap-3 flex-1">
           {/* Icon */}
           <div className="flex-shrink-0 mt-0.5">
             <div className="h-10 w-10 rounded-full bg-primary/10 dark:bg-primary/20 flex items-center justify-center text-lg">
@@ -125,12 +127,28 @@ const NotificationItem = ({ notification, onMarkAsRead }) => {
               </p>
             </div>
 
-            {/* Action hint */}
-            <p className="text-xs text-primary hover:underline">
-              Click to mark as read
-            </p>
+            {/* Action hint - only show if unread */}
+            {!notification.isRead && (
+              <p className="text-xs text-primary hover:underline">
+                Click to mark as read
+              </p>
+            )}
           </div>
         </div>
+
+        {/* Delete Button */}
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete(notification.id);
+          }}
+          className="ml-2 flex-shrink-0 text-gray-400 hover:text-red-600 transition-colors"
+          title="Delete notification"
+        >
+          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
       </DropdownMenuItem>
     </div>
   );
@@ -139,15 +157,17 @@ const NotificationItem = ({ notification, onMarkAsRead }) => {
 // ============================================================================
 // NOTIFICATIONS DROPDOWN COMPONENT
 // ============================================================================
-const NotificationsDropdown = ({ notifications, onMarkAsRead, onMarkAllAsRead }) => {
+const NotificationsDropdown = ({ notifications, onMarkAsRead, onMarkAllAsRead, onDelete }) => {
   const navigate = useNavigate();
 
+  // FIXED: Use isRead instead of is_read
   const unreadNotifications = notifications
-    .filter(n => !n.is_read)
+    .filter(n => !n.isRead)
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
   const latestUnread = unreadNotifications.slice(0, 3);
   const hasUnread = unreadNotifications.length > 0;
+  const totalUnreadCount = unreadNotifications.length;
 
   return (
     <DropdownMenu>
@@ -163,7 +183,7 @@ const NotificationsDropdown = ({ notifications, onMarkAsRead, onMarkAllAsRead })
               variant="destructive" 
               className="absolute -top-1 -right-1 h-5 min-w-[20px] rounded-full p-0 px-1 flex items-center justify-center text-[10px] font-bold"
             >
-              {unreadNotifications.length > 99 ? '99+' : unreadNotifications.length}
+              {totalUnreadCount > 99 ? '99+' : totalUnreadCount}
             </Badge>
           )}
         </Button>
@@ -182,7 +202,7 @@ const NotificationsDropdown = ({ notifications, onMarkAsRead, onMarkAllAsRead })
             </DropdownMenuLabel>
             {hasUnread && (
               <Badge variant="secondary" className="text-xs">
-                {unreadNotifications.length} new
+                {totalUnreadCount} new
               </Badge>
             )}
           </div>
@@ -210,6 +230,7 @@ const NotificationsDropdown = ({ notifications, onMarkAsRead, onMarkAllAsRead })
                 key={notification.id}
                 notification={notification}
                 onMarkAsRead={onMarkAsRead}
+                onDelete={onDelete}
               />
             ))
           ) : (
@@ -228,7 +249,7 @@ const NotificationsDropdown = ({ notifications, onMarkAsRead, onMarkAllAsRead })
         </div>
 
         {/* Footer */}
-        {hasUnread && (
+        {totalUnreadCount > 0 && (
           <>
             <DropdownMenuSeparator className="dark:border-gray-800" />
             <div className="p-3 bg-muted/20 dark:bg-gray-800/20">
@@ -240,7 +261,7 @@ const NotificationsDropdown = ({ notifications, onMarkAsRead, onMarkAllAsRead })
               >
                 View all notifications
                 <Badge variant="secondary" className="ml-2 text-xs">
-                  {unreadNotifications.length}
+                  {totalUnreadCount}
                 </Badge>
               </Button>
             </div>
@@ -347,14 +368,12 @@ const UserMenu = ({ user, role, onLogout }) => {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => navigate('/profile')} className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700 transition-colors duration-200">
-          <User className="h-4 w-4 mr-2" />
-          Profile
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => navigate('/settings')} className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700 transition-colors duration-200">
-          <Settings className="h-4 w-4 mr-2" />
-          Settings
-        </DropdownMenuItem>
+        {role === 'OWNER' && (
+          <DropdownMenuItem onClick={() => navigate('/dashboard/owner/settings')} className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700 transition-colors duration-200">
+            <Settings className="h-4 w-4 mr-2" />
+            Settings
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem 
           onClick={onLogout}
@@ -372,10 +391,13 @@ const UserMenu = ({ user, role, onLogout }) => {
 // MAIN HEADER COMPONENT
 // ============================================================================
 export const Header = () => {
-  const { user, role, tenantId, switchTenant, logout } = useAuth();
+  const { user, role, tenantId, setAuth, switchTenant, logout } = useAuth();
+  const navigate = useNavigate();
   const [notifications, setNotifications] = useState([]);
   const [tenants, setTenants] = useState([]);
   const [currentTenant, setCurrentTenant] = useState(null);
+  const notificationsRequestInFlight = useRef(false);
+  const NOTIFICATION_POLL_INTERVAL_MS = 30000;
 
   const isOwner = role === 'OWNER';
   const isSuperAdmin = role === 'SUPER_ADMIN';
@@ -384,17 +406,32 @@ export const Header = () => {
   // EFFECTS
   // ============================================================================
   useEffect(() => {
-    if (isOwner && tenants.length === 0) {
+    const controller = new AbortController();
+    if (isOwner) {
       fetchTenants();
     }
-  }, [isOwner]);
+    return () => controller.abort();
+  }, [isOwner, tenantId]);
 
   useEffect(() => {
-    // Only fetch notifications if not SUPER_ADMIN
-    if (!isSuperAdmin && notifications.length === 0) {
-      fetchNotifications();
+    if (tenants.length > 0) {
+      const selected = tenants.find((t) => t.id === tenantId);
+      setCurrentTenant(selected || null);
     }
-  }, [isSuperAdmin]);
+  }, [tenants, tenantId]);
+
+  useEffect(() => {
+    if (isSuperAdmin) {
+      return;
+    }
+
+    fetchNotifications();
+    const intervalId = setInterval(() => {
+      fetchNotifications();
+    }, NOTIFICATION_POLL_INTERVAL_MS);
+
+    return () => clearInterval(intervalId);
+  }, [isSuperAdmin, role, tenantId]);
 
   // ============================================================================
   // DATA FETCHING
@@ -402,9 +439,7 @@ export const Header = () => {
   const fetchTenants = async () => {
     try {
       const data = await ownerService.getTenants();
-      // Handle response: {tenant: [{tenantId, tenantName, ...}]}
       const tenantsArray = data?.tenant || data?.results || data || [];
-      // Map to expected structure
       const mappedTenants = Array.isArray(tenantsArray) 
         ? tenantsArray.map(t => ({
             id: t.tenantId || t.id,
@@ -415,29 +450,41 @@ export const Header = () => {
       const current = mappedTenants.find(t => t.id === tenantId);
       setCurrentTenant(current);
     } catch (error) {
-      console.error('Failed to fetch tenants:', error);
+      if (error.code !== 'ECONNABORTED' && error.code !== 'ERR_CANCELED') {
+        console.error('Failed to fetch tenants:', error);
+      }
       setTenants([]);
     }
   };
 
   const fetchNotifications = async () => {
-    // Skip fetching notifications for SUPER_ADMIN
-    if (isSuperAdmin) {
-      return;
-    }
+    if (isSuperAdmin || notificationsRequestInFlight.current) return;
 
     try {
-      // Use ownerService for OWNER role
+      notificationsRequestInFlight.current = true;
+      let data = null;
+
       if (role === 'OWNER') {
-        const data = await ownerService.getNotifications();
-        // Handle pagination structure: {results: [], pagination: {}}
-        const notificationsArray = data?.results || data?.data || [];
-        setNotifications(Array.isArray(notificationsArray) ? notificationsArray : []);
+        data = await ownerService.getNotifications();
+      } else if (role === 'ACCOUNTANT') {
+        data = await accountantService.getNotifications();
+      } else if (role === 'PHARMACIST') {
+        data = await pharmacistService.getNotifications();
+      } else if (role === 'CASHIER') {
+        data = await cashierService.getNotifications();
+      } else if (role === 'STORE_KEEPER') {
+        data = await storekeeperService.getNotifications();
       }
-      // For other roles, skip for now
+
+      const notificationsArray = data?.results || data?.data || data || [];
+      setNotifications(Array.isArray(notificationsArray) ? notificationsArray : []);
     } catch (error) {
-      console.error('Failed to fetch notifications:', error);
+      if (error.code !== 'ECONNABORTED' && error.code !== 'ERR_CANCELED') {
+        console.error('Failed to fetch notifications:', error);
+      }
       setNotifications([]);
+    } finally {
+      notificationsRequestInFlight.current = false;
     }
   };
 
@@ -445,32 +492,115 @@ export const Header = () => {
   // EVENT HANDLERS
   // ============================================================================
   const handleTenantSwitch = async (tenant) => {
+    if (!tenant?.id || tenant.id === tenantId) {
+      return;
+    }
+
     try {
-      await ownerService.switchTenant({ tenant_id: tenant.id });
-      switchTenant(tenant.id, tenant.name, 'RWF');
-      setCurrentTenant(tenant);
-      window.location.reload();
+      const response = await ownerService.switchTenant({ tenantId: tenant.id });
+      const responseData = response?.data || response || {};
+      const payload = responseData?.data || responseData;
+
+      const switchedTenant = payload?.tenant || tenant;
+      const switchedTenantId = switchedTenant?.id || tenant.id;
+      const switchedTenantName = switchedTenant?.name || tenant.name;
+      const switchedCurrency = switchedTenant?.currency || 'RWF';
+      const accessToken = payload?.token?.access;
+      const refreshToken = payload?.token?.refresh;
+
+      const updatedUser = {
+        ...(user || {}),
+        role: payload?.role || user?.role || role,
+        tenant_id: switchedTenantId,
+        tenant_name: switchedTenantName,
+        currency: switchedCurrency
+      };
+
+      if (accessToken) {
+        await setAuth(accessToken, updatedUser, switchedCurrency);
+
+        // Keep legacy token usage in sync for screens still reading these keys.
+        const rememberMe = localStorage.getItem('remember_me') === 'true';
+        if (rememberMe) {
+          localStorage.setItem('token', accessToken);
+        } else {
+          sessionStorage.setItem('token', accessToken);
+        }
+
+        if (refreshToken) {
+          if (rememberMe) {
+            localStorage.setItem('refresh_token', refreshToken);
+          } else {
+            sessionStorage.setItem('refresh_token', refreshToken);
+          }
+        }
+
+        localStorage.setItem('user', JSON.stringify(updatedUser));
+        localStorage.setItem('tenant_id', switchedTenantId);
+      }
+
+      switchTenant(switchedTenantId, switchedTenantName, switchedCurrency);
+      setCurrentTenant({
+        id: switchedTenantId,
+        name: switchedTenantName
+      });
+      setNotifications([]);
+      navigate(0);
     } catch (error) {
       console.error('Failed to switch tenant:', error);
-      switchTenant(tenant.id, tenant.name, 'RWF');
-      setCurrentTenant(tenant);
-      window.location.reload();
     }
   };
 
   const markNotificationAsRead = async (id) => {
-    // For now, just update locally
-    setNotifications(prev => prev.map(notification => 
-      notification.id === id ? { ...notification, is_read: true } : notification
-    ));
+    try {
+     
+      if (role === 'OWNER') {
+        await ownerService.markNotificationAsRead(id);
+      } else {
+        await notificationService.markNotificationAsRead(id);
+      }
+      
+      setNotifications(prev => prev.map(notification => 
+        notification.id === id ? { ...notification, isRead: true } : notification
+      ));
+    } catch (error) {
+      console.error('Failed to mark notification as read:', error);
+    }
+  };
+
+  const deleteNotification = async (id) => {
+    try {
+    
+      if (role === 'OWNER') {
+        await ownerService.deleteNotification(id);
+      } else {
+        await notificationService.deleteNotification(id);
+      }
+      setNotifications(prev => prev.filter(notification => notification.id !== id));
+    } catch (error) {
+      console.error('Failed to delete notification:', error);
+    }
   };
 
   const markAllNotificationsAsRead = async () => {
-    // For now, just update locally
-    setNotifications(prev => prev.map(notification => ({
-      ...notification,
-      is_read: true
-    })));
+    try {
+      const unreadNotifications = notifications.filter(n => !n.isRead);
+      
+      for (const notification of unreadNotifications) {
+        if (role === 'OWNER') {
+          await ownerService.markNotificationAsRead(notification.id);
+        } else {
+          await notificationService.markNotificationAsRead(notification.id);
+        }
+      }
+      
+      setNotifications(prev => prev.map(notification => ({
+        ...notification,
+        isRead: true
+      })));
+    } catch (error) {
+      console.error('Failed to mark all notifications as read:', error);
+    }
   };
 
   const getDashboardTitle = () => {
@@ -478,26 +608,19 @@ export const Header = () => {
     if (role) return `${role.replace('_', ' ')} Dashboard`;
     return 'Dashboard';
   };
-
-  // ============================================================================
-  // RENDER
-  // ============================================================================
   return (
     <header className="sticky top-0 z-50 h-16 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="h-full px-6 flex items-center justify-between">
-        {/* Left Section - Title */}
         <div className="flex items-center gap-4">
           <h1 className="text-lg font-semibold tracking-tight">
             {getDashboardTitle()}
           </h1>
         </div>
-
-        {/* Right Section - Actions */}
         <div className="flex items-center gap-2">
-          {/* Theme Toggle */}
           <ThemeToggle />
 
-          {/* Tenant Switcher - Only for OWNER */}
+          {!isSuperAdmin && <RoleSwitcher />}
+
           {isOwner && (
             <TenantSwitcher 
               tenants={tenants}
@@ -506,19 +629,16 @@ export const Header = () => {
             />
           )}
 
-          {/* Notifications - Only for non-SUPER_ADMIN */}
           {!isSuperAdmin && (
             <NotificationsDropdown 
               notifications={notifications}
               onMarkAsRead={markNotificationAsRead}
               onMarkAllAsRead={markAllNotificationsAsRead}
+              onDelete={deleteNotification}
             />
           )}
 
-          {/* Divider */}
           <div className="h-8 w-px bg-border hidden md:block" />
-
-          {/* User Menu */}
           <UserMenu 
             user={user}
             role={role}

@@ -15,9 +15,11 @@ import {
   Building2,
   DollarSign,
   PackageCheck,
-  Clock
+  Clock,
+  ArrowRightLeft
 } from 'lucide-react';
 import { Button } from '../ui/button';
+import { RoleSwitcher } from './RoleSwitcher';
 import { cn } from '../../utils/cn';
 import { retailsService } from '../../services/retails.service';
 import { formatCompactNumber } from '../../utils/currency';
@@ -27,12 +29,15 @@ const retailNavigation = [
   { name: 'Medicines', path: '/dashboard/retail/medicines', icon: Package },
   { name: 'Sales', path: '/dashboard/retail/sales', icon: ShoppingCart },
   { name: 'Expenses', path: '/dashboard/retail/expenses', icon: Receipt },
+  { name: 'Insurance', path: '/dashboard/retail/insurance', icon: File },
   { name: 'Expiring Medicines', path: '/dashboard/retail/expiring', icon: PackageCheck },
+  { name: 'Low Stock', path: '/dashboard/retail/low-stock', icon: AlertTriangle },
+  { name: 'Stock Requests', path: '/dashboard/retail/stock-requests', icon: ArrowRightLeft },
   { name: 'Reports', path: '/dashboard/retail/reports', icon: File },
 ];
 
 export const RetailSidebar = () => {
-  const { logout, user } = useAuth();
+  const { logout, user, isCollaborativeRetail } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -75,7 +80,7 @@ export const RetailSidebar = () => {
       if (dashboard?.success && dashboard.data) {
         setQuickStats({
           totalSales: dashboard.data.today?.revenue || 0,
-          lowStockItems: dashboard.data.stock?.low_stock || 0,
+          lowStockItems: dashboard.data.stock?.low_stock_count || 0,
           expiringMedicines: dashboard.data.expiring?.count || 0,
           totalMedicines: dashboard.data.stock?.total_medicines || 0
         });
@@ -111,6 +116,10 @@ export const RetailSidebar = () => {
       setIsMobileOpen(false);
     }
   };
+
+  const visibleRetailNavigation = retailNavigation.filter(
+    (item) => item.path !== '/dashboard/retail/stock-requests' || isCollaborativeRetail !== false
+  );
 
   const sidebarContent = (
     <>
@@ -158,7 +167,7 @@ export const RetailSidebar = () => {
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto p-4">
         <ul className="space-y-1">
-          {retailNavigation.map((item) => {
+          {visibleRetailNavigation.map((item) => {
             const Icon = item.icon;
             const isActive = location.pathname === item.path;
             
@@ -219,7 +228,7 @@ export const RetailSidebar = () => {
                       <AlertTriangle size={16} className="text-amber-600" />
                       <span className="text-xs font-medium text-muted-foreground">Low Stock</span>
                     </div>
-                    <p className="text-sm font-bold text-amber-600">{formatCompactNumber(quickStats.lowStockItems)}</p>
+                    <p className="text-sm font-bold text-amber-600">{quickStats.lowStockItems}</p>
                   </div>
                 </div>
                 
@@ -229,14 +238,15 @@ export const RetailSidebar = () => {
                       <Clock size={16} className="text-red-600" />
                       <span className="text-xs font-medium text-muted-foreground">Expiring</span>
                     </div>
-                    <p className="text-sm font-bold text-red-600">{formatCompactNumber(quickStats.expiringMedicines)}</p>
+                    <p className="text-sm font-bold text-red-600">{quickStats.expiringMedicines}</p>
                   </div>
                 </div>
               </div>
             )}
           </div>
           
-          <div className="mt-4 pt-4 border-t">
+          <div className="mt-4 pt-4 border-t space-y-2">
+            <RoleSwitcher className="w-full justify-start" />
             <Button
               variant="ghost"
               className="w-full justify-start gap-3 hover:bg-destructive/10 hover:text-destructive"

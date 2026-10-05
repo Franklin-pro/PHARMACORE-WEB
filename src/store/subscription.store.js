@@ -24,6 +24,15 @@ const useSubscriptionStore = create(
       // Loading states
       loading: false,
       error: null,
+
+      // Upgrade prompt modal
+      upgradePrompt: {
+        isOpen: false,
+        tenantName: '',
+        tenantId: '',
+        title: 'Plan Upgrade Required',
+        description: 'Your current subscription plan does not allow this business type. Please upgrade your plan to continue.',
+      },
       
       // Actions
       setSubscriptionData: (data) => set({
@@ -40,6 +49,26 @@ const useSubscriptionStore = create(
 
       setLoading: (loading) => set({ loading }),
       setError: (error) => set({ error }),
+      openUpgradePrompt: (payload = {}) =>
+        set((state) => ({
+          upgradePrompt: {
+            ...state.upgradePrompt,
+            isOpen: true,
+            tenantName: payload.tenantName || payload.tenant_name || state.upgradePrompt.tenantName || '',
+            tenantId: payload.tenantId || payload.tenant_id || state.upgradePrompt.tenantId || '',
+            title: payload.title || 'Plan Upgrade Required',
+            description:
+              payload.description ||
+              'Your current subscription plan does not allow this business type. Please upgrade your plan to continue.',
+          },
+        })),
+      closeUpgradePrompt: () =>
+        set((state) => ({
+          upgradePrompt: {
+            ...state.upgradePrompt,
+            isOpen: false,
+          },
+        })),
 
       // Feature checking
       hasFeature: (featureName) => {
@@ -106,6 +135,13 @@ const useSubscriptionStore = create(
         limits: { users: 0, branches: 0, medicines: 0, transactions: 0 },
         loading: false,
         error: null,
+        upgradePrompt: {
+          isOpen: false,
+          tenantName: '',
+          tenantId: '',
+          title: 'Plan Upgrade Required',
+          description: 'Your current subscription plan does not allow this business type. Please upgrade your plan to continue.',
+        },
       }),
     }),
     {

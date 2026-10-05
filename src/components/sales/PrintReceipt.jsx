@@ -7,12 +7,45 @@ import {
 } from '../ui/dialog';
 import { Button } from '../ui/button';
 import { useCurrency } from '../../hooks/useCurrency';
+import { useAuth } from '../../hooks/useAuth';
 import { formatDateTime } from '../../utils/dateFormat';
 import { Printer, X } from 'lucide-react';
 
-export const PrintReceipt = ({ sale, open, onClose }) => {
+const getSaleStaffName = (sale = {}) => (
+  sale.cashier?.name ||
+  sale.Cashier?.name ||
+  sale.accountant?.name ||
+  sale.Accountant?.name ||
+  sale.accountantName ||
+  sale.accountant_name ||
+  sale.approvedBy?.name ||
+  sale.approved_by?.name ||
+  sale.createdBy?.name ||
+  sale.created_by?.name ||
+  'Unknown'
+);
+
+export const PrintReceipt = ({ sale, open, onClose, pharmacyInfo }) => {
   const { formatCurrency } = useCurrency();
+  const { currentTenantName, user } = useAuth();
   const receiptRef = useRef();
+  const receiptPharmacy = {
+    name: pharmacyInfo?.name || user?.tenant_name || user?.pharmacy_name || currentTenantName || 'Pharmacy',
+    address: pharmacyInfo?.address || user?.address || user?.pharmacy_address || '',
+    phone: pharmacyInfo?.phone || user?.phone || user?.phone_number || user?.tenant_phone || '',
+  };
+  const invoiceNumber = sale?.invoiceNumber || sale?.invoice_number || sale?.id;
+  const createdAt = sale?.createdAt || sale?.created_at;
+  const staffName = getSaleStaffName(sale);
+  const customerName = sale?.customerName || sale?.customer_name || 'Walk-in Customer';
+  const paymentMethod = sale?.paymentMethod || sale?.payment_method || 'CASH';
+  const paymentOption = sale?.paymentOption || sale?.payment_option;
+  const paidAmount = Number(sale?.paidAmount || sale?.paid_amount || 0);
+  const totalAmount = Number(sale?.totalAmount || sale?.total_amount || 0);
+  const finalAmount = Number(sale?.finalAmount || sale?.final_amount || totalAmount);
+  const discountAmount = Number(sale?.discountAmount || sale?.discount_amount || 0);
+  const dueAmount = Math.max(finalAmount - paidAmount, 0);
+  const saleItems = sale?.saleItems || sale?.SaleItems || [];
 
   useEffect(() => {
     if (open && receiptRef.current) {
@@ -22,7 +55,7 @@ export const PrintReceipt = ({ sale, open, onClose }) => {
       printWindow.document.write(`
         <html>
           <head>
-            <title>Receipt - ${sale.invoice_number || sale.id}</title>
+            <title>Receipt - ${invoiceNumber}</title>
             <style>
               body { font-family: monospace; padding: 20px; max-width: 300px; margin: 0 auto; }
               .header { text-align: center; margin-bottom: 20px; }
@@ -43,7 +76,7 @@ export const PrintReceipt = ({ sale, open, onClose }) => {
       printWindow.print();
       printWindow.close();
     }
-  }, [open, sale]);
+  }, [open, sale, invoiceNumber]);
 
   if (!sale) return null;
 
@@ -62,17 +95,17 @@ export const PrintReceipt = ({ sale, open, onClose }) => {
         <div ref={receiptRef} className="font-mono text-sm p-4">
           {/* Store Header */}
           <div className="header text-center mb-4">
-            <h2 className="font-bold text-lg">Pharmacy Name</h2>
-            <p>123 Main Street, City</p>
-            <p>Tel: (123) 456-7890</p>
+            <h2 className="font-bold text-lg">{receiptPharmacy.name}</h2>
+            {receiptPharmacy.address && <p>{receiptPharmacy.address}</p>}
+            {receiptPharmacy.phone && <p>Tel: {receiptPharmacy.phone}</p>}
           </div>
 
           {/* Receipt Info */}
           <div className="mb-4">
-            <p>Receipt No: {sale.invoice_number || sale.id}</p>
-            <p>Date: {formatDateTime(sale.created_at)}</p>
-            <p>Cashier: {sale.Cashier?.name || 'Unknown'}</p>
-            <p>Customer: {sale.customer_name || 'Walk-in Customer'}</p>
+            <p>Receipt No: {invoiceNumber}</p>
+            <p>Date: {formatDateTime(createdAt)}</p>
+            <p>Cashier: {staffName}</p>
+            <p>Customer: {customerName}</p>
           </div>
 
           {/* Items */}
@@ -86,16 +119,21 @@ export const PrintReceipt = ({ sale, open, onClose }) => {
               </tr>
             </thead>
             <tbody>
-              {sale.SaleItems?.map((item, index) => (
-                <tr key={index}>
-                  <td>{item.product_name}</td>
-                  <td className="text-right">{item.quantity}</td>
-                  <td className="text-right">{formatCurrency(item.price)}</td>
-                  <td className="text-right">
-                    {formatCurrency(item.price * item.quantity)}
-                  </td>
-                </tr>
-              ))}
+              {saleItems.map((item, index) => {
+                const quantity = Number(item.quantity || 0);
+                const unitPrice = Number(item.unitPrice || item.unit_price || item.price || 0);
+                const itemTotal = Number(item.subtotal || item.total || unitPrice * quantity);
+                const itemName = item.medicineBrandName || item.medicine_brand_name || item.product_name || item.brand_name || 'Item';
+
+                return (
+                  <tr key={item.id || index}>
+                    <td>{itemName}</td>
+                    <td className="text-right">{quantity}</td>
+                    <td className="text-right">{formatCurrency(unitPrice)}</td>
+                    <td className="text-right">{formatCurrency(itemTotal)}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
 
@@ -103,24 +141,35 @@ export const PrintReceipt = ({ sale, open, onClose }) => {
           <div className="total">
             <div className="flex justify-between">
               <span>Subtotal:</span>
-              <span>{formatCurrency(sale.total_amount)}</span>
+              <span>{formatCurrency(totalAmount)}</span>
             </div>
-            {sale.discount_amount > 0 && (
+            {discountAmount > 0 && (
               <div className="flex justify-between text-green-600">
                 <span>Discount:</span>
-                <span>-{formatCurrency(sale.discount_amount)}</span>
+                <span>-{formatCurrency(discountAmount)}</span>
               </div>
             )}
             <div className="flex justify-between font-bold text-base">
               <span>TOTAL:</span>
-              <span>{formatCurrency(sale.final_amount || sale.total_amount)}</span>
+              <span>{formatCurrency(finalAmount)}</span>
             </div>
+            <div className="flex justify-between">
+              <span>Paid:</span>
+              <span>{formatCurrency(paidAmount)}</span>
+            </div>
+            {dueAmount > 0 && (
+              <div className="flex justify-between">
+                <span>Due:</span>
+                <span>{formatCurrency(dueAmount)}</span>
+              </div>
+            )}
           </div>
 
           {/* Payment Info */}
           <div className="mt-4">
-            <p>Payment Method: {sale.payment_method || 'CASH'}</p>
-            {sale.payment_status && <p>Status: {sale.payment_status}</p>}
+            <p>Payment Method: {paymentMethod}</p>
+            {paymentOption && <p>Payment Option: {paymentOption}</p>}
+            {(sale.payment_status || sale.status) && <p>Status: {sale.payment_status || sale.status}</p>}
           </div>
 
           {/* Footer */}

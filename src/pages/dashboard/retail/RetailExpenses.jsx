@@ -16,11 +16,13 @@ import {
 
 import { Badge } from '../../../components/ui/badge';
 import { format } from 'date-fns';
+import { formatCurrency as formatCurrencyAmount } from '../../../utils/currency';
+import { useCurrency } from '../../../hooks/useCurrency';
 
 const RetailExpenses = () => {
+  const { currency, resolveCurrencyFromApi } = useCurrency();
   const [expenses, setExpenses] = useState([]);
   const [totalAmount, setTotalAmount] = useState(0);
-  const [currency, setCurrency] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editingExpense, setEditingExpense] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -37,7 +39,7 @@ const RetailExpenses = () => {
       if (response.success && response.data) {
         setExpenses(response.data.expenses || []);
         setTotalAmount(response.data.total || 0);
-        setCurrency(response.currency || '');
+        resolveCurrencyFromApi(response, 'USD');
       } else {
         setExpenses([]);
         setTotalAmount(0);
@@ -74,14 +76,7 @@ const RetailExpenses = () => {
   };
 
   const formatCurrency = (amount) => {
-    if (!currency) return `$${parseFloat(amount).toFixed(2)}`;
-    
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }).format(parseFloat(amount));
+    return formatCurrencyAmount(amount, currency || 'USD');
   };
 
   const formatCategory = (category) => {
@@ -158,6 +153,8 @@ const RetailExpenses = () => {
                     <TableHead>Description</TableHead>
                     <TableHead>Category</TableHead>
                     <TableHead>Amount</TableHead>
+                    <TableHead>Payment Method</TableHead>
+                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -178,6 +175,16 @@ const RetailExpenses = () => {
                       <TableCell className="font-semibold">
                         {formatCurrency(expense.amount)}
                       </TableCell>
+                      <TableCell className="font-semibold">
+                        <Badge variant="outline" className="capitalize">
+                        {expense.paymentMethod || 'CASH'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge>
+                          {expense.status || 'PAID'}
+                        </Badge>
+                        </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button

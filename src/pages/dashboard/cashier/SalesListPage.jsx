@@ -10,8 +10,10 @@ import { toast } from 'sonner';
 import { formatDateTime } from '../../../utils/dateFormat';
 import { cashierService } from '../../../services/cashier.service';
 import { formatCurrency } from '../../../utils/currency';
+import { useCurrency } from '../../../hooks/useCurrency';
 
 export const SalesListPage = () => {
+  const { currency, resolveCurrencyFromApi } = useCurrency();
   const [sales, setSales] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -24,7 +26,10 @@ export const SalesListPage = () => {
     try {
       setLoading(true);
       const response = await cashierService.getSalesList();
-      setSales(Array.isArray(response) ? response : Array.isArray(response.data) ? response.data : response.data?.data || []);
+      // Check if response has results property or is directly an array
+      const salesData = response?.results || response || [];
+      resolveCurrencyFromApi(response, 'RWF');
+      setSales(salesData);
     } catch (error) {
       console.error('Failed to load sales:', error);
       toast.error('Failed to load sales');
@@ -33,12 +38,43 @@ export const SalesListPage = () => {
     }
   };
 
+  // Updated to match the actual field names from API
   const filteredSales = sales.filter(sale =>
-    sale.invoice_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    sale.customer_name?.toLowerCase().includes(searchTerm.toLowerCase())
+    sale.invoiceNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    sale.customerName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    sale.customerPhone?.includes(searchTerm)
   );
 
-  const totalRevenue = sales.reduce((sum, sale) => sum + parseFloat(sale.final_amount || 0), 0);
+  // Calculate total revenue using the correct field name
+  const totalRevenue = sales.reduce((sum, sale) => sum + parseFloat(sale.totalAmount || 0), 0);
+
+  // Helper function to get payment status badge color
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'COMPLETED':
+        return 'bg-green-100 text-green-800';
+      case 'PENDING':
+        return 'bg-yellow-100 text-yellow-800';
+      case 'APPROVED (Pending Payment)':
+        return 'bg-blue-100 text-blue-800';
+      case 'REJECTED':
+        return 'bg-red-100 text-red-800';
+      default:
+        return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  // Helper function to get payment option badge
+  const getPaymentOptionColor = (option) => {
+    switch (option) {
+      case 'FULL':
+        return 'bg-green-100 text-green-800';
+      case 'PARTIAL':
+        return 'bg-orange-100 text-orange-800';
+      default:
+        return 'bg-gray-100 text-gray-800';
+    }
+  };
 
   return (
     <DashboardLayout>
@@ -66,7 +102,9 @@ export const SalesListPage = () => {
               <DollarSign className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(totalRevenue.toFixed(2)) }</div>
+              <div className="text-2xl font-bold">
+               {currency} {totalRevenue.toFixed(2)}
+              </div>
               <p className="text-xs text-muted-foreground">Total earnings</p>
             </CardContent>
           </Card>
@@ -78,7 +116,7 @@ export const SalesListPage = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                { formatCurrency(sales.length > 0 ? (totalRevenue / sales.length).toFixed(2) : '0.00')}
+               {currency} {sales.length > 0 ? (totalRevenue / sales.length).toFixed(2) : '0.00'}
               </div>
               <p className="text-xs text-muted-foreground">Per transaction</p>
             </CardContent>
@@ -118,25 +156,47 @@ export const SalesListPage = () => {
                     <TableHead>Invoice</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead>Customer</TableHead>
+                    <TableHead>Phone</TableHead>
                     <TableHead>Items</TableHead>
-                    <TableHead>Payment</TableHead>
+                    <TableHead>Payment Method</TableHead>
+                    <TableHead>Payment Option</TableHead>
+                    <TableHead>Status</TableHead>
                     <TableHead className="text-right">Total</TableHead>
+                    <TableHead className="text-right">Paid</TableHead>
+                    <TableHead className="text-right">Due</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredSales.map((sale) => (
                     <TableRow key={sale.id}>
-                      <TableCell className="font-medium">{sale.invoice_number}</TableCell>
+                      <TableCell className="font-medium">{sale.invoiceNumber}</TableCell>
                       <TableCell>{formatDateTime(sale.createdAt)}</TableCell>
-                      <TableCell>{sale.customer_name || 'Walk-in'}</TableCell>
-                      <TableCell>{sale.SaleItems?.length || 0}</TableCell>
+                      <TableCell>{sale.customerName || 'Walk-in'}</TableCell>
+                      <TableCell>{sale.customerPhone || '-'}</TableCell>
+                      <TableCell>{sale.items?.length || 0}</TableCell>
                       <TableCell>
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                          {sale.payment_method}
+                          {sale.paymentMethod || 'N/A'}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getPaymentOptionColor(sale.paymentOption)}`}>
+                          {sale.paymentOption || 'N/A'}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(sale.status)}`}>
+                          {sale.status}
                         </span>
                       </TableCell>
                       <TableCell className="text-right font-medium">
-                        {formatCurrency(sale.final_amount)}
+                       {currency} {sale.totalAmount}
+                      </TableCell>
+                      <TableCell className="text-right text-green-600">
+                       {currency} {sale.paidAmount || '0'}
+                      </TableCell>
+                      <TableCell className="text-right text-orange-600">
+                       {currency} {sale.dueAmount || '0'}
                       </TableCell>
                     </TableRow>
                   ))}

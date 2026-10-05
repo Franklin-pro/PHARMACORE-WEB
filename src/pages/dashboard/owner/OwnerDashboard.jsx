@@ -9,11 +9,14 @@ import { Package, ShoppingCart, TrendingUp, AlertCircle, Check, FileText, Calend
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useCurrency } from '../../../hooks/useCurrency';
 import { useAuth } from '../../../hooks/useAuth';
+import { useTenantData } from '../../../hooks/useTenantData';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 
 export const OwnerDashboard = () => {
   const { formatCurrency } = useCurrency();
+  const userAuth = useAuth();
+  const navigate = useNavigate();
   const [stats, setStats] = useState({
     totalMedicines: 0,
     lowStock: 0,
@@ -27,32 +30,31 @@ export const OwnerDashboard = () => {
   const [showLowStockModal, setShowLowStockModal] = useState(false);
   const [lowStockMedicines, setLowStockMedicines] = useState([]);
   const [expiringMedicines, setExpiringMedicines] = useState([]);
-  const userAuth = useAuth();
-  const navigate = useNavigate();
 
   const greeting = new Date().getHours() < 12 ? 'Good Morning' : (new Date()).getHours() < 18 ? 'Good Afternoon' : 'Good Evening';
 
-  useEffect(() => {
+  // Auto-refetch data when tenant switches
+  useTenantData(() => {
     loadDashboardData();
-    loadPartialPayment()
-  }, []);
+    loadPartialPayment();
+  });
+
+  const formatNumberCompact = (value) => {
+  if (value >= 1000000) {
+    return (value / 1000000).toFixed(1) + 'M';
+  }
+  if (value >= 1000) {
+    return (value / 1000).toFixed(1) + 'K';
+  }
+  return value.toFixed(0);
+};
 
   const loadDashboardData = async () => {
     try {
       setLoading(true);
       
       const response = await ownerService.getDashboard();
-      
-      // Handle the response structure from your data
-      // The data is directly in response, not response.data
       const data = response || {};
-      
-      // Check if we have the ownerName property to verify data structure
-      if (data.ownerName) {
-        console.log('Dashboard data loaded for:', data.ownerName);
-      }
-      
-      // Extract summary data
       const summary = data.summary || {};
       
       setStats({
@@ -62,7 +64,6 @@ export const OwnerDashboard = () => {
         expiring: summary.expiringSoon || 0,
       });
 
-      // Format sales trend data for the chart
       const salesTrend = data.salesTrend || {};
       const formattedSalesData = (salesTrend.points || []).map(point => ({
         date: point.date,
@@ -71,51 +72,58 @@ export const OwnerDashboard = () => {
       
       setSalesData(formattedSalesData);
 
-      // For low stock medicines, we need to fetch them separately
-      // or they might not be in this response
-      if (summary.lowStockItems > 0) {
-        fetchLowStockMedicines();
-      }
+      // if (summary.lowStockItems > 0) {
+      //   fetchLowStockMedicines();
+      // }
 
-      // For expiring medicines, we need to fetch them separately
-      // or they might not be in this response
       if (summary.expiringSoon > 0) {
         fetchExpiringMedicines();
       }
 
     } catch (error) {
-      console.error('Failed to load dashboard data:', error);
-      setError('Failed to load dashboard data: ' + error.message);
-      toast.error('Failed to load dashboard data');
+      if (error.code !== 'ECONNABORTED' && error.code !== 'ERR_CANCELED') {
+        console.error('Failed to load dashboard data:', error);
+        setError('Failed to load dashboard data: ' + error.message);
+        toast.error('Failed to load dashboard data');
+      }
     } finally {
       setLoading(false);
     }
   };
 
   const loadPartialPayment = async () => {
-    setLoading(true)
-
-    const response = await ownerService.getDashboardPartialInvoices()
-    setPartiallyPaidInvoices(response.results)
+    try {
+      setLoading(true);
+      const response = await ownerService.getDashboardPartialInvoices();
+      setPartiallyPaidInvoices(response.results);
+    } catch (error) {
+      if (error.code !== 'ECONNABORTED' && error.code !== 'ERR_CANCELED') {
+        console.error('Failed to load partial payments:', error);
+      }
+    } finally {
+      setLoading(false);
+    }
   }
 
-  const fetchLowStockMedicines = async () => {
-    try {
-      // You'll need to implement this endpoint or use an existing one
-      const response = await ownerService.getLowStockMedicines();
-      setLowStockMedicines(response || []);
-    } catch (error) {
-      console.error('Failed to fetch low stock medicines:', error);
-    }
-  };
+  // const fetchLowStockMedicines = async () => {
+  //   try {
+  //     const response = await ownerService.getLowStockMedicines();
+  //     setLowStockMedicines(response || []);
+  //   } catch (error) {
+  //     if (error.code !== 'ECONNABORTED' && error.code !== 'ERR_CANCELED') {
+  //       console.error('Failed to fetch low stock medicines:', error);
+  //     }
+  //   }
+  // };
 
   const fetchExpiringMedicines = async () => {
     try {
-      // You'll need to implement this endpoint or use an existing one
       const response = await ownerService.getInventory();
       setExpiringMedicines(response || []);
     } catch (error) {
-      console.error('Failed to fetch expiring medicines:', error);
+      if (error.code !== 'ECONNABORTED' && error.code !== 'ERR_CANCELED') {
+        console.error('Failed to fetch expiring medicines:', error);
+      }
     }
   };
 
@@ -185,8 +193,8 @@ export const OwnerDashboard = () => {
     <DashboardLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-lg font-semibold">{greeting}, {userAuth?.user?.name || 'Christian'}</h1>
-          <p className="text-muted-foreground text-sm">Here's what's happening with your pharmacy today.</p>
+          <h1 className="text-lg font-semibold">{greeting}, {userAuth?.user?.name || 'user'}</h1>
+          <p className="text-muted-foreground text-sm">improve your pharmacy management with our intuitive tools.</p>
         </div>
 
         {/* Low Stock Modal */}
@@ -223,8 +231,8 @@ export const OwnerDashboard = () => {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {lowStockMedicines.map((medicine) => (
-                        <TableRow key={medicine.id}>
+                      {lowStockMedicines.map((medicine, index) => (
+                        <TableRow key={medicine.id ?? `${medicine.name ?? 'medicine'}-${index}`}>
                           <TableCell className="font-medium">{medicine.name}</TableCell>
                           <TableCell className="text-muted-foreground">{medicine.generic_name}</TableCell>
                           <TableCell>
@@ -344,13 +352,16 @@ export const OwnerDashboard = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {expiringMedicines.map((batch) => {
+                    {expiringMedicines.map((batch, index) => {
                       const daysLeft = getDaysUntilExpiry(batch.expiry_date);
                       const isUrgent = daysLeft <= 7;
                       const isWarning = daysLeft > 7 && daysLeft <= 30;
                       
                       return (
-                        <TableRow key={batch.id} className={isUrgent ? 'bg-red-50' : isWarning ? 'bg-orange-50' : ''}>
+                        <TableRow
+                          key={batch.id ?? `${batch.batch_number ?? 'batch'}-${batch.expiry_date ?? 'no-date'}-${index}`}
+                          className={isUrgent ? 'bg-red-50' : isWarning ? 'bg-orange-50' : ''}
+                        >
                           <TableCell className="font-medium">
                             {batch.Medicine?.name || 'Unknown'}
                           </TableCell>
@@ -405,7 +416,7 @@ export const OwnerDashboard = () => {
                 <LineChart data={salesData}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="date" />
-                  <YAxis />
+                  <YAxis tickFormatter={formatNumberCompact}/>
                   <Tooltip formatter={(value) => [formatCurrency(value), 'Sales']} />
                   <Line 
                     type="monotone" 
@@ -451,8 +462,11 @@ export const OwnerDashboard = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {partiallyPaidInvoices.map((invoice) => (
-                      <TableRow key={invoice.id} className="hover:bg-gray-50 dark:hover:bg-gray-800">
+                    {partiallyPaidInvoices.map((invoice, index) => (
+                      <TableRow
+                        key={invoice.id ?? invoice.invoiceId ?? invoice.invoiceNumber ?? `partial-invoice-${index}`}
+                        className="hover:bg-gray-50 dark:hover:bg-gray-800"
+                      >
                         <TableCell className="font-medium">
                           <div className="flex items-center gap-1">
                             <FileText className="h-3 w-3 text-gray-500" />

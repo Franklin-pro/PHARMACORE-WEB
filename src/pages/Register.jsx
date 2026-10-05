@@ -1,297 +1,413 @@
+// src/pages/Register.jsx
+// Redesigned to match Login page "Hello, Friend!" style
+// Same layout, colors, and UI consistency
+
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authService } from '../services/auth.service';
 import { countryService } from '../services/country.service';
 import useAuthStore from '../store/auth.store';
-import { Input } from '../components/ui/input';
-import { Button } from '../components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
-import { CURRENCIES } from '../utils/currency';
-import { 
-  Building, 
-  User, 
-  Mail, 
-  Phone, 
-  MapPin, 
-  Shield, 
-  FileText,
-  Lock,
-  Eye,
-  EyeOff,
-  CheckCircle2,
-  Pill,
-  Globe,
-  ArrowLeft,
-  BadgeCheck,
-  Loader2,
-  Search,
-  Store,
-  Package
+import {
+  Building, User, Mail, Phone, MapPin, Shield, FileText,
+  Lock, Eye, EyeOff, CheckCircle2, Pill, Globe,
+  ArrowLeft, ArrowRight, Loader2, Store, Package,
+  ChevronLeft, ChevronRight, Sparkles, AlertCircle,
+  Facebook, Chrome, Linkedin
 } from 'lucide-react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { toast } from 'sonner';
 
+/* ─── constants ──────────────────────────────────────────── */
+const BUSINESS_TYPES = [
+  {
+    value: 'RETAIL',
+    label: 'Retail pharmacy',
+    icon: Store,
+    desc: 'Serves walk-in patients directly',
+  },
+  {
+    value: 'WHOLESALE',
+    label: 'Wholesale pharmacy',
+    icon: Package,
+    desc: 'Distributes to other pharmacies',
+  },
+];
+
+const STEPS = [
+  { number: 1, title: 'Pharmacy' },
+  { number: 2, title: 'Owner' },
+  { number: 3, title: 'Security' },
+];
+
+/* ─── Social Login Buttons ────────────────────────────────── */
+function SocialButton({ icon: Icon, label, onClick, color }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`w-10 h-10 rounded-full border border-slate-200 flex items-center justify-center text-slate-600 hover:border-${color}-400 hover:text-${color}-500 hover:bg-${color}-50 transition-all duration-200 group`}
+      title={label}
+    >
+      <Icon className="w-4 h-4 group-hover:scale-110 transition-transform" />
+    </button>
+  );
+}
+
+/* ─── step progress bar ──────────────────────────────────── */
+function StepBar({ current }) {
+  return (
+    <div className="flex items-center mb-6">
+      {STEPS.map((step, i) => {
+        const done = current > step.number;
+        const active = current === step.number;
+        return (
+          <div key={step.number} className="flex items-center flex-1 last:flex-none">
+            <div className="flex flex-col items-center gap-1">
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold border-2 transition-all duration-300 ${
+                done
+                  ? 'bg-[#2ba044] border-[#2ba044] text-white shadow-sm'
+                  : active
+                  ? 'bg-white border-[#2ba044] text-[#2ba044] shadow-md ring-4 ring-[#2ba044]/10'
+                  : 'bg-white border-slate-200 text-slate-400'
+              }`}>
+                {done ? <CheckCircle2 className="w-3.5 h-3.5" /> : step.number}
+              </div>
+              <span className={`text-[10px] font-semibold ${
+                active ? 'text-[#2ba044]' : done ? 'text-[#2ba044]' : 'text-slate-400'
+              }`}>
+                {step.title}
+              </span>
+            </div>
+            {i < STEPS.length - 1 && (
+              <div className={`flex-1 h-0.5 mx-2 mb-5 rounded-full transition-all duration-300 ${
+                done ? 'bg-[#2ba044]' : 'bg-slate-200'
+              }`} />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ─── password strength ──────────────────────────────────── */
+function PasswordStrength({ password }) {
+  if (!password) return null;
+  const checks = [
+    password.length >= 8,
+    /[A-Z]/.test(password),
+    /[0-9]/.test(password),
+    /[^A-Za-z0-9]/.test(password),
+  ];
+  const score = checks.filter(Boolean).length;
+  const colors = ['bg-red-400', 'bg-amber-400', 'bg-blue-400', 'bg-[#2ba044]'];
+  const texts = ['Weak', 'Fair', 'Good', 'Strong'];
+  return (
+    <div className="mt-2 space-y-1">
+      <div className="flex gap-1">
+        {[0, 1, 2, 3].map(i => (
+          <div key={i} className={`h-1 flex-1 rounded-full transition-all duration-300 ${i < score ? colors[score - 1] : 'bg-slate-200'}`} />
+        ))}
+      </div>
+      <p className={`text-[10px] font-medium ${score > 0 ? `text-${colors[score - 1].replace('bg-', '')}` : 'text-slate-400'}`}>
+        {score > 0 ? texts[score - 1] : ''}
+      </p>
+    </div>
+  );
+}
+
+function ErrorBanner({ message }) {
+  if (!message) return null;
+  return (
+    <div className="flex items-start gap-2.5 bg-red-50 border border-red-100 rounded-xl px-4 py-3 mb-5 animate-in fade-in duration-150">
+      <AlertCircle className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
+      <p className="text-xs text-red-700 leading-snug">{message}</p>
+    </div>
+  );
+}
+
+function WelcomePanel() {
+  return (
+    <div className="hidden lg:flex lg:w-[48%] xl:w-[45%] relative bg-gradient-to-br from-[#2ba044] to-[#2B7A78] flex-col justify-center items-center px-16 overflow-hidden">
+  
+      <div className="absolute top-0 right-0 w-[400px] h-[400px] rounded-full bg-white/5 -translate-y-1/2 translate-x-1/4" />
+      <div className="absolute bottom-0 left-0 w-[300px] h-[300px] rounded-full bg-white/5 translate-y-1/2 -translate-x-1/4" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full bg-white/[0.03]" />
+      
+      <div className="absolute top-0 right-0 w-0 h-0 border-l-[200px] border-l-transparent border-t-[200px] border-t-[#FF6B6B]/20" />
+      <div className="absolute bottom-0 left-0 w-0 h-0 border-r-[150px] border-r-transparent border-b-[150px] border-b-[#FFE66D]/20" />
+
+      <div className="relative z-10 text-center max-w-sm">
+       <h2 className="text-4xl xl:text-4xl font-bold text-white mb-4 tracking-tight">
+         Start your digital ,
+        </h2>
+        <h2 className="text-2xl xl:text-3xl font-bold text-black mb-4 tracking-tight"> pharmacy journey today.</h2>
+        <p className="text-white/80 text-base leading-relaxed mb-10">
+       Streamline your pharmacy operations with a modern platform built for efficiency, growth, and reliability. Get started in minutes.
+        </p>
+        
+        <Link
+          to="/login"
+          className="inline-flex items-center justify-center px-10 py-3.5 rounded-full border-2 border-white text-white font-semibold text-sm hover:bg-white hover:text-[#2ba044] transition-all duration-300 group"
+        >
+          SIGN IN
+          <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
+        </Link>
+      </div>
+
+      <div className="absolute top-20 left-20 w-3 h-3 rounded-full bg-white/20 animate-pulse" />
+      <div className="absolute bottom-32 right-24 w-2 h-2 rounded-full bg-white/30 animate-pulse delay-300" />
+      <div className="absolute top-40 right-16 w-4 h-4 rounded-full bg-white/10 animate-pulse delay-700" />
+    </div>
+  );
+}
+
+function SuccessScreen() {
+  return (
+    <div className="text-center py-10 px-4">
+      <div className="relative w-16 h-16 mx-auto mb-5">
+        <div className="absolute inset-0 rounded-full bg-[#2ba044]/20 animate-ping opacity-30" />
+        <div className="relative w-16 h-16 rounded-full bg-gradient-to-br from-[#2ba044] to-[#2B7A78] flex items-center justify-center shadow-lg shadow-[#2ba044]/30">
+          <CheckCircle2 className="w-7 h-7 text-white" />
+        </div>
+      </div>
+      <h3 className="text-xl font-bold text-slate-800 tracking-tight mb-2">You're all set!</h3>
+      <p className="text-sm text-slate-500 leading-relaxed max-w-xs mx-auto mb-6">
+        Your pharmacy account has been created. Redirecting you to your dashboard…
+      </p>
+      <div className="flex items-center justify-center gap-1.5">
+        {[0, 1, 2].map(i => (
+          <div
+            key={i}
+            className="w-2 h-2 rounded-full bg-[#2ba044]"
+            style={{ animation: `bounce 0.9s ease-in-out ${i * 0.15}s infinite` }}
+          />
+        ))}
+      </div>
+      <style>{`@keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }`}</style>
+    </div>
+  );
+}
 export const Register = () => {
   const { setAuth } = useAuthStore();
-  const [formData, setFormData] = useState({
-    tenantName: '',
-    tenantEmail: '',
-    tenantPhone: '',
-    countryCode: 'RW', // Default to Rwanda
-    address: '',
-    licenseNumber: '',
-    currency: 'RWF',
-    pharmacyType: 'RETAIL',
-    ownerName: '',
-    ownerEmail: '',
-    password: '',
-    confirmPassword: '',
-  });
+  const navigate = useNavigate();
 
+  const [currentStep, setCurrentStep] = useState(1);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [currentStep, setCurrentStep] = useState(1);
+  const [showConfirm, setShowConfirm] = useState(false);
+
+  /* countries */
   const [countries, setCountries] = useState([]);
-  const [loadingCountries, setLoadingCountries] = useState(true);
-  const [detectingCountry, setDetectingCountry] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
   const [filteredCountries, setFilteredCountries] = useState([]);
-  const navigate = useNavigate();
+  const [loadingCountries, setLoadingCountries] = useState(true);
+  const [countrySearch, setCountrySearch] = useState('');
+  const [countryOpen, setCountryOpen] = useState(false);
+  const [typeOpen, setTypeOpen] = useState(false);
+
+  const countryRef = useRef(null);
+  const typeRef = useRef(null);
   const hasSetDefaultCountry = useRef(false);
 
-  const BUSINESS_TYPES = [
-    { value: 'RETAIL', label: 'Retail Pharmacy', icon: Store },
-    { value: 'WHOLESALE', label: 'Wholesale Pharmacy', icon: Package },
-  ];
+  const [formData, setFormData] = useState({
+    /* step 1 */
+    tenantName: '',
+    tenantEmail: '',
+    countryCode: 'RW',
+    country: '',
+    tenantPhone: '',
+    pharmacyType: 'RETAIL',
+    /* step 2 */
+    address: '',
+    licenseNumber: '',
+    currency: 'RWF',
+    ownerName: '',
+    ownerEmail: '',
+    /* step 3 */
+    password: '',
+    confirmPassword: '',
+  });
 
-  // Filter countries based on search
+  /* ── close dropdowns on outside click ── */
   useEffect(() => {
-    if (!countries.length) return;
-    
-    if (!searchQuery.trim()) {
-      setFilteredCountries(countries);
-    } else {
-      const query = searchQuery.toLowerCase();
-      const filtered = countries.filter(country => 
-        country.name.toLowerCase().includes(query) ||
-        country.code.toLowerCase().includes(query) ||
-        country.isoCode.toLowerCase().includes(query) ||
-        country.nativeName.toLowerCase().includes(query)
-      );
-      setFilteredCountries(filtered);
-    }
-  }, [countries, searchQuery]);
-
-  // Load countries on component mount
-  useEffect(() => {
-    let isMounted = true;
-    
-    const loadCountries = async () => {
-      if (!isMounted) return;
-      
-      setLoadingCountries(true);
-      setDetectingCountry(true);
-      
-      try {
-        const countriesList = await countryService.getCountries();
-        
-        if (!isMounted) return;
-        setCountries(countriesList);
-        setFilteredCountries(countriesList);
-        
-        if (hasSetDefaultCountry.current) {
-          setDetectingCountry(false);
-          setLoadingCountries(false);
-          return;
-        }
-        
-        // Try to detect user's country
-        try {
-          const userCountryCode = await countryService.detectUserCountry();
-          const userCountry = countryService.findCountryByIsoCode(userCountryCode, countriesList);
-          
-          if (userCountry && isMounted) {
-            setFormData(prev => ({
-              ...prev,
-              countryCode: userCountry.isoCode,
-              country: userCountry.name,
-              currency: userCountry.currency
-            }));
-            toast.success(`Default country set to ${userCountry.name}`, {
-              duration: 2000,
-            });
-          }
-        } catch (detectionError) {
-          console.error('Country detection error:', detectionError);
-        }
-      } catch (error) {
-        console.error('Failed to load countries:', error);
-        if (!isMounted) return;
-        
-        const defaultCountries = countryService.getDefaultCountries();
-        setCountries(defaultCountries);
-        setFilteredCountries(defaultCountries);
-      } finally {
-        if (isMounted) {
-          setLoadingCountries(false);
-          setDetectingCountry(false);
-        }
-      }
+    const handler = e => {
+      if (countryRef.current && !countryRef.current.contains(e.target)) setCountryOpen(false);
+      if (typeRef.current && !typeRef.current.contains(e.target)) setTypeOpen(false);
     };
-
-    loadCountries();
-    
-    return () => {
-      isMounted = false;
-    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    
-    if (name === 'tenantPhone') {
-      const numericValue = value.replace(/\D/g, '');
-      let formattedValue = numericValue;
+  /* ── filter countries ── */
+  useEffect(() => {
+    if (!countries.length) return;
+    if (!countrySearch.trim()) { setFilteredCountries(countries); return; }
+    const q = countrySearch.toLowerCase();
+    setFilteredCountries(countries.filter(c =>
+      c.name.toLowerCase().includes(q) ||
+      c.code.toLowerCase().includes(q) ||
+      c.isoCode.toLowerCase().includes(q)
+    ));
+  }, [countries, countrySearch]);
+
+// Update the countries loading useEffect in Register.jsx:
+
+/* ── load countries ── */
+useEffect(() => {
+  let mounted = true;
+  let retryCount = 0;
+  const maxRetries = 2;
+  
+  const loadCountries = async () => {
+    setLoadingCountries(true);
+    try {
+      const list = await countryService.getCountries();
+      if (!mounted) return;
       
-      if (numericValue.length > 0) {
-        if (numericValue.length <= 3) {
-          formattedValue = numericValue;
-        } else if (numericValue.length <= 6) {
-          formattedValue = `${numericValue.slice(0, 3)} ${numericValue.slice(3)}`;
-        } else {
-          formattedValue = `${numericValue.slice(0, 3)} ${numericValue.slice(3, 6)} ${numericValue.slice(6, 10)}`;
+      if (list && list.length > 0) {
+        setCountries(list);
+        
+        // Try to detect and set default country
+        if (!hasSetDefaultCountry.current) {
+          try {
+            const detectedCode = await countryService.detectUserCountry();
+            const country = countryService.findCountryByIsoCode(detectedCode, list);
+            if (country && mounted) {
+              setFormData(p => ({ 
+                ...p, 
+                countryCode: country.isoCode, 
+                country: country.name, 
+                currency: country.currency 
+              }));
+              toast.success(`Country set to ${country.name}`, { duration: 2000 });
+              hasSetDefaultCountry.current = true;
+            } else if (mounted && list.length > 0) {
+              // If detected country not found, just use first country as default
+              const firstCountry = list[0];
+              setFormData(p => ({ 
+                ...p, 
+                countryCode: firstCountry.isoCode, 
+                country: firstCountry.name, 
+                currency: firstCountry.currency 
+              }));
+              toast.info(`Please select your country`, { duration: 2000 });
+              hasSetDefaultCountry.current = true;
+            }
+          } catch (detectError) {
+            console.warn('Country detection failed:', detectError);
+            if (mounted && list.length > 0) {
+              // Use first country as fallback instead of default static data
+              const firstCountry = list[0];
+              setFormData(p => ({ 
+                ...p, 
+                countryCode: firstCountry.isoCode, 
+                country: firstCountry.name, 
+                currency: firstCountry.currency 
+              }));
+              toast.info(`Please select your country`, { duration: 2000 });
+              hasSetDefaultCountry.current = true;
+            }
+          }
         }
+      } else {
+        throw new Error('No countries received from API');
       }
+    } catch (err) {
+      console.error('Failed to load countries:', err);
       
-      setFormData(prev => ({
-        ...prev,
-        [name]: formattedValue
-      }));
+      if (!mounted) return;
+      
+      if (retryCount < maxRetries) {
+        retryCount++;
+        toast.error(`Failed to load countries. Retrying... (${retryCount}/${maxRetries})`);
+        setTimeout(loadCountries, 2000);
+      } else {
+        toast.error('Unable to load countries. Please check your internet connection and refresh the page.');
+        setError('Failed to load country data. Please check your connection and try again.');
+      }
+    } finally {
+      if (mounted) setLoadingCountries(false);
+    }
+  };
+  
+  loadCountries();
+  
+  return () => { mounted = false; };
+}, []);
+
+  const activeCountry = countries.find(c => c.isoCode === formData.countryCode);
+  const activeType = BUSINESS_TYPES.find(b => b.value === formData.pharmacyType);
+
+  /* ── field change ── */
+  const handleChange = e => {
+    const { name, value } = e.target;
+    if (name === 'tenantPhone') {
+      const n = value.replace(/\D/g, '');
+      let fmt = n;
+      if (n.length > 6) fmt = `${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6, 10)}`;
+      else if (n.length > 3) fmt = `${n.slice(0, 3)} ${n.slice(3)}`;
+      setFormData(p => ({ ...p, tenantPhone: fmt }));
     } else {
-      setFormData(prev => ({
-        ...prev,
-        [name]: value
-      }));
+      setFormData(p => ({ ...p, [name]: value }));
     }
+    if (error) setError('');
   };
 
-  const handleSelectChange = (name, value) => {
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
-
-    // Auto-set currency and country name when country changes
-    if (name === 'countryCode') {
-      const selectedCountry = countries.find(c => c.isoCode === value);
-      if (selectedCountry) {
-        setFormData(prev => ({
-          ...prev,
-          country: selectedCountry.name,
-          currency: selectedCountry.currency
-        }));
-      }
-    }
+  const selectCountry = country => {
+    setFormData(p => ({ ...p, countryCode: country.isoCode, country: country.name, currency: country.currency }));
+    setCountryOpen(false);
+    setCountrySearch('');
   };
 
-  const validateForm = () => {
-    const errors = [];
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    
-    if (!emailRegex.test(formData.tenantEmail)) {
-      errors.push('Please enter a valid pharmacy email address');
-    }
-    
-    if (!emailRegex.test(formData.ownerEmail)) {
-      errors.push('Please enter a valid owner email address');
-    }
+  const selectType = type => {
+    setFormData(p => ({ ...p, pharmacyType: type.value }));
+    setTypeOpen(false);
+  };
 
-    if (formData.password.length < 8) {
-      errors.push('Password must be at least 8 characters long');
-    }
+  /* ── step validators ── */
+  const validateStep1 = () => {
+    if (!formData.tenantName.trim()) { setError('Please enter the pharmacy name.'); return false; }
+    if (!formData.tenantEmail.includes('@')) { setError('Please enter a valid pharmacy email.'); return false; }
+    if (!formData.countryCode) { setError('Please select a country.'); return false; }
+    if (formData.tenantPhone.replace(/\D/g, '').length < 7) { setError('Please enter a valid phone number (at least 7 digits).'); return false; }
+    return true;
+  };
 
-    if (formData.password !== formData.confirmPassword) {
-      errors.push('Passwords do not match');
-    }
-
-    const phoneDigits = formData.tenantPhone.replace(/\D/g, '');
-    if (phoneDigits.length < 7) {
-      errors.push('Please enter a valid phone number (at least 7 digits)');
-    }
-
-    const requiredFields = [
-      'tenantName', 'tenantEmail', 'tenantPhone', 'address', 
-      'licenseNumber', 'ownerName', 'ownerEmail', 'password', 'confirmPassword'
-    ];
-    
-    requiredFields.forEach(field => {
-      if (!formData[field].trim()) {
-        const fieldName = field.replace(/([A-Z])/g, ' $1').toLowerCase();
-        errors.push(`${fieldName} is required`);
-      }
-    });
-
-    return errors;
+  const validateStep2 = () => {
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!formData.ownerName.trim()) { setError('Please enter the owner name.'); return false; }
+    if (!emailRe.test(formData.ownerEmail)) { setError('Please enter a valid owner email.'); return false; }
+    if (!formData.address.trim()) { setError('Please enter the pharmacy address.'); return false; }
+    if (!formData.licenseNumber.trim()) { setError('Please enter the license number.'); return false; }
+    return true;
   };
 
   const handleNextStep = () => {
-    if (currentStep === 1) {
-      const step1Fields = ['tenantName', 'tenantEmail', 'tenantPhone', 'address', 'licenseNumber'];
-      const emptyFields = step1Fields.filter(field => !formData[field].trim());
-      
-      if (emptyFields.length > 0) {
-        setError('Please fill all pharmacy information fields');
-        return;
-      }
-      
-      if (!formData.tenantEmail.includes('@')) {
-        setError('Please enter a valid pharmacy email');
-        return;
-      }
-
-      const phoneDigits = formData.tenantPhone.replace(/\D/g, '');
-      if (phoneDigits.length < 7) {
-        setError('Please enter a valid phone number (at least 7 digits)');
-        return;
-      }
-      
-      setError('');
-      setCurrentStep(2);
-    }
-  };
-
-  const handlePrevStep = () => {
-    setCurrentStep(currentStep - 1);
+    if (currentStep === 1 && !validateStep1()) return;
+    if (currentStep === 2 && !validateStep2()) return;
     setError('');
+    setCurrentStep(s => s + 1);
   };
 
-  const getFullPhoneNumber = () => {
-    const phoneDigits = formData.tenantPhone.replace(/\D/g, '');
-    return phoneDigits;
+  const handleBack = () => {
+    setError('');
+    setCurrentStep(s => s - 1);
   };
 
-  const handleSubmit = async (e) => {
+  /* ── submit ── */
+  const handleSubmit = async e => {
     e.preventDefault();
     setError('');
-    setSuccess(false);
-
-    const validationErrors = validateForm();
-    if (validationErrors.length > 0) {
-      setError(validationErrors.join(', '));
-      return;
-    }
+    if (formData.password.length < 8) { setError('Password must be at least 8 characters.'); return; }
+    if (formData.password !== formData.confirmPassword) { setError('Passwords do not match.'); return; }
 
     setLoading(true);
-
     try {
-      // Prepare data matching backend expectations
-      const registrationData = {
+      const payload = {
         tenantName: formData.tenantName,
         tenantEmail: formData.tenantEmail,
-        tenantPhone: getFullPhoneNumber(),
+        tenantPhone: formData.tenantPhone.replace(/\D/g, ''),
         address: formData.address,
         country: formData.country,
         licenseNumber: formData.licenseNumber,
@@ -300,616 +416,490 @@ export const Register = () => {
         ownerName: formData.ownerName,
         ownerEmail: formData.ownerEmail,
         password: formData.password,
-        confirmPassword:formData.confirmPassword
+        confirmPassword: formData.confirmPassword,
       };
-
-      console.log('Sending registration data:', registrationData);
-      
-      const response = await authService.register(registrationData);
-      
-      const responseData = response?.data || response;
-      console.log('Registration response:', responseData);
-      
-      // Extract token and user from response
+      const response = await authService.register(payload);
+      const rd = response?.data || response;
       let token, user;
-      
-      if (responseData.data?.token) {
-        // Format: {message: "...", data: {token: {access, refresh}, user: {...}, tenant: {...}}}
-        token = responseData.data.token.access || responseData.data.token;
-        user = responseData.data.user;
-        
-        if (responseData.data.tenant) {
-          localStorage.setItem('tenant', JSON.stringify(responseData.data.tenant));
-        }
-      } else if (responseData.token && responseData.user) {
-        // Format: {token: "...", user: {...}}
-        token = responseData.token.access || responseData.token;
-        user = responseData.user;
-        
-        if (responseData.tenant) {
-          localStorage.setItem('tenant', JSON.stringify(responseData.tenant));
-        }
+      if (rd.data?.token) {
+        token = rd.data.token.access || rd.data.token;
+        user = rd.data.user;
+        if (rd.data.tenant) localStorage.setItem('tenant', JSON.stringify(rd.data.tenant));
+      } else if (rd.token && rd.user) {
+        token = rd.token.access || rd.token;
+        user = rd.user;
+        if (rd.tenant) localStorage.setItem('tenant', JSON.stringify(rd.tenant));
       }
-      
-      if (token && user) {
-        setAuth(token, user);
-      }
-
+      if (token && user) setAuth(token, user);
       setSuccess(true);
-      setTimeout(() => {
-        navigate('/dashboard');
-      }, 2000);
-
+      setTimeout(() => navigate('/dashboard'), 2000);
     } catch (err) {
-      console.error('Registration error:', err);
-      setError(err.response?.data?.error || err.response?.data?.message || err.message || 'Registration failed. Please try again.');
+      setError(
+        err.response?.data?.error ||
+        err.response?.data?.message ||
+        err.message ||
+        'Registration failed. Please try again.'
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  const steps = [
-    { number: 1, title: 'Pharmacy Details' },
-    { number: 2, title: 'Owner Account' },
-  ];
+  const currentStepTitle = currentStep === 1 ? 'Pharmacy details'
+    : currentStep === 2 ? 'Owner & location'
+    : 'Secure your account';
+
+  const currentStepSubtitle = currentStep === 1 ? 'Step 1 of 3'
+    : currentStep === 2 ? 'Step 2 of 3'
+    : 'Step 3 of 3';
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-gradient-to-br from-blue-50 via-white to-indigo-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
-      {/* Left Panel - Brand & Features */}
-      <div className="md:w-1/2 p-8 md:p-12 lg:p-16 flex flex-col justify-center">
-        <div className="max-w-lg mx-auto w-full">
-          <div className="flex items-center gap-3 mb-8">
-            <div className="p-2 bg-primary/10 rounded-lg">
-              <Pill className="w-8 h-8 text-primary" />
+    <div className="min-h-screen flex bg-[#F7F8FA]">
+      {/* Left Panel — Form (matching Login layout) */}
+      <div className="flex-1 flex flex-col justify-center items-center px-6 py-12 lg:px-16">
+        <div className="w-full max-w-[460px]">
+          {/* Logo */}
+          <div onClick={() => navigate('/', { replace: true })} className="flex cursor-pointer items-center gap-2.5 mb-8">
+            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#2ba044] to-[#2B7A78] flex items-center justify-center shadow-md">
+              <Pill className="w-4 h-4 text-white" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-gray-900 dark:text-white">PharmaCare</h1>
-              <p className="text-sm text-gray-600 dark:text-gray-400">Management System</p>
+              <h1 className="text-lg font-bold text-slate-800 leading-none tracking-tight">PharmaLinkr</h1>
+              <p className="text-[10px] text-[#2ba044] tracking-widest uppercase font-semibold mt-0.5">Management System</p>
             </div>
           </div>
 
-          <div className="mb-12">
-            <h2 className="text-4xl font-bold text-gray-900 dark:text-white mb-4">
-              Start Your Digital
-              <span className="block text-primary">Pharmacy Journey</span>
-            </h2>
-            <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-              Join 500+ pharmacies already managing their operations efficiently with our platform.
-            </p>
-          </div>
+          {/* Card — glassmorphism style matching Login */}
+          <div className="">
 
-          <div className="space-y-6">
-            <div className="flex items-start gap-4">
-              <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                <CheckCircle2 className="w-6 h-6 text-green-600 dark:text-green-400" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-gray-900 dark:text-white">Easy Setup</h3>
-                <p className="text-gray-600 dark:text-gray-400">Get started in minutes with guided registration</p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-4">
-              <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                <Shield className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-gray-900 dark:text-white">Secure & Compliant</h3>
-                <p className="text-gray-600 dark:text-gray-400">HIPAA compliant with end-to-end encryption</p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-4">
-              <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                <BadgeCheck className="w-6 h-6 text-purple-600 dark:text-purple-400" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-gray-900 dark:text-white">Free Trial</h3>
-                <p className="text-gray-600 dark:text-gray-400">30-day free trial with all features included <a href="/pricing" rel="noopener noreferrer" className='text-sm text-green-700 underline'>View Pricing</a></p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Right Panel - Registration Form */}
-      <div className="md:w-1/2 flex items-center justify-center p-4 md:p-8">
-        <div className="w-full max-w-2xl">
-          <Card className="border-0 shadow-xl rounded-2xl overflow-hidden backdrop-blur-sm bg-white/95 dark:bg-gray-800/95">
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary via-blue-500 to-indigo-500"></div>
-            
-            <CardHeader className="pb-6">
-              <div className="text-center">
-                <div className="inline-flex items-center justify-center w-12 h-12 bg-primary/10 rounded-xl mb-4">
-                  <Building className="w-6 h-6 text-primary" />
-                </div>
-                <CardTitle className="text-2xl font-bold text-gray-900 dark:text-white">
-                  Register Your Pharmacy
-                </CardTitle>
-                <CardDescription className="text-gray-600 dark:text-gray-400 mt-2">
-                  Complete your registration in two simple steps
-                </CardDescription>
-              </div>
-
-              {/* Progress Steps */}
-              <div className="mt-8">
-                <div className="flex items-center justify-between">
-                  {steps.map((step, index) => (
-                    <div key={step.number} className="flex flex-col items-center flex-1">
-                      <div className={`flex items-center justify-center w-10 h-10 rounded-full border-2 ${
-                        currentStep >= step.number 
-                          ? 'bg-primary border-primary text-white' 
-                          : 'border-gray-300 dark:border-gray-600 text-gray-400'
-                      }`}>
-                        {currentStep > step.number ? (
-                          <CheckCircle2 className="w-5 h-5" />
-                        ) : (
-                          step.number
-                        )}
-                      </div>
-                      <span className={`mt-2 text-sm font-medium ${
-                        currentStep >= step.number 
-                          ? 'text-primary' 
-                          : 'text-gray-500 dark:text-gray-400'
-                      }`}>
-                        {step.title}
-                      </span>
-                      {index < steps.length - 1 && (
-                        <div className={`w-full h-1 mt-4 ${
-                          currentStep > step.number 
-                            ? 'bg-primary' 
-                            : 'bg-gray-200 dark:bg-gray-700'
-                        }`}></div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </CardHeader>
-
-            <CardContent className="pt-2">
+            <div className="p-7 sm:p-9">
               {success ? (
-                <div className="text-center py-12">
-                  <div className="inline-flex items-center justify-center w-20 h-20 bg-green-100 dark:bg-green-900/20 rounded-full mb-6">
-                    <CheckCircle2 className="w-10 h-10 text-green-600 dark:text-green-400" />
-                  </div>
-                  <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
-                    Registration Successful!
-                  </h3>
-                  <p className="text-gray-600 dark:text-gray-400 mb-8 max-w-md mx-auto">
-                    Your pharmacy account has been created. You'll be redirected to your dashboard shortly.
-                  </p>
-                  <div className="inline-flex items-center justify-center gap-2">
-                    <div className="w-3 h-3 bg-primary rounded-full animate-bounce"></div>
-                    <div className="w-3 h-3 bg-primary rounded-full animate-bounce animation-delay-150"></div>
-                    <div className="w-3 h-3 bg-primary rounded-full animate-bounce animation-delay-300"></div>
-                  </div>
-                </div>
+                <SuccessScreen />
               ) : (
-                <form onSubmit={handleSubmit} className="space-y-6">
-                  {error && (
-                    <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
-                      <div className="flex items-center gap-2">
-                        <div className="flex-shrink-0">
-                          <div className="w-5 h-5 bg-red-100 dark:bg-red-800 rounded-full flex items-center justify-center">
-                            <span className="text-red-600 dark:text-red-300 text-sm">!</span>
-                          </div>
-                        </div>
-                        <div className="flex-1">
-                          <p className="text-sm font-medium text-red-800 dark:text-red-300">{error}</p>
-                        </div>
-                      </div>
+                <>
+                  {/* Header */}
+                  <div className="text-center mb-6">
+                    <h2 className="text-2xl font-bold text-slate-800 tracking-tight">Create Account</h2>
+                    <p className="text-sm text-slate-500 mt-1">
+                      {currentStepSubtitle} — {currentStepTitle}
+                    </p>
+                  </div>
+
+                  <StepBar current={currentStep} />
+                  <div className="h-px bg-slate-200/50 mb-6" />
+
+                  {/* Social Login Buttons (only on step 1) */}
+                  {/* {currentStep === 1 && (
+                    <div className="flex items-center justify-center gap-4 mb-6">
+                      <SocialButton icon={Facebook} label="Facebook" color="blue" onClick={() => {}} />
+                      <SocialButton icon={Chrome} label="Google" color="red" onClick={() => {}} />
+                      <SocialButton icon={Linkedin} label="LinkedIn" color="blue" onClick={() => {}} />
+                    </div>
+                  )} */}
+
+                  {currentStep === 1 && (
+                    <div className="relative flex items-center justify-center mb-6">
+                      <div className="h-px flex-1 bg-slate-200" />
+                      <span className="px-3 text-xs text-slate-400">or use your email account</span>
+                      <div className="h-px flex-1 bg-slate-200" />
                     </div>
                   )}
 
-                  {/* Step 1: Pharmacy Information */}
-                  {currentStep === 1 && (
-                    <div className="space-y-6">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            <div className="flex items-center gap-2">
-                              <Building className="w-4 h-4" />
-                              Pharmacy Name *
-                            </div>
+                  <ErrorBanner message={error} />
+
+                  <form onSubmit={handleSubmit}>
+                    {/* STEP 1 — Pharmacy details */}
+                    {currentStep === 1 && (
+                      <div className="space-y-4">
+                        {/* Pharmacy name */}
+                        <div>
+                          <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                            <Building className="w-3 h-3 text-[#2ba044]" />
+                            Pharmacy name <span className="text-[#2ba044]">*</span>
                           </label>
                           <div className="relative">
-                            <Input
+                            <Building className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                            <input
                               name="tenantName"
                               value={formData.tenantName}
                               onChange={handleChange}
-                              placeholder="e.g., City Pharmacy"
-                              required
-                              className="pl-10 h-12 rounded-lg border-gray-300 dark:border-gray-600"
+                              placeholder="e.g. City Pharmacy"
+                              className="w-full h-12 pl-11 pr-4 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm placeholder:text-slate-400 outline-none transition-all focus:border-[#2ba044] focus:ring-2 focus:ring-[#2ba044]/10"
                             />
-                            <Building className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
                           </div>
                         </div>
 
-                        <div className="space-y-2">
-                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            <div className="flex items-center gap-2">
-                              <Mail className="w-4 h-4" />
-                              Pharmacy Email *
-                            </div>
+                        {/* Pharmacy email */}
+                        <div>
+                          <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                            <Mail className="w-3 h-3 text-[#2ba044]" />
+                            Pharmacy email <span className="text-[#2ba044]">*</span>
                           </label>
                           <div className="relative">
-                            <Input
+                            <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                            <input
                               type="email"
                               name="tenantEmail"
                               value={formData.tenantEmail}
                               onChange={handleChange}
                               placeholder="contact@pharmacy.com"
-                              required
-                              className="pl-10 h-12 rounded-lg border-gray-300 dark:border-gray-600"
+                              className="w-full h-12 pl-11 pr-4 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm placeholder:text-slate-400 outline-none transition-all focus:border-[#2ba044] focus:ring-2 focus:ring-[#2ba044]/10"
                             />
-                            <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
                           </div>
                         </div>
 
-                        <div className="space-y-2">
-                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            <div className="flex items-center gap-2">
-                              <Globe className="w-4 h-4" />
-                              Country (Optional)
-                            </div>
-                          </label>
-                          <Select 
-                            value={formData.countryCode}
-                            onValueChange={(value) => handleSelectChange('countryCode', value)}
-                          >
-                            <SelectTrigger className="h-12 rounded-lg border-gray-300 dark:border-gray-600">
-                              <SelectValue>
-                                {countries.find(c => c.isoCode === formData.countryCode)?.flag} {countries.find(c => c.isoCode === formData.countryCode)?.name || 'Select country'}
-                              </SelectValue>
-                            </SelectTrigger>
-                            <SelectContent className="max-h-60">
-                              {filteredCountries.map((country) => (
-                                <SelectItem key={country.isoCode} value={country.isoCode}>
-                                  <div className="flex items-center gap-2">
-                                    <span>{country.flag}</span>
-                                    <span>{country.name}</span>
-                                    <span className="text-xs text-muted-foreground">{country.code}</span>
-                                  </div>
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
+                        {/* Country + Phone row */}
+                        <div className="grid grid-cols-2 gap-3">
+                          <div ref={countryRef} className="relative">
+                            <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                              <Globe className="w-3 h-3 text-[#2ba044]" />
+                              Country <span className="text-[#2ba044]">*</span>
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => setCountryOpen(o => !o)}
+                              className="w-full h-12 px-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 hover:border-[#2ba044]/50 focus:outline-none focus:border-[#2ba044] focus:ring-2 focus:ring-[#2ba044]/10 transition-all"
+                            >
+                              {loadingCountries ? (
+                                <span className="flex items-center gap-2 text-slate-400 text-xs">
+                                  <Loader2 className="w-3 h-3 animate-spin" /> Loading...
+                                </span>
+                              ) : activeCountry ? (
+                                <>
+                                  <span className="text-base">{activeCountry.flag}</span>
+                                  <span className="flex-1 text-left truncate text-xs">{activeCountry.code}</span>
+                                </>
+                              ) : (
+                                <span className="text-slate-400 text-xs">Select</span>
+                              )}
+                              <svg className={`w-3 h-3 text-slate-400 ml-auto transition-transform ${countryOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                              </svg>
+                            </button>
+                            {countryOpen && (
+                              <div className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden">
+                                <div className="p-2 border-b border-slate-100">
+                                  <input
+                                    autoFocus
+                                    value={countrySearch}
+                                    onChange={e => setCountrySearch(e.target.value)}
+                                    placeholder="Search countries..."
+                                    className="w-full h-9 px-3 text-xs rounded-lg border border-slate-200 bg-slate-50 outline-none focus:border-[#2ba044]"
+                                  />
+                                </div>
+                                <div className="max-h-48 overflow-y-auto">
+                                  {filteredCountries.map(c => (
+  <button
+    key={c.isoCode}  
+    type="button"
+    onClick={() => selectCountry(c)}
+    className={`w-full flex items-center gap-2 px-3 py-2 text-xs hover:bg-[#2ba044]/[0.06] transition-colors text-left ${
+      formData.countryCode === c.isoCode ? 'bg-[#2ba044]/[0.06] text-[#2ba044] font-medium' : 'text-slate-700'
+    }`}
+  >
+    <span>{c.flag}</span>
+    <span className="flex-1 truncate">{c.name}</span>
+    <span className="text-[10px] text-slate-400">{c.code}</span>
+  </button>
+))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
 
-                        <div className="space-y-2">
-                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            <div className="flex items-center gap-2">
-                              <Phone className="w-4 h-4" />
-                              Pharmacy Phone *
-                            </div>
-                          </label>
-                          <div className="flex gap-2">
-                            <div className="w-24">
-                              <Input
-                                value={`${countries.find(c => c.isoCode === formData.countryCode)?.code || '250'}`}
-                                disabled
-                                className="h-12 rounded-lg bg-gray-100 dark:bg-gray-700"
-                              />
-                            </div>
-                            <div className="flex-1 relative">
-                              <Input
+                          <div>
+                            <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                              <Phone className="w-3 h-3 text-[#2ba044]" />
+                              Phone <span className="text-[#2ba044]">*</span>
+                            </label>
+                            <div className="relative">
+                              <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                              <input
                                 name="tenantPhone"
                                 value={formData.tenantPhone}
                                 onChange={handleChange}
                                 placeholder="788 123 456"
-                                required
-                                className="h-12 rounded-lg border-gray-300 dark:border-gray-600"
+                                className="w-full h-12 pl-11 pr-4 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm placeholder:text-slate-400 outline-none transition-all focus:border-[#2ba044] focus:ring-2 focus:ring-[#2ba044]/10"
                               />
                             </div>
                           </div>
-                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                            Enter phone number without country code
-                          </p>
                         </div>
 
-                        <div className="space-y-2">
-                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            <div className="flex items-center gap-2">
-                              <Store className="w-4 h-4" />
-                              Business Type *
-                            </div>
+                        {/* Business type */}
+                        <div>
+                          <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-2">
+                            <Store className="w-3 h-3 text-[#2ba044]" />
+                            Business type <span className="text-[#2ba044]">*</span>
                           </label>
-                          <Select 
-                            value={formData.pharmacyType}
-                            onValueChange={(value) => handleSelectChange('pharmacyType', value)}
-                          >
-                            <SelectTrigger className="h-12 rounded-lg border-gray-300 dark:border-gray-600">
-                              <div className="flex items-center gap-2">
-                                {(() => {
-                                  const Icon = BUSINESS_TYPES.find(b => b.value === formData.pharmacyType)?.icon || Building;
-                                  return <Icon className="w-4 h-4" />;
-                                })()}
-                                <span>
-                                  {BUSINESS_TYPES.find(b => b.value === formData.pharmacyType)?.label || 'Select type'}
-                                </span>
-                              </div>
-                            </SelectTrigger>
-                            <SelectContent>
-                              {BUSINESS_TYPES.map((type) => {
-                                const Icon = type.icon;
-                                return (
-                                  <SelectItem key={type.value} value={type.value}>
-                                    <div className="flex items-center gap-2">
-                                      <Icon className="w-4 h-4" />
-                                      <span>{type.label}</span>
-                                    </div>
-                                  </SelectItem>
-                                );
-                              })}
-                            </SelectContent>
-                          </Select>
+                          <div className="grid grid-cols-2 gap-3">
+                            {BUSINESS_TYPES.map(t => {
+                              const Icon = t.icon;
+                              const selected = formData.pharmacyType === t.value;
+                              return (
+                                <button
+                                  key={t.value}
+                                  type="button"
+                                  onClick={() => selectType(t)}
+                                  className={`relative flex flex-col items-start gap-1 p-3 rounded-xl border-2 text-left transition-all ${
+                                    selected
+                                      ? 'border-[#2ba044] bg-[#2ba044]/[0.06]'
+                                      : 'border-slate-200 bg-white hover:border-[#2ba044]/30'
+                                  }`}
+                                >
+                                  <Icon className={`w-4 h-4 ${selected ? 'text-[#2ba044]' : 'text-slate-400'}`} />
+                                  <span className={`text-xs font-semibold ${selected ? 'text-[#2B7A78]' : 'text-slate-700'}`}>{t.label}</span>
+                                  <span className="text-[10px] text-slate-500">{t.desc}</span>
+                                  {selected && <CheckCircle2 className="absolute top-2 right-2 w-3.5 h-3.5 text-[#2ba044]" />}
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
 
-                        <div className="space-y-2 md:col-span-2">
-                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            <div className="flex items-center gap-2">
-                              <MapPin className="w-4 h-4" />
-                              Address *
+                        <button
+                          type="button"
+                          onClick={handleNextStep}
+                          className="w-full h-12 rounded-lg bg-[#2ba044] hover:bg-[#038d3c] text-white text-sm font-semibold shadow-lg shadow-[#2ba044]/25 transition-all flex items-center justify-center gap-2 group mt-4"
+                        >
+                          Continue <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                        </button>
+                      </div>
+                    )}
+
+                    {/* STEP 2 — Owner & location */}
+                    {currentStep === 2 && (
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                              <User className="w-3 h-3 text-[#2ba044]" />
+                              Owner name <span className="text-[#2ba044]">*</span>
+                            </label>
+                            <div className="relative">
+                              <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                              <input
+                                name="ownerName"
+                                value={formData.ownerName}
+                                onChange={handleChange}
+                                placeholder="Full name"
+                                className="w-full h-12 pl-11 pr-4 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm placeholder:text-slate-400 outline-none transition-all focus:border-[#2ba044] focus:ring-2 focus:ring-[#2ba044]/10"
+                              />
                             </div>
+                          </div>
+
+                          <div>
+                            <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                              <Mail className="w-3 h-3 text-[#2ba044]" />
+                              Owner email <span className="text-[#2ba044]">*</span>
+                            </label>
+                            <div className="relative">
+                              <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                              <input
+                                type="email"
+                                name="ownerEmail"
+                                value={formData.ownerEmail}
+                                onChange={handleChange}
+                                placeholder="owner@email.com"
+                                className="w-full h-12 pl-11 pr-4 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm placeholder:text-slate-400 outline-none transition-all focus:border-[#2ba044] focus:ring-2 focus:ring-[#2ba044]/10"
+                              />
+                            </div>
+                            <p className="text-[10px] text-slate-400 mt-1">This will be your login email</p>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                            <MapPin className="w-3 h-3 text-[#2ba044]" />
+                            Address <span className="text-[#2ba044]">*</span>
                           </label>
                           <div className="relative">
-                            <Input
+                            <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                            <input
                               name="address"
                               value={formData.address}
                               onChange={handleChange}
-                              placeholder="Kk 616 St, Kigali, Rwanda"
-                              required
-                              className="pl-10 h-12 rounded-lg border-gray-300 dark:border-gray-600"
+                              placeholder="Street, City, Country"
+                              className="w-full h-12 pl-11 pr-4 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm placeholder:text-slate-400 outline-none transition-all focus:border-[#2ba044] focus:ring-2 focus:ring-[#2ba044]/10"
                             />
-                            <MapPin className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
                           </div>
                         </div>
 
-                        <div className="space-y-2">
-                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            <div className="flex items-center gap-2">
-                              <FileText className="w-4 h-4" />
-                              License Number *
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                              <FileText className="w-3 h-3 text-[#2ba044]" />
+                              License number <span className="text-[#2ba044]">*</span>
+                            </label>
+                            <div className="relative">
+                              <FileText className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                              <input
+                                name="licenseNumber"
+                                value={formData.licenseNumber}
+                                onChange={handleChange}
+                                placeholder="License #"
+                                className="w-full h-12 pl-11 pr-4 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm placeholder:text-slate-400 outline-none transition-all focus:border-[#2ba044] focus:ring-2 focus:ring-[#2ba044]/10"
+                              />
                             </div>
-                          </label>
-                          <div className="relative">
-                            <Input
-                              name="licenseNumber"
-                              value={formData.licenseNumber}
-                              onChange={handleChange}
-                              placeholder="Enter pharmacy license number"
-                              required
-                              className="pl-10 h-12 rounded-lg border-gray-300 dark:border-gray-600"
-                            />
-                            <FileText className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                          </div>
+
+                          <div>
+                            <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                              <Globe className="w-3 h-3 text-[#2ba044]" />
+                              Currency
+                            </label>
+                            <div className="relative">
+                              <Globe className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                              <input
+                                value={activeCountry ? `${formData.currency} — ${activeCountry.name}` : formData.currency}
+                                disabled
+                                className="w-full h-12 pl-11 pr-4 rounded-xl border border-slate-200 bg-slate-100 text-sm text-slate-500 cursor-default"
+                              />
+                            </div>
                           </div>
                         </div>
 
-                        <div className="space-y-2">
-                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            <div className="flex items-center gap-2">
-                              <Globe className="w-4 h-4" />
-                              Currency *
-                            </div>
-                          </label>
-                          <div className="relative">
-                            <Input
-                              value={`${formData.currency} - ${formData.countryCode}`}
-                              disabled
-                              className="h-12 rounded-lg bg-gray-100 dark:bg-gray-700"
-                            />
-                            <Globe className="absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-                          </div>
-                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                            Currency is set based on selected country
-                          </p>
+                        <div className="flex gap-3 pt-2">
+                          <button
+                            type="button"
+                            onClick={handleBack}
+                            className="h-12 px-6 rounded-lg border border-slate-200 bg-white text-slate-600 text-sm font-semibold hover:bg-slate-50 transition-all flex items-center gap-2"
+                          >
+                            <ArrowLeft className="w-4 h-4" /> Back
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleNextStep}
+                            className="flex-1 h-12 rounded-lg bg-[#2ba044] hover:bg-[#038d3c] text-white text-sm font-semibold shadow-lg shadow-[#2ba044]/25 transition-all flex items-center justify-center gap-2 group"
+                          >
+                            Continue <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                          </button>
                         </div>
                       </div>
-                    </div>
-                  )}
+                    )}
 
-                  {/* Step 2: Owner Information */}
-                  {currentStep === 2 && (
-                    <div className="space-y-6">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            <div className="flex items-center gap-2">
-                              <User className="w-4 h-4" />
-                              Owner Name *
+                    {/* STEP 3 — Security */}
+                    {currentStep === 3 && (
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                              <Lock className="w-3 h-3 text-[#2ba044]" />
+                              Password <span className="text-[#2ba044]">*</span>
+                            </label>
+                            <div className="relative">
+                              <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                              <input
+                                type={showPassword ? 'text' : 'password'}
+                                name="password"
+                                value={formData.password}
+                                onChange={handleChange}
+                                placeholder="Create a strong password"
+                                className="w-full h-12 pl-11 pr-12 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm placeholder:text-slate-400 outline-none transition-all focus:border-[#2ba044] focus:ring-2 focus:ring-[#2ba044]/10"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowPassword(s => !s)}
+                                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                              >
+                                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                              </button>
                             </div>
-                          </label>
-                          <div className="relative">
-                            <Input
-                              name="ownerName"
-                              value={formData.ownerName}
-                              onChange={handleChange}
-                              placeholder="Enter full name"
-                              required
-                              className="pl-10 h-12 rounded-lg border-gray-300 dark:border-gray-600"
-                            />
-                            <User className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                            <PasswordStrength password={formData.password} />
                           </div>
-                        </div>
 
-                        <div className="space-y-2">
-                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            <div className="flex items-center gap-2">
-                              <Mail className="w-4 h-4" />
-                              Owner Email *
-                            </div>
-                          </label>
-                          <div className="relative">
-                            <Input
-                              type="email"
-                              name="ownerEmail"
-                              value={formData.ownerEmail}
-                              onChange={handleChange}
-                              placeholder="owner@email.com"
-                              required
-                              className="pl-10 h-12 rounded-lg border-gray-300 dark:border-gray-600"
-                            />
-                            <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-                          </div>
-                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                            This will be your login email
-                          </p>
-                        </div>
-
-                        <div className="space-y-2">
-                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            <div className="flex items-center gap-2">
-                              <Lock className="w-4 h-4" />
-                              Password *
-                            </div>
-                          </label>
-                          <div className="relative">
-                            <Input
-                              type={showPassword ? "text" : "password"}
-                              name="password"
-                              value={formData.password}
-                              onChange={handleChange}
-                              placeholder="Create strong password"
-                              required
-                              className="pl-10 pr-10 h-12 rounded-lg border-gray-300 dark:border-gray-600"
-                            />
-                            <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-                            <button
-                              type="button"
-                              onClick={() => setShowPassword(!showPassword)}
-                              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                            >
-                              {showPassword ? (
-                                <EyeOff className="w-5 h-5" />
-                              ) : (
-                                <Eye className="w-5 h-5" />
+                          <div>
+                            <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                              <Lock className="w-3 h-3 text-[#2ba044]" />
+                              Confirm <span className="text-[#2ba044]">*</span>
+                            </label>
+                            <div className="relative">
+                              <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                              <input
+                                type={showConfirm ? 'text' : 'password'}
+                                name="confirmPassword"
+                                value={formData.confirmPassword}
+                                onChange={handleChange}
+                                placeholder="Repeat password"
+                                className={`w-full h-12 pl-11 pr-12 rounded-xl border bg-white text-slate-800 text-sm placeholder:text-slate-400 outline-none transition-all focus:ring-2 ${
+                                  formData.confirmPassword && formData.confirmPassword !== formData.password
+                                    ? 'border-red-300 focus:border-red-400 focus:ring-red-100'
+                                    : formData.confirmPassword && formData.confirmPassword === formData.password
+                                    ? 'border-[#2ba044] focus:border-[#2ba044] focus:ring-[#2ba044]/10'
+                                    : 'border-slate-200 focus:border-[#2ba044] focus:ring-[#2ba044]/10'
+                                }`}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowConfirm(s => !s)}
+                                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                              >
+                                {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                              </button>
+                              {formData.confirmPassword && formData.confirmPassword === formData.password && (
+                                <CheckCircle2 className="absolute right-11 top-1/2 -translate-y-1/2 w-4 h-4 text-[#2ba044]" />
                               )}
-                            </button>
-                          </div>
-                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                            Must be at least 8 characters
-                          </p>
-                        </div>
-
-                        <div className="space-y-2">
-                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            <div className="flex items-center gap-2">
-                              <Lock className="w-4 h-4" />
-                              Confirm Password *
                             </div>
-                          </label>
-                          <div className="relative">
-                            <Input
-                              type={showConfirmPassword ? "text" : "password"}
-                              name="confirmPassword"
-                              value={formData.confirmPassword}
-                              onChange={handleChange}
-                              placeholder="Confirm your password"
-                              required
-                              className="pl-10 pr-10 h-12 rounded-lg border-gray-300 dark:border-gray-600"
-                            />
-                            <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-                            <button
-                              type="button"
-                              onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                            >
-                              {showConfirmPassword ? (
-                                <EyeOff className="w-5 h-5" />
-                              ) : (
-                                <Eye className="w-5 h-5" />
-                              )}
-                            </button>
                           </div>
                         </div>
-                      </div>
 
-                      <div className="space-y-4 pt-4">
-                        <div className="flex items-start gap-3 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg">
+                        {/* Terms */}
+                        <div className="flex items-start gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
                           <input
                             type="checkbox"
                             id="terms"
                             required
-                            className="mt-1"
+                            className="w-4 h-4 mt-0.5 rounded border-slate-300 text-[#2ba044] accent-[#2ba044] cursor-pointer flex-shrink-0"
                           />
-                          <label htmlFor="terms" className="text-sm text-gray-600 dark:text-gray-400">
+                          <label htmlFor="terms" className="text-[11px] text-slate-600 leading-relaxed cursor-pointer">
                             I agree to the{' '}
-                            <Link to="/terms" className="font-medium text-primary hover:underline">
-                              Terms of Service
-                            </Link>{' '}
-                            and{' '}
-                            <Link to="/privacy" className="font-medium text-primary hover:underline">
-                              Privacy Policy
-                            </Link>
-                            . I understand that my pharmacy data will be handled securely and in compliance with healthcare regulations.
+                            <Link to="/terms" className="text-[#2ba044] font-semibold hover:underline">Terms of Service</Link>
+                            {' '}and{' '}
+                            <Link to="/privacy" className="text-[#2ba044] font-semibold hover:underline">Privacy Policy</Link>.
                           </label>
                         </div>
+
+                        <div className="flex gap-3 pt-2">
+                          <button
+                            type="button"
+                            onClick={handleBack}
+                            disabled={loading}
+                            className="h-12 px-6 rounded-lg border border-slate-200 bg-white text-slate-600 text-sm font-semibold hover:bg-slate-50 transition-all flex items-center gap-2 disabled:opacity-40"
+                          >
+                            <ArrowLeft className="w-4 h-4" /> Back
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={loading}
+                            className="flex-1 h-12 rounded-lg bg-[#2ba044] hover:bg-[#038d3c] text-white text-sm font-semibold shadow-lg shadow-[#2ba044]/25 transition-all disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 group"
+                          >
+                            {loading ? (
+                              <>
+                                <div className="w-4 h-4 rounded-lg border-2 border-white/30 border-t-white animate-spin" />
+                                Creating account...
+                              </>
+                            ) : (
+                              <>
+                                Complete registration
+                                <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                              </>
+                            )}
+                          </button>
+                        </div>
+                        
                       </div>
-                    </div>
-                  )}
 
-                  {/* Navigation Buttons */}
-                  <div className="flex gap-3 pt-4">
-                    {currentStep > 1 && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={handlePrevStep}
-                        className="flex-1 h-12 rounded-lg border-gray-300 dark:border-gray-600"
-                        disabled={loading}
-                      >
-                        <ArrowLeft className="w-4 h-4 mr-2" />
-                        Back
-                      </Button>
                     )}
-                    
-                    {currentStep < steps.length ? (
-                      <Button
-                        type="button"
-                        onClick={handleNextStep}
-                        className="flex-1 h-12 rounded-lg bg-primary hover:bg-primary-dark"
-                      >
-                        Continue
-                        <svg className="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                        </svg>
-                      </Button>
-                    ) : (
-                      <Button
-                        type="submit"
-                        className="flex-1 h-12 text-lg font-semibold rounded-lg bg-primary hover:bg-primary-dark"
-                        disabled={loading}
-                      >
-                        {loading ? (
-                          <div className="flex items-center justify-center">
-                            <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
-                            Creating Account...
-                          </div>
-                        ) : (
-                          'Complete Registration'
-                        )}
-                      </Button>
-                    )}
-                  </div>
-
-                  <div className="pt-6 border-t border-gray-200 dark:border-gray-700">
-                    <p className="text-center text-sm text-gray-600 dark:text-gray-400">
-                      Already have an account?{' '}
-                      <Link
-                        to="/login"
-                        className="font-semibold text-primary hover:text-primary-dark transition-colors"
-                      >
-                        Sign in here
-                      </Link>
-                    </p>
-                  </div>
-                </form>
+                  </form>
+                  
+                  <div className='pt-5'>if you already have an account,{' '} <Link to="/login" className="text-[#2ba044] hover:underline">Sign In</Link></div>
+                </>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         </div>
       </div>
+
+      <WelcomePanel />
     </div>
   );
 };

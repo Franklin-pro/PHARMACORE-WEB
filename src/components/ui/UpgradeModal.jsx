@@ -1,12 +1,21 @@
 import { AlertCircle, Zap, X } from 'lucide-react';
 import { Button } from './button';
 
-export const UpgradeModal = ({ isOpen, onClose, tenantName, tenantId }) => {
+export const UpgradeModal = ({
+  isOpen,
+  onClose,
+  tenantName,
+  tenantId,
+  title = 'Account Inactive',
+  description,
+  ctaText = 'Upgrade Now',
+  closeText = 'Go to Dashboard',
+}) => {
   if (!isOpen) return null;
 
   const handleUpgrade = () => {
     // Navigate to upgrade/pricing page
-    window.location.href = `/pricing?tenant=${tenantId}`;
+    // window.location.href = `/pricing?tenant=${tenantId}`;
   };
 
   return (
@@ -18,7 +27,7 @@ export const UpgradeModal = ({ isOpen, onClose, tenantName, tenantId }) => {
               <AlertCircle className="h-5 w-5 text-orange-600" />
             </div>
             <h2 className="text-xl font-bold text-gray-900 dark:text-white">
-              Account Inactive
+              {title}
             </h2>
           </div>
           <button
@@ -31,10 +40,16 @@ export const UpgradeModal = ({ isOpen, onClose, tenantName, tenantId }) => {
 
         <div className="mb-6">
           <p className="text-gray-700 dark:text-gray-300 mb-3">
-            Your pharmacy account <span className="font-semibold">{tenantName}</span> is currently inactive.
+            {tenantName ? (
+              <>
+                Your pharmacy account <span className="font-semibold">{tenantName}</span> needs a subscription update.
+              </>
+            ) : (
+              'Your pharmacy account needs a subscription update.'
+            )}
           </p>
           <p className="text-gray-600 dark:text-gray-400 text-sm">
-            Please upgrade your subscription to continue accessing the system and all its features.
+            {description || 'Please upgrade your subscription to continue accessing the system and all its features.'}
           </p>
         </div>
 
@@ -57,14 +72,14 @@ export const UpgradeModal = ({ isOpen, onClose, tenantName, tenantId }) => {
             onClick={handleUpgrade}
             className="flex-1 bg-orange-600 hover:bg-orange-700"
           >
-            Upgrade Now
+            {ctaText}
           </Button>
           <Button
             onClick={onClose}
             variant="outline"
             className="flex-1"
           >
-            Cancel
+            {closeText}
           </Button>
         </div>
       </div>

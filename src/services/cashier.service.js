@@ -12,6 +12,15 @@ export const cashierService = {
     const response = await api.get('/cashier/stock-alerts/');
     return response.data;
   },
+  getNotification: async () => {
+    const response = await api.get('/cashier/notifications/');
+    return response.data;
+  },
+
+  getNotifications: async () => {
+    const response = await api.get('/cashier/notifications/');
+    return response.data;
+  },
 
   // Medicines
   getMedicines: async () => {

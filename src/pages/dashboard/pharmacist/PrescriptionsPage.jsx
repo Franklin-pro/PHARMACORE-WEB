@@ -12,8 +12,11 @@ import { salesService } from '../../../services/sales.service';
 import { paymentService } from '../../../services/payment.service';
 import { FileText, Eye, Search, Calendar, DollarSign, User, Download, Printer, Filter, ExternalLink, CheckCircle, XCircle, AlertCircle, Clock } from 'lucide-react';
 import { toast } from 'sonner';
+import { pharmacistService } from '../../../services/pharmacist.service';
+import { useCurrency } from '../../../hooks/useCurrency';
 
 export const InvoicesPage = () => {
+  const { currency, resolveCurrencyFromApi,formatCurrency } = useCurrency();
   const [invoices, setInvoices] = useState([]);
   const [paymentRequests, setPaymentRequests] = useState([]);
   const [customers, setCustomers] = useState([]);
@@ -39,57 +42,80 @@ export const InvoicesPage = () => {
     loadPaymentRequests();
   }, []);
 
+  // const fetchInvoiceItems = async (invoiceId) => {
+  //   try {
+  //     const response = await pharmacistService.getInvoiceItems(invoiceId);
+  //     return response?.data || [];
+  //   } catch (error) {
+  //     console.error(`Failed to fetch items for invoice ${invoiceId}:`, error);
+  //     return [];
+  //   }
+  // };
+
   const loadInvoicesData = async () => {
     try {
       setLoading(true);
       
-      const [invoicesRes, customersRes] = await Promise.all([
-        salesService.getAll(),
+      const [invoicesRes] = await Promise.all([
+        pharmacistService.getInvoicesList()
       ]);
 
-      const invoicesData = invoicesRes?.data || [];
-      const customersData = customersRes?.data || [];
+      resolveCurrencyFromApi(invoicesRes, 'USD');
       
-      setCustomers(customersData);
+      // Extract invoices from the results array
+      const invoicesData = invoicesRes?.results || [];
+      
+      if (invoicesData.length === 0) {
+        setInvoices([]);
+        setLoading(false);
+        return;
+      }
 
-      // Transform invoices data
-      const formattedInvoices = invoicesData.map(invoice => {
-        const customer = customersData.find(c => c.id === invoice.customer_id) || {};
-        
-        return {
-          id: invoice.id,
-          invoiceNumber: invoice.invoice_number || `INV-${invoice.id.substring(0, 8)}`,
-          customerName: invoice.customer_name || customer.name || 'Walk-in Customer',
-          customerPhone: invoice.customer_phone || customer.phone || 'N/A',
-          customerEmail: customer.email,
-          customerAddress: customer.address,
-          items: invoice.SaleItems?.map(item => ({
-            id: item.id,
-            name: item.Medicine?.name || item.Product?.name || 'Unknown Item',
-            quantity: item.quantity,
-            unitPrice: parseFloat(item.unit_price || 0),
-            totalPrice: parseFloat(item.total_price || 0),
-            type: item.medicine_id ? 'MEDICINE' : 'PRODUCT'
-          })) || [],
-          subtotal: parseFloat(invoice.total_amount || 0),
-          discount: parseFloat(invoice.discount || 0),
-          tax: parseFloat(invoice.tax_amount || 0),
-          totalAmount: parseFloat(invoice.final_amount || invoice.total_amount || 0),
-          paidAmount: parseFloat(invoice.paid_amount || 0),
-          dueAmount: parseFloat(invoice.due_amount || 0),
-          invoiceDate: invoice.createdAt || invoice.invoice_date,
-          dueDate: invoice.due_date,
-          paymentMethod: invoice.payment_method || 'CASH',
-          paymentStatus: determinePaymentStatus(invoice),
-          approvalStatus: determineApprovalStatus(invoice),
-          status: invoice.status || 'COMPLETED',
-          notes: invoice.notes || '',
-          issuedBy: invoice.User?.name || invoice.Cashier?.name || 'System',
-          isPaid: parseFloat(invoice.paid_amount || 0) >= parseFloat(invoice.final_amount || 0),
-          original: invoice
-        };
-      });
-
+      // Fetch items for each invoice
+      const formattedInvoices = await Promise.all(
+        invoicesData.map(async (invoice) => {
+          // Fetch items for this invoice
+          // const items = await fetchInvoiceItems(invoice.id);
+          
+          return {
+            id: invoice.id,
+            invoiceNumber: invoice.invoiceNumber || `INV-${invoice.id?.substring(0, 8)}`,
+            customerName: invoice.customerName || 'Walk-in Customer',
+            customerPhone: invoice.customerPhone || 'N/A',
+            customerEmail: invoice.customerEmail || '',
+            customerAddress: invoice.customerAddress || '',
+            items: items.map(item => ({
+              id: item.id,
+              name: item.medicineName || item.productName || 'Unknown Item',
+              quantity: item.quantity || 0,
+              unitPrice: parseFloat(item.unitPrice || 0),
+              totalPrice: parseFloat(item.totalPrice || 0),
+              type: item.medicineId ? 'MEDICINE' : 'PRODUCT'
+            })),
+            subtotal: parseFloat(invoice.totalAmount || 0),
+            discount: parseFloat(invoice.discount || 0),
+            tax: parseFloat(invoice.taxAmount || 0),
+            totalAmount: parseFloat(invoice.totalAmount || 0),
+            paidAmount: parseFloat(invoice.paidAmount || 0),
+            dueAmount: parseFloat(invoice.dueAmount || 0),
+            invoiceDate: invoice.createdAt || new Date().toISOString(),
+            dueDate: invoice.dueDate || '',
+            paymentMethod: invoice.paymentMethod || 'CASH',
+            paymentOption: invoice.paymentOption || 'FULL',
+            paymentStatus: determinePaymentStatus(invoice),
+            approvalStatus: invoice.approvalStatus || 'PENDING_APPROVAL',
+            status: invoice.status || 'COMPLETED',
+            notes: invoice.notes || '',
+            issuedBy: invoice.approvedByName || 'System',
+            approvedBy: invoice.approvedBy || '',
+            approvedByName: invoice.approvedByName || '',
+            approvedByRole: invoice.approvedByRole || '',
+            itemCount: invoice.itemCount || items.length,
+            isPaid: parseFloat(invoice.paidAmount || 0) >= parseFloat(invoice.totalAmount || 0),
+            original: invoice
+          };
+        })
+      )
       setInvoices(formattedInvoices);
     } catch (error) {
       console.error('Failed to load invoices:', error);
@@ -102,7 +128,7 @@ export const InvoicesPage = () => {
   const loadPaymentRequests = async () => {
     try {
       setLoadingPaymentRequests(true);
-      const response = await paymentService.getPaymentRequests();
+      const response = await pharmacistService.getPendingInvoices();
       setPaymentRequests(response?.data || []);
     } catch (error) {
       console.error('Failed to load payment requests:', error);
@@ -113,28 +139,20 @@ export const InvoicesPage = () => {
   };
 
   const determinePaymentStatus = (invoice) => {
-    const total = parseFloat(invoice.final_amount || invoice.total_amount || 0);
-    const paid = parseFloat(invoice.paid_amount || 0);
-    const due = parseFloat(invoice.due_amount || 0);
+    const total = parseFloat(invoice.totalAmount || 0);
+    const paid = parseFloat(invoice.paidAmount || 0);
+    const due = parseFloat(invoice.dueAmount || 0);
     
+    // Check payment option first
+    if (invoice.paymentOption === 'FULL') return 'PAID';
+    if (invoice.paymentOption === 'PARTIAL') return 'PARTIAL';
+    
+    // Fallback to amount comparison
     if (paid >= total) return 'PAID';
     if (paid > 0 && paid < total) return 'PARTIAL';
-    if (invoice.payment_status) return invoice.payment_status;
-    return 'UNPAID';
-  };
-
-  const determineApprovalStatus = (invoice) => {
-    // Check various approval fields
-    if (invoice.accountant_approved && invoice.pharmacist_approved && invoice.owner_approved) {
-      return 'APPROVED';
-    }
-    if (invoice.accountant_approved === false || invoice.pharmacist_approved === false || invoice.owner_approved === false) {
-      return 'REJECTED';
-    }
-    if (invoice.accountant_approved || invoice.pharmacist_approved || invoice.owner_approved) {
-      return 'PARTIAL_APPROVED';
-    }
-    return 'PENDING_APPROVAL';
+    if (due > 0 && due === total) return 'UNPAID';
+    
+    return invoice.paymentStatus || 'UNPAID';
   };
 
   const getPaymentStatusColor = (status) => {
@@ -175,8 +193,8 @@ export const InvoicesPage = () => {
         approved_at: new Date().toISOString()
       };
 
-      await paymentService.approvePayment(invoiceId, data);
-      
+      await pharmacistService.approveInvoice(invoiceId, data);
+  
       toast.success(`Payment ${isFullApproval ? 'fully approved' : 'approved'} successfully`);
       
       // Refresh data
@@ -195,7 +213,7 @@ export const InvoicesPage = () => {
     try {
       if (!window.confirm('Are you sure you want to approve ALL pending payments?')) return;
       
-      await paymentService.approveAllPayments();
+      await pharmacistService.approveAllInvoices();
       
       toast.success('All payments approved successfully');
       
@@ -210,10 +228,12 @@ export const InvoicesPage = () => {
 
   const markAsPaid = async (invoiceId) => {
     try {
+      const invoice = invoices.find(i => i.id === invoiceId);
       await salesService.update(invoiceId, {
         payment_status: 'PAID',
-        paid_amount: invoices.find(i => i.id === invoiceId)?.totalAmount,
-        due_amount: 0
+        paid_amount: invoice?.totalAmount,
+        due_amount: 0,
+        payment_option: 'FULL'
       });
 
       toast.success('Invoice marked as paid');
@@ -242,19 +262,38 @@ export const InvoicesPage = () => {
 
   const downloadInvoice = async (invoice) => {
     try {
-      // This would typically call your backend to generate PDF
       toast.info('Downloading invoice...');
-      // Simulate download
-      const invoiceData = JSON.stringify(invoice, null, 2);
-      const blob = new Blob([invoiceData], { type: 'application/json' });
+      
+      // Create a formatted invoice for download
+      const downloadData = {
+        invoiceNumber: invoice.invoiceNumber,
+        customerName: invoice.customerName,
+        customerPhone: invoice.customerPhone,
+        customerEmail: invoice.customerEmail,
+        date: new Date(invoice.invoiceDate).toLocaleString(),
+        items: invoice.items,
+        subtotal: invoice.subtotal,
+        discount: invoice.discount,
+        tax: invoice.tax,
+        totalAmount: invoice.totalAmount,
+        paidAmount: invoice.paidAmount,
+        dueAmount: invoice.dueAmount,
+        paymentMethod: invoice.paymentMethod,
+        paymentStatus: invoice.paymentStatus,
+        approvalStatus: invoice.approvalStatus
+      };
+      
+      const blob = new Blob([JSON.stringify(downloadData, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${invoice.invoiceNumber}.json`;
+      a.download = `invoice-${invoice.invoiceNumber}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
+      
+      toast.success('Invoice downloaded successfully');
     } catch (error) {
       console.error('Download failed:', error);
       toast.error('Failed to download invoice');
@@ -278,9 +317,9 @@ export const InvoicesPage = () => {
 
   const filteredInvoices = invoices.filter(invoice => {
     const matchesSearch = 
-      invoice.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      invoice.invoiceNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      invoice.items.some(item => item.name.toLowerCase().includes(searchTerm.toLowerCase()));
+      (invoice.customerName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (invoice.invoiceNumber || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (invoice.items || []).some(item => (item.name || '').toLowerCase().includes(searchTerm.toLowerCase()));
     
     const matchesStatus = statusFilter === 'ALL' || invoice.status === statusFilter;
     const matchesPayment = paymentFilter === 'ALL' || invoice.paymentStatus === paymentFilter;
@@ -298,21 +337,20 @@ export const InvoicesPage = () => {
   });
 
   const pendingApprovalInvoices = invoices.filter(inv => 
-    inv.approvalStatus === 'PENDING_APPROVAL' || inv.approvalStatus === 'PARTIAL_APPROVED'
+    inv.approvalStatus === 'PENDING_APPROVAL'
   );
 
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
-    return new Date(dateString).toLocaleDateString() + ' ' + 
-           new Date(dateString).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    try {
+      return new Date(dateString).toLocaleDateString() + ' ' + 
+             new Date(dateString).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch {
+      return 'Invalid Date';
+    }
   };
 
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD'
-    }).format(parseFloat(amount || 0));
-  };
+
 
   const calculateStats = () => {
     const today = new Date().toDateString();
@@ -323,9 +361,9 @@ export const InvoicesPage = () => {
     const todayInvoices = invoices.filter(i => 
       new Date(i.invoiceDate).toDateString() === today
     ).length;
-    const totalRevenue = invoices.reduce((sum, i) => sum + i.totalAmount, 0);
-    const totalPaid = invoices.reduce((sum, i) => sum + i.paidAmount, 0);
-    const totalDue = invoices.reduce((sum, i) => sum + i.dueAmount, 0);
+    const totalRevenue = invoices.reduce((sum, i) => sum + (i.totalAmount || 0), 0);
+    const totalPaid = invoices.reduce((sum, i) => sum + (i.paidAmount || 0), 0);
+    const totalDue = invoices.reduce((sum, i) => sum + (i.dueAmount || 0), 0);
     const pendingApproval = pendingApprovalInvoices.length;
     
     return {
@@ -339,7 +377,7 @@ export const InvoicesPage = () => {
     return (
       <DashboardLayout>
         <div className="flex items-center justify-center h-64">
-          <div className="text-lg">Loading invoices...</div>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
         </div>
       </DashboardLayout>
     );
@@ -347,11 +385,11 @@ export const InvoicesPage = () => {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
+      <div className="space-y-6 p-6">
         <div className="flex justify-between items-center">
           <h1 className="text-3xl font-bold">Invoice & Payment Management</h1>
           <div className="flex items-center space-x-2">
-            <Badge variant="outline" className="text-red-600">
+            <Badge variant="outline" className="text-red-600 border-red-200 bg-red-50">
               {pendingApprovalInvoices.length} Pending Approval
             </Badge>
             <Button onClick={loadInvoicesData} variant="outline" size="sm">
@@ -549,127 +587,139 @@ export const InvoicesPage = () => {
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Invoice #</TableHead>
-                        <TableHead>Customer</TableHead>
-                        <TableHead>Items</TableHead>
-                        <TableHead>Total Amount</TableHead>
-                        <TableHead>Paid</TableHead>
-                        <TableHead>Due</TableHead>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Payment</TableHead>
-                        <TableHead>Approval</TableHead>
-                        <TableHead>Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredInvoices.map((invoice) => (
-                        <TableRow key={invoice.id} className="hover:bg-gray-50">
-                          <TableCell className="font-medium">
-                            <div className="flex items-center">
-                              <FileText className="h-4 w-4 mr-2 text-muted-foreground" />
-                              {invoice.invoiceNumber}
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <div>
-                              <div className="font-medium">{invoice.customerName}</div>
-                              <div className="text-xs text-muted-foreground">
-                                {invoice.customerPhone}
+                {filteredInvoices.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    No invoices found
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Invoice #</TableHead>
+                          <TableHead>Customer</TableHead>
+                          <TableHead>Items</TableHead>
+                          <TableHead>Total Amount</TableHead>
+                          <TableHead>Paid</TableHead>
+                          <TableHead>Due</TableHead>
+                          <TableHead>Date</TableHead>
+                          <TableHead>Payment</TableHead>
+                          <TableHead>Approval</TableHead>
+                          <TableHead>Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {filteredInvoices.map((invoice) => (
+                          <TableRow key={invoice.id} className="hover:bg-gray-50">
+                            <TableCell className="font-medium">
+                              <div className="flex items-center">
+                                <FileText className="h-4 w-4 mr-2 text-muted-foreground" />
+                                {invoice.invoiceNumber}
                               </div>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <div className="max-w-xs">
-                              <div className="text-sm">
-                                {invoice.items.slice(0, 2).map((item, index) => (
-                                  <div key={index} className="truncate">
-                                    <span className="font-medium">{item.name}</span>
-                                    <span className="text-muted-foreground ml-2">x{item.quantity}</span>
-                                  </div>
-                                ))}
-                              </div>
-                              {invoice.items.length > 2 && (
+                            </TableCell>
+                            <TableCell>
+                              <div>
+                                <div className="font-medium">{invoice.customerName}</div>
                                 <div className="text-xs text-muted-foreground">
-                                  +{invoice.items.length - 2} more items
+                                  {invoice.customerPhone}
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="max-w-xs">
+                                <div className="text-sm">
+                                  {invoice.items && invoice.items.length > 0 ? (
+                                    <>
+                                      {invoice.items.slice(0, 2).map((item, index) => (
+                                        <div key={index} className="truncate">
+                                          <span className="font-medium">{item.name}</span>
+                                          <span className="text-muted-foreground ml-2">x{item.quantity}</span>
+                                        </div>
+                                      ))}
+                                      {invoice.items.length > 2 && (
+                                        <div className="text-xs text-muted-foreground">
+                                          +{invoice.items.length - 2} more items
+                                        </div>
+                                      )}
+                                    </>
+                                  ) : (
+                                    <span className="text-muted-foreground">No items</span>
+                                  )}
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell className="font-bold">
+                              {formatCurrency(invoice.totalAmount)}
+                            </TableCell>
+                            <TableCell>
+                              <span className="text-green-600 font-medium">
+                                {formatCurrency(invoice.paidAmount)}
+                              </span>
+                            </TableCell>
+                            <TableCell>
+                              <span className={invoice.dueAmount > 0 ? "text-red-600 font-medium" : "text-green-600 font-medium"}>
+                                {formatCurrency(invoice.dueAmount)}
+                              </span>
+                            </TableCell>
+                            <TableCell>
+                              <div className="text-sm">
+                                {formatDate(invoice.invoiceDate)}
+                              </div>
+                              {invoice.dueDate && (
+                                <div className="text-xs text-muted-foreground">
+                                  Due: {formatDate(invoice.dueDate)}
                                 </div>
                               )}
-                            </div>
-                          </TableCell>
-                          <TableCell className="font-bold">
-                            {formatCurrency(invoice.totalAmount)}
-                          </TableCell>
-                          <TableCell>
-                            <span className="text-green-600 font-medium">
-                              {formatCurrency(invoice.paidAmount)}
-                            </span>
-                          </TableCell>
-                          <TableCell>
-                            <span className={invoice.dueAmount > 0 ? "text-red-600 font-medium" : "text-green-600 font-medium"}>
-                              {formatCurrency(invoice.dueAmount)}
-                            </span>
-                          </TableCell>
-                          <TableCell>
-                            <div className="text-sm">
-                              {formatDate(invoice.invoiceDate)}
-                            </div>
-                            {invoice.dueDate && (
-                              <div className="text-xs text-muted-foreground">
-                                Due: {formatDate(invoice.dueDate)}
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-col space-y-1">
+                                <span className={`px-2 py-1 rounded-full text-xs font-medium ${getPaymentStatusColor(invoice.paymentStatus)}`}>
+                                  {invoice.paymentStatus}
+                                </span>
+                                <span className="text-xs text-muted-foreground">
+                                  {invoice.paymentMethod}
+                                </span>
                               </div>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex flex-col space-y-1">
-                              <span className={`px-2 py-1 rounded-full text-xs font-medium ${getPaymentStatusColor(invoice.paymentStatus)}`}>
-                                {invoice.paymentStatus}
+                            </TableCell>
+                            <TableCell>
+                              <span className={`px-2 py-1 rounded-full text-xs font-medium ${getApprovalStatusColor(invoice.approvalStatus)}`}>
+                                {invoice.approvalStatus.replace('_', ' ')}
                               </span>
-                              <span className="text-xs text-muted-foreground">
-                                {invoice.paymentMethod}
-                              </span>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${getApprovalStatusColor(invoice.approvalStatus)}`}>
-                              {invoice.approvalStatus.replace('_', ' ')}
-                            </span>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex space-x-2">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => openInvoiceDialog(invoice)}
-                              >
-                                <Eye className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => downloadInvoice(invoice)}
-                              >
-                                <Download className="h-4 w-4" />
-                              </Button>
-                              {(invoice.approvalStatus === 'PENDING_APPROVAL' || invoice.approvalStatus === 'PARTIAL_APPROVED') && (
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex space-x-2">
                                 <Button
                                   size="sm"
-                                  variant="default"
-                                  onClick={() => openPaymentDialog(invoice)}
-                                  className="bg-green-600 hover:bg-green-700"
+                                  variant="outline"
+                                  onClick={() => openInvoiceDialog(invoice)}
                                 >
-                                  <CheckCircle className="h-4 w-4" />
+                                  <Eye className="h-4 w-4" />
                                 </Button>
-                              )}
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => downloadInvoice(invoice)}
+                                >
+                                  <Download className="h-4 w-4" />
+                                </Button>
+                                {invoice.approvalStatus === 'PENDING_APPROVAL' && (
+                                  <Button
+                                    size="sm"
+                                    variant="default"
+                                    onClick={() => openPaymentDialog(invoice)}
+                                    className="bg-green-600 hover:bg-green-700"
+                                  >
+                                    <CheckCircle className="h-4 w-4" />
+                                  </Button>
+                                )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </>
@@ -843,6 +893,9 @@ export const InvoicesPage = () => {
                         )}
                         <div><strong>Issued By:</strong> {selectedInvoice.issuedBy}</div>
                         <div><strong>Payment Method:</strong> {selectedInvoice.paymentMethod}</div>
+                        {selectedInvoice.approvedByName && (
+                          <div><strong>Approved By:</strong> {selectedInvoice.approvedByName} ({selectedInvoice.approvedByRole})</div>
+                        )}
                       </div>
                     </CardContent>
                   </Card>
@@ -854,35 +907,39 @@ export const InvoicesPage = () => {
                     <CardTitle className="text-lg">Invoice Items</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Item</TableHead>
-                          <TableHead>Quantity</TableHead>
-                          <TableHead>Unit Price</TableHead>
-                          <TableHead>Total</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {selectedInvoice.items.map((item, index) => (
-                          <TableRow key={index}>
-                            <TableCell className="font-medium">
-                              <div>
-                                {item.name}
-                                <Badge variant="outline" className="ml-2 text-xs">
-                                  {item.type}
-                                </Badge>
-                              </div>
-                            </TableCell>
-                            <TableCell>{item.quantity}</TableCell>
-                            <TableCell>{formatCurrency(item.unitPrice)}</TableCell>
-                            <TableCell className="font-medium">
-                              {formatCurrency(item.totalPrice)}
-                            </TableCell>
+                    {selectedInvoice.items && selectedInvoice.items.length > 0 ? (
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Item</TableHead>
+                            <TableHead>Quantity</TableHead>
+                            <TableHead>Unit Price</TableHead>
+                            <TableHead>Total</TableHead>
                           </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+                        </TableHeader>
+                        <TableBody>
+                          {selectedInvoice.items.map((item, index) => (
+                            <TableRow key={index}>
+                              <TableCell className="font-medium">
+                                <div>
+                                  {item.name}
+                                  <Badge variant="outline" className="ml-2 text-xs">
+                                    {item.type}
+                                  </Badge>
+                                </div>
+                              </TableCell>
+                              <TableCell>{item.quantity}</TableCell>
+                              <TableCell>{formatCurrency(item.unitPrice)}</TableCell>
+                              <TableCell className="font-medium">
+                                {formatCurrency(item.totalPrice)}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    ) : (
+                      <p className="text-center py-4 text-muted-foreground">No items found for this invoice</p>
+                    )}
                   </CardContent>
                 </Card>
 
@@ -972,7 +1029,7 @@ export const InvoicesPage = () => {
                             Mark as Paid
                           </Button>
                         )}
-                        {(selectedInvoice.approvalStatus === 'PENDING_APPROVAL' || selectedInvoice.approvalStatus === 'PARTIAL_APPROVED') && (
+                        {selectedInvoice.approvalStatus === 'PENDING_APPROVAL' && (
                           <Button
                             className="w-full bg-blue-600 hover:bg-blue-700"
                             onClick={() => {

@@ -3,7 +3,55 @@ import { useState, useEffect } from 'react';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../ui/select';
 import { Loader2 } from 'lucide-react';
+
+const MEDICINE_CATEGORIES = [
+  'Analgesics (Pain Relievers)',
+  'Antibiotics',
+  'Antimalarials',
+  'Antivirals',
+  'Antifungals',
+  'Antihistamines',
+  'Anti-inflammatory',
+  'Antipyretics (Fever)',
+  'Antidiabetics',
+  'Antihypertensives',
+  'Cardiovascular',
+  'Respiratory',
+  'Gastrointestinal',
+  'Neurological',
+  'Psychiatric',
+  'Endocrine',
+  'Dermatological',
+  'Ophthalmic (Eye)',
+  'Otic (Ear)',
+  'Urological',
+  'Gynecological',
+  'Pediatric',
+  'Geriatric',
+  'Oncology',
+  'Immunological',
+  'Vaccines',
+];
+
+const MEDICINE_UNITS = [
+  'tablet',
+  'capsule',
+  'bottle',
+  'vial',
+  'sachet',
+  'ml',
+  'tube',
+  'strip',
+  'box',
+];
 
 export const MedicineForm = ({ medicine, onSubmit, onCancel, isLoading = false }) => {
   const [formData, setFormData] = useState({
@@ -132,14 +180,22 @@ export const MedicineForm = ({ medicine, onSubmit, onCancel, isLoading = false }
               <label className="block text-sm font-medium mb-2">
                 Category *
               </label>
-              <Input
+              <Select
                 value={formData.category}
-                onChange={(e) => handleChange('category', e.target.value)}
-                required
-                placeholder="e.g., Analgesics, Antibiotics"
+                onValueChange={(value) => handleChange('category', value)}
                 disabled={isLoading}
-                className={errors.category ? 'border-red-500' : ''}
-              />
+              >
+                <SelectTrigger className={errors.category ? 'border-red-500' : ''}>
+                  <SelectValue placeholder="Select category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {MEDICINE_CATEGORIES.map((category) => (
+                    <SelectItem key={category} value={category}>
+                      {category}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               {errors.category && (
                 <p className="text-red-500 text-sm mt-1">{errors.category}</p>
               )}
@@ -149,14 +205,22 @@ export const MedicineForm = ({ medicine, onSubmit, onCancel, isLoading = false }
               <label className="block text-sm font-medium mb-2">
                 Unit *
               </label>
-              <Input
+              <Select
                 value={formData.unit}
-                onChange={(e) => handleChange('unit', e.target.value)}
-                required
-                placeholder="e.g., tablets, ml, bottles"
+                onValueChange={(value) => handleChange('unit', value)}
                 disabled={isLoading}
-                className={errors.unit ? 'border-red-500' : ''}
-              />
+              >
+                <SelectTrigger className={errors.unit ? 'border-red-500' : ''}>
+                  <SelectValue placeholder="Select unit" />
+                </SelectTrigger>
+                <SelectContent>
+                  {MEDICINE_UNITS.map((unit) => (
+                    <SelectItem key={unit} value={unit}>
+                      {unit}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               {errors.unit && (
                 <p className="text-red-500 text-sm mt-1">{errors.unit}</p>
               )}

@@ -27,12 +27,12 @@ export const medicineService = {
   },
 
   update: async (id, data) => {
-    const response = await api.put(`/medicines/${id}`, data);
+    const response = await api.put(`/retails/medicines/${id}`, data);
     return response.data;
   },
 
   delete: async (id) => {
-    const response = await api.delete(`/medicines/${id}`);
+    const response = await api.delete(`/retails/medicines/${id}`);
     return response.data;
   },
 

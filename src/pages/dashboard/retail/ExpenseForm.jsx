@@ -23,14 +23,28 @@ const ExpenseForm = ({ onClose, onSuccess }) => {
     'Other'
   ];
 
+  const paymentMethods = [
+    'Cash',
+    'Credit Card',
+    'Debit Card',
+    'Bank Transfer',
+    'Check',
+    'Mobile Payment',
+    'Other'
+  ];
+
   const [formData, setFormData] = useState({
     description: '',
     category: '',
     customCategory: '',
+    payment_method: '',
+    customPaymentMethod: '',
     amount: '',
     expense_date: new Date().toISOString().split('T')[0]
   });
+  
   const [showCustomCategory, setShowCustomCategory] = useState(false);
+  const [showCustomPaymentMethod, setShowCustomPaymentMethod] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -40,9 +54,15 @@ const ExpenseForm = ({ onClose, onSuccess }) => {
         ? formData.customCategory 
         : formData.category;
       
+      // Use custom payment method if provided and selected, otherwise use selected payment method
+      const finalPaymentMethod = showCustomPaymentMethod && formData.customPaymentMethod 
+        ? formData.customPaymentMethod 
+        : formData.payment_method;
+      
       const expenseData = {
         ...formData,
-        category: finalCategory
+        category: finalCategory,
+        payment_method: finalPaymentMethod
       };
       
       await retailsService.createExpense(expenseData);
@@ -59,6 +79,16 @@ const ExpenseForm = ({ onClose, onSuccess }) => {
     } else {
       setShowCustomCategory(false);
       setFormData({...formData, category: value});
+    }
+  };
+
+  const handlePaymentMethodChange = (value) => {
+    if (value === 'custom') {
+      setShowCustomPaymentMethod(true);
+      setFormData({...formData, payment_method: value, customPaymentMethod: ''});
+    } else {
+      setShowCustomPaymentMethod(false);
+      setFormData({...formData, payment_method: value});
     }
   };
 
@@ -98,6 +128,33 @@ const ExpenseForm = ({ onClose, onSuccess }) => {
             </div>
 
             <div className="space-y-2">
+              <Label htmlFor="payment_method">Payment Method *</Label>
+              <Select value={formData.payment_method} onValueChange={handlePaymentMethodChange}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a payment method" />
+                </SelectTrigger>
+                <SelectContent>
+                  {paymentMethods.map((method) => (
+                    <SelectItem key={method} value={method.toLowerCase().replace(/\s+/g, '-')}>
+                      {method}
+                    </SelectItem>
+                  ))}
+                  <SelectItem value="custom">+ Add New Payment Method</SelectItem>
+                </SelectContent>
+              </Select>
+              
+              {showCustomPaymentMethod && (
+                <Input
+                  placeholder="Type new payment method"
+                  value={formData.customPaymentMethod}
+                  onChange={(e) => setFormData({...formData, customPaymentMethod: e.target.value})}
+                  required
+                  className="mt-2"
+                />
+              )}
+            </div>
+
+            <div className="space-y-2">
               <Label htmlFor="amount">Amount *</Label>
               <Input
                 id="amount"
@@ -121,6 +178,7 @@ const ExpenseForm = ({ onClose, onSuccess }) => {
                 required
               />
             </div>
+
             <div className="space-y-2">
               <Label htmlFor="description">Description *</Label>
               <Textarea

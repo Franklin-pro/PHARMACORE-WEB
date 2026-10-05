@@ -36,11 +36,14 @@ import {
   Globe
 } from 'lucide-react';
 import { toast } from 'sonner';
-import useAuthStore from '../../../store/auth.store';
+import { useAuth } from '../../../hooks/useAuth';
 import { ownerService } from '../../../services/owner.service';
+import { useNavigate } from 'react-router-dom';
+import { countryService } from '../../../services/country.service';
 
 export const SettingsPage = () => {
-  const { user } = useAuthStore();
+  const { user, tenantId, setAuth, switchTenant } = useAuth();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('pharmacy');
   const [settingsOverview, setSettingsOverview] = useState(null);
   const [selectedTenant, setSelectedTenant] = useState(null);
@@ -65,6 +68,7 @@ export const SettingsPage = () => {
     phone: '',
     email: '',
     licenseNumber: '',
+    countryCode: 'RW',
     currency: 'RWF',
     country: 'Rwanda'
   });
@@ -72,7 +76,9 @@ export const SettingsPage = () => {
   const [newUser, setNewUser] = useState({
     name: '',
     email: '',
-    role: 'CASHIER'
+    phone: '',
+    role: 'CASHIER',
+    department: 'RETAIL'
   });
 
   const [pharmacySettings, setPharmacySettings] = useState({
@@ -83,8 +89,11 @@ export const SettingsPage = () => {
     taxRate: '',
     currency: 'RWF',
     licenseNumber: '',
+    countryCode: 'RW',
     country: ''
   });
+
+  const [countries, setCountries] = useState(countryService.getDefaultCountries());
 
   const [notificationSettings, setNotificationSettings] = useState({
     lowStockAlerts: false,
@@ -112,36 +121,53 @@ export const SettingsPage = () => {
     loadSettingsOverview();
   }, []);
 
-  // Set selected tenant from overview data
+  // Load countries using the same flow as registration
   useEffect(() => {
-    if (settingsOverview?.pharmacy?.selectedPharmacy && !selectedTenant) {
-      const selected = settingsOverview.pharmacy.selectedPharmacy;
-      setSelectedTenant({
-        id: selected.id,
-        name: selected.name,
-        email: selected.email,
-        phone: selected.phone,
-        address: selected.address,
-        currency: selected.currency,
-        country: selected.country,
-        licenseNumber: selected.licenseNumber,
-        taxRate: selected.taxRate,
-        isActive: selected.isActive
-      });
+    let isMounted = true;
 
-      // Set pharmacy settings from selected pharmacy
-      setPharmacySettings({
-        name: selected.name || '',
-        address: selected.address || '',
-        phone: selected.phone || '',
-        email: selected.email || '',
-        taxRate: selected.taxRate || '',
-        currency: selected.currency || 'RWF',
-        licenseNumber: selected.licenseNumber || '',
-        country: selected.country || ''
-      });
+    const loadCountries = async () => {
+      try {
+        const countriesList = await countryService.getCountries();
+        if (isMounted && Array.isArray(countriesList) && countriesList.length > 0) {
+          setCountries(countriesList);
+        }
+      } catch (error) {
+        console.error('Failed to load countries:', error);
+      }
+    };
+
+    loadCountries();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const normalizeCountryCurrency = useCallback((countryValue, currencyValue) => {
+    const sourceCountries = Array.isArray(countries) && countries.length > 0
+      ? countries
+      : countryService.getDefaultCountries();
+
+    const countryText = String(countryValue || '').trim();
+    const countryUpper = countryText.toUpperCase();
+
+    let matchedCountry = sourceCountries.find((c) => c.isoCode === countryUpper);
+
+    if (!matchedCountry && countryText) {
+      matchedCountry = sourceCountries.find((c) => c.name.toLowerCase() === countryText.toLowerCase());
     }
-  }, [settingsOverview]);
+
+    if (!matchedCountry && currencyValue) {
+      matchedCountry = sourceCountries.find(
+        (c) => String(c.currency || '').toUpperCase() === String(currencyValue).toUpperCase()
+      );
+    }
+
+    return {
+      countryCode: matchedCountry?.isoCode || (countryUpper.length === 2 ? countryUpper : 'RW'),
+      country: matchedCountry?.name || countryText || 'Rwanda',
+      currency: String(currencyValue || '').toUpperCase() || matchedCountry?.currency || 'RWF'
+    };
+  }, [countries]);
 
   // Load users when tenant is selected
   useEffect(() => {
@@ -151,6 +177,12 @@ export const SettingsPage = () => {
         name: user.name,
         email: user.email,
         role: user.role,
+        department:
+          user.department ||
+          user.department_type ||
+          user.departmentType ||
+          user.pharmacyType ||
+          '-',
         isActive: user.isActive,
         mustChangePassword: user.mustChangePassword,
         createdAt: user.createdAt
@@ -162,7 +194,6 @@ export const SettingsPage = () => {
   const loadSettingsOverview = async () => {
     setLoading(prev => ({ ...prev, overview: true }));
     try {
-      console.log('Fetching settings overview...');
       const response = await ownerService.getSettingsConsolidated();
       setSettingsOverview(response);
     } catch (error) {
@@ -173,31 +204,99 @@ export const SettingsPage = () => {
     }
   };
 
-  const handleTenantSelect = (tenant) => {
-    setSelectedTenant({
-      id: tenant.tenantId || tenant.id,
-      name: tenant.tenantName || tenant.name,
-      email: tenant.email,
-      phone: tenant.phone,
-      address: tenant.address,
-      currency: tenant.currency,
-      country: tenant.country,
-      licenseNumber: tenant.licenseNumber,
-      taxRate: tenant.taxRate,
-      isActive: tenant.isActive !== false
-    });
+const handleTenantSelect = async (tenant) => {
+  const targetTenantId = tenant.tenantId || tenant.id;
+  
+  // If selecting a different tenant, switch to it
+  if (String(targetTenantId) !== String(tenantId)) {
+    try {
+      const response = await ownerService.switchTenant({ tenantId: targetTenantId });
+      const responseData = response?.data || response || {};
+      const payload = responseData?.data || responseData;
 
-    setPharmacySettings({
-      name: tenant.tenantName || tenant.name || '',
-      address: tenant.address || '',
-      phone: tenant.phone || '',
-      email: tenant.email || '',
-      taxRate: tenant.taxRate || '',
-      currency: tenant.currency || 'RWF',
-      licenseNumber: tenant.licenseNumber || '',
-      country: tenant.country || ''
-    });
-  };
+      const switchedTenant = payload?.tenant || tenant;
+      const switchedTenantId = switchedTenant?.id || targetTenantId;
+      const switchedTenantName = switchedTenant?.name || tenant.tenantName || tenant.name;
+      const switchedCurrency = switchedTenant?.currency || tenant.currency || 'RWF';
+      const accessToken = payload?.token?.access;
+
+      const updatedUser = {
+        ...(user || {}),
+        tenant_id: switchedTenantId,
+        tenant_name: switchedTenantName,
+        currency: switchedCurrency
+      };
+
+      if (accessToken) {
+        await setAuth(accessToken, updatedUser, switchedCurrency);
+      }
+
+      switchTenant(switchedTenantId, switchedTenantName, switchedCurrency);
+      toast.success(`Switched to ${switchedTenantName}`);
+      navigate(0);
+    } catch (error) {
+      console.error('Failed to switch tenant:', error);
+      toast.error('Failed to switch pharmacy');
+    }
+  }
+
+  // FIX: Get licenseNumber and taxRate from the selectedPharmacy in settingsOverview
+  const selectedPharmacyData = settingsOverview?.pharmacy?.selectedPharmacy;
+  const licenseNumber = tenant.licenseNumber || selectedPharmacyData?.licenseNumber || '';
+  const taxRate = tenant.taxRate || selectedPharmacyData?.taxRate || '';
+
+  setSelectedTenant({
+    id: targetTenantId,
+    name: tenant.tenantName || tenant.name,
+    email: tenant.email,
+    phone: tenant.phone,
+    address: tenant.address,
+    currency: normalizeCountryCurrency(tenant.country, tenant.currency).currency,
+    country: normalizeCountryCurrency(tenant.country, tenant.currency).country,
+    countryCode: normalizeCountryCurrency(tenant.country, tenant.currency).countryCode,
+    licenseNumber: licenseNumber,
+    taxRate: taxRate,
+    isActive: tenant.isActive !== false
+  });
+
+  setPharmacySettings({
+    name: tenant.tenantName || tenant.name || '',
+    address: tenant.address || '',
+    phone: tenant.phone || '',
+    email: tenant.email || '',
+    taxRate: taxRate, // Use the fixed taxRate
+    currency: normalizeCountryCurrency(tenant.country, tenant.currency).currency,
+    licenseNumber: licenseNumber, // Use the fixed licenseNumber
+    countryCode: normalizeCountryCurrency(tenant.country, tenant.currency).countryCode,
+    country: normalizeCountryCurrency(tenant.country, tenant.currency).country
+  });
+};
+
+  // Keep selected tenant in sync with tenant switch in header
+ // Keep selected tenant in sync with tenant switch in header
+useEffect(() => {
+  const pharmacies = settingsOverview?.pharmacy?.pharmacies;
+  const selectedPharmacy = settingsOverview?.pharmacy?.selectedPharmacy;
+  
+  if (!Array.isArray(pharmacies) || pharmacies.length === 0) return;
+
+  const matchedByAuthTenant = pharmacies.find(
+    (tenant) => String(tenant.tenantId || tenant.id) === String(tenantId || '')
+  );
+
+  const targetTenant = matchedByAuthTenant || selectedPharmacy || pharmacies[0];
+  if (!targetTenant) return;
+
+  const targetTenantId = targetTenant.tenantId || targetTenant.id;
+  if (String(selectedTenant?.id || '') !== String(targetTenantId || '')) {
+    // FIX: Use selectedPharmacy data if available
+    if (selectedPharmacy && String(selectedPharmacy.id) === String(targetTenantId)) {
+      handleTenantSelect(selectedPharmacy);
+    } else {
+      handleTenantSelect(targetTenant);
+    }
+  }
+}, [settingsOverview, tenantId]);
 
   const handleCreateTenant = async (e) => {
     e.preventDefault();
@@ -207,8 +306,6 @@ export const SettingsPage = () => {
         toast.error('User not authenticated');
         return;
       }
-
-      console.log('Creating tenant:', newTenant);
       const response = await ownerService.createPharmacy({
         name: newTenant.name,
         address: newTenant.address,
@@ -217,18 +314,32 @@ export const SettingsPage = () => {
         email: newTenant.email,
         currency: newTenant.currency,
         country: newTenant.country,
-        owner_id: user.id
+        owner_id: user.id,
+        departments: [
+          { type: 'WHOLESALE', name: 'Main Warehouse', is_default: true },
+          { type: 'RETAIL', name: 'Branch Store', is_default: true }
+        ],
+        create_default_departments: true
       });
 
       if (response.data || response) {
         toast.success('Pharmacy created successfully');
-        setNewTenant({ name: '', address: '',licenseNumber:'', phone: '', email: '', currency: 'RWF', country: 'Rwanda' });
+        setNewTenant({
+          name: '',
+          address: '',
+          licenseNumber: '',
+          phone: '',
+          email: '',
+          countryCode: 'RW',
+          currency: 'RWF',
+          country: 'Rwanda'
+        });
         setShowCreateTenant(false);
         await loadSettingsOverview(); // Refresh overview
       }
     } catch (error) {
-      console.error('Failed to create pharmacy:', error);
-      toast.error(error.response?.data?.error || 'Failed to create pharmacy');
+      console.error('Failed to create pharmacy:', error.response.data);
+      toast.error(error.response.data.detail || error.message || error.response.data.error || 'Failed to create pharmacy');
     } finally {
       setLoading(prev => ({ ...prev, createTenant: false }));
     }
@@ -243,15 +354,16 @@ export const SettingsPage = () => {
     
     setLoading(prev => ({ ...prev, createUser: true }));
     try {
-      console.log('Creating user:', newUser, 'for tenant:', selectedTenant.id);
       const response = await ownerService.createUser({
         name: newUser.name,
         email: newUser.email,
         role: newUser.role,
+        phone: newUser.phone,
+        department: newUser.department,
+        department_type: newUser.department,
+        pharmacyType: newUser.department,
         tenantId: selectedTenant.id
       });
-
-      console.log('Create user response:', response);
       
       // Handle response structure: { data: {...}, temporaryPassword: "..." }
       if (response) {
@@ -262,7 +374,7 @@ export const SettingsPage = () => {
         
         setNewUserCredentials(credentials);
         toast.success('User created successfully');
-        setNewUser({ name: '', email: '', role: 'CASHIER' });
+        setNewUser({ name: '', email: '', phone: '', role: 'CASHIER', department: 'RETAIL' });
         setShowCreateUser(false);
         await loadSettingsOverview(); // Refresh overview
       }
@@ -280,7 +392,6 @@ export const SettingsPage = () => {
     
     setSaveStatus(prev => ({ ...prev, pharmacy: 'saving' }));
     try {
-      console.log('Updating pharmacy settings:', pharmacySettings);
       
       await ownerService.updatePharmacySettings({
         name: pharmacySettings.name,
@@ -333,7 +444,6 @@ export const SettingsPage = () => {
   const handleNotificationUpdate = async () => {
     setSaveStatus(prev => ({ ...prev, notifications: 'saving' }));
     try {
-      console.log('Saving notification settings:', notificationSettings);
       
       await ownerService.updateNotificationSettings(notificationSettings);
       
@@ -369,11 +479,12 @@ export const SettingsPage = () => {
       }
 
       setSaveStatus(prev => ({ ...prev, password: 'saving' }));
-      console.log('Changing password...');
       
       await ownerService.changePassword({
-        current_password: securitySettings.currentPassword,
-        new_password: securitySettings.newPassword
+        email: user.email,
+        old_password: securitySettings.currentPassword,
+        new_password: securitySettings.newPassword,
+        confirm_password: securitySettings.confirmPassword
       });
       
       setSaveStatus(prev => ({ ...prev, password: 'success' }));
@@ -413,6 +524,30 @@ export const SettingsPage = () => {
     if (status === 'success') return <CheckCircle2 className="mr-2 h-4 w-4 text-green-500" />;
     if (status === 'error') return <XCircle className="mr-2 h-4 w-4 text-red-500" />;
     return <Save className="mr-2 h-4 w-4" />;
+  };
+
+  const handleNewTenantCountryChange = (countryCode) => {
+    const selectedCountry = countries.find((country) => country.isoCode === countryCode);
+    if (!selectedCountry) return;
+
+    setNewTenant((prev) => ({
+      ...prev,
+      countryCode: selectedCountry.isoCode,
+      country: selectedCountry.name,
+      currency: selectedCountry.currency || prev.currency || 'RWF'
+    }));
+  };
+
+  const handlePharmacyCountryChange = (countryCode) => {
+    const selectedCountry = countries.find((country) => country.isoCode === countryCode);
+    if (!selectedCountry) return;
+
+    setPharmacySettings((prev) => ({
+      ...prev,
+      countryCode: selectedCountry.isoCode,
+      country: selectedCountry.name,
+      currency: selectedCountry.currency || prev.currency || 'RWF'
+    }));
   };
 
   if (loading.overview) {
@@ -613,42 +748,30 @@ export const SettingsPage = () => {
                           </div>
                           <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
-                              <Label htmlFor="currency">Currency *</Label>
-                              <Select
-                                value={newTenant.currency}
-                                onValueChange={(value) => setNewTenant({ ...newTenant, currency: value })}
-                              >
-                                <SelectTrigger id="currency">
-                                  <SelectValue placeholder="Select currency" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="RWF">RWF - Rwandan Franc</SelectItem>
-                                  <SelectItem value="KES">KES - Kenyan Shilling</SelectItem>
-                                  <SelectItem value="UGX">UGX - Ugandan Shilling</SelectItem>
-                                  <SelectItem value="TZS">TZS - Tanzanian Shilling</SelectItem>
-                                  <SelectItem value="BIF">BIF - Burundian Franc</SelectItem>
-                                  <SelectItem value="ETB">ETB - Ethiopian Birr</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <div className="space-y-2">
                               <Label htmlFor="country">Country</Label>
-                              <Select
-                                value={newTenant.country}
-                                onValueChange={(value) => setNewTenant({ ...newTenant, country: value })}
-                              >
+                              <Select value={newTenant.countryCode} onValueChange={handleNewTenantCountryChange}>
                                 <SelectTrigger id="country">
                                   <SelectValue placeholder="Select country" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="Rwanda">Rwanda</SelectItem>
-                                  <SelectItem value="Kenya">Kenya</SelectItem>
-                                  <SelectItem value="Uganda">Uganda</SelectItem>
-                                  <SelectItem value="Tanzania">Tanzania</SelectItem>
-                                  <SelectItem value="Burundi">Burundi</SelectItem>
-                                  <SelectItem value="Ethiopia">Ethiopia</SelectItem>
+                                  {countries.map((country) => (
+                                    <SelectItem key={country.isoCode} value={country.isoCode}>
+                                      <div className="flex items-center gap-2">
+                                        <span>{country.flag}</span>
+                                        <span>{country.name}</span>
+                                      </div>
+                                    </SelectItem>
+                                  ))}
                                 </SelectContent>
                               </Select>
+                            </div>
+                            <div className="space-y-2">
+                              <Label htmlFor="currency">Currency *</Label>
+                              <Input
+                                id="currency"
+                                value={`${newTenant.currency} - ${newTenant.countryCode}`}
+                                readOnly
+                              />
                             </div>
                           </div>
                         </div>
@@ -681,19 +804,23 @@ export const SettingsPage = () => {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {settingsOverview.pharmacy.pharmacies.map((tenant) => (
+                    {settingsOverview.pharmacy.pharmacies.map((tenant) => {
+                      const pharmacyId = tenant.tenantId || tenant.id;
+                      const isSelected = String(selectedTenant?.id || '') === String(pharmacyId || '');
+
+                      return (
                       <Card
-                        key={tenant.tenantId}
+                        key={pharmacyId}
                         className={`cursor-pointer transition-all hover:shadow-md ${
-                          selectedTenant?.id === tenant.tenantId ? 'border-primary border-2' : ''
+                          isSelected ? 'border-primary border-2' : ''
                         }`}
                         onClick={() => handleTenantSelect(tenant)}
                       >
                         <CardHeader className="pb-3">
                           <div className="flex justify-between items-start">
                             <CardTitle className="text-lg">{tenant.tenantName}</CardTitle>
-                            <Badge variant={tenant.isSelected ? 'default' : 'outline'}>
-                              {tenant.isSelected ? 'Selected' : tenant.role || 'Active'}
+                            <Badge variant={isSelected ? 'default' : 'outline'}>
+                              {isSelected ? 'Selected' : tenant.role || 'Active'}
                             </Badge>
                           </div>
                         </CardHeader>
@@ -722,7 +849,8 @@ export const SettingsPage = () => {
                           </div>
                         </CardContent>
                       </Card>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>
@@ -793,42 +921,30 @@ export const SettingsPage = () => {
                         />
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="currency">Currency</Label>
-                        <Select
-                          value={pharmacySettings.currency}
-                          onValueChange={(value) => setPharmacySettings({ ...pharmacySettings, currency: value })}
-                        >
-                          <SelectTrigger id="currency">
-                            <SelectValue placeholder="Select currency" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="RWF">RWF - Rwandan Franc</SelectItem>
-                            <SelectItem value="KES">KES - Kenyan Shilling</SelectItem>
-                            <SelectItem value="UGX">UGX - Ugandan Shilling</SelectItem>
-                            <SelectItem value="TZS">TZS - Tanzanian Shilling</SelectItem>
-                            <SelectItem value="BIF">BIF - Burundian Franc</SelectItem>
-                            <SelectItem value="ETB">ETB - Ethiopian Birr</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="space-y-2">
                         <Label htmlFor="country">Country</Label>
-                        <Select
-                          value={pharmacySettings.country}
-                          onValueChange={(value) => setPharmacySettings({ ...pharmacySettings, country: value })}
-                        >
+                        <Select value={pharmacySettings.countryCode} onValueChange={handlePharmacyCountryChange}>
                           <SelectTrigger id="country">
                             <SelectValue placeholder="Select country" />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="Rwanda">Rwanda</SelectItem>
-                            <SelectItem value="Kenya">Kenya</SelectItem>
-                            <SelectItem value="Uganda">Uganda</SelectItem>
-                            <SelectItem value="Tanzania">Tanzania</SelectItem>
-                            <SelectItem value="Burundi">Burundi</SelectItem>
-                            <SelectItem value="Ethiopia">Ethiopia</SelectItem>
+                            {countries.map((country) => (
+                              <SelectItem key={country.isoCode} value={country.isoCode}>
+                                <div className="flex items-center gap-2">
+                                  <span>{country.flag}</span>
+                                  <span>{country.name}</span>
+                                </div>
+                              </SelectItem>
+                            ))}
                           </SelectContent>
                         </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="currency">Currency</Label>
+                        <Input
+                          id="currency"
+                          value={`${pharmacySettings.currency} - ${pharmacySettings.countryCode || ''}`}
+                          readOnly
+                        />
                       </div>
                     </div>
                     <Button type="submit" className="w-full" disabled={saveStatus.pharmacy === 'saving'}>
@@ -892,6 +1008,17 @@ export const SettingsPage = () => {
                                 />
                               </div>
                               <div className="space-y-2">
+                                <Label htmlFor="user-phone">Phone Number *</Label>
+                                <Input
+                                  id="user-phone"
+                                  type="tel"
+                                  value={newUser.phone}
+                                  onChange={(e) => setNewUser({ ...newUser, phone: e.target.value })}
+                                  placeholder="Enter user's phone number"
+                                  required
+                                />
+                              </div>
+                              <div className="space-y-2">
                                 <Label htmlFor="user-role">Role *</Label>
                                 <Select
                                   value={newUser.role}
@@ -906,6 +1033,21 @@ export const SettingsPage = () => {
                                     <SelectItem value="CASHIER">Cashier</SelectItem>
                                     <SelectItem value="ACCOUNTANT">Accountant</SelectItem>
                                     <SelectItem value="STORE_KEEPER">Store Keeper</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              <div className="space-y-2">
+                                <Label htmlFor="user-department">Department *</Label>
+                                <Select
+                                  value={newUser.department}
+                                  onValueChange={(value) => setNewUser({ ...newUser, department: value })}
+                                >
+                                  <SelectTrigger id="user-department">
+                                    <SelectValue placeholder="Select department" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="WHOLESALE">Wholesale (Main Warehouse)</SelectItem>
+                                    <SelectItem value="RETAIL">Retail (Branch Store)</SelectItem>
                                   </SelectContent>
                                 </Select>
                               </div>
@@ -961,6 +1103,7 @@ export const SettingsPage = () => {
                                     {user.role}
                                   </Badge>
                                 </TableCell>
+                              
                                 <TableCell>
                                   {user.mustChangePassword ? (
                                     <Badge variant="destructive">Reset Required</Badge>

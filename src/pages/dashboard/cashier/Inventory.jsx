@@ -5,11 +5,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
 import { Label } from '../../../components/ui/label';
 import { Skeleton } from '../../../components/ui/skeleton';
 
-import { Package, AlertCircle, Plus, Search, Edit, Trash2, Eye, Calendar, DollarSign, Hash, Building, Phone, MapPin, Mail, FileText } from 'lucide-react';
+import { Package, AlertCircle, Search, Eye, Calendar, DollarSign, Hash, Building, Phone, MapPin, Mail, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatCurrency } from '../../../utils/currency';
 import { format } from 'date-fns';
@@ -25,7 +25,10 @@ function CashierInventoryPage() {
         try {
             setLoading(true);
             const response = await cashierService.getInventory();
-            setInventory(response.results || response.data || []);
+            
+            // Handle the response structure
+            const inventoryData = response.results || response.data || [];
+            setInventory(inventoryData);
         } catch (error) {
             console.error('Failed to load inventory:', error);
             toast.error('Failed to load inventory');
@@ -44,26 +47,28 @@ function CashierInventoryPage() {
     };
 
     const filteredInventory = inventory.filter(item =>
-        item.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        item.generic_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        item.brandName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        item.genericName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         item.category?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         item.manufacturer?.toLowerCase().includes(searchTerm.toLowerCase())
     );
 
     const calculateTotalQuantity = (medicine) => {
-        if (medicine.stock_batches && Array.isArray(medicine.stock_batches)) {
-            return medicine.stock_batches.reduce((sum, batch) => sum + (batch.quantity || 0), 0);
+        // Check if batches exist and is an array
+        if (medicine.batches && Array.isArray(medicine.batches)) {
+            return medicine.batches.reduce((sum, batch) => sum + (batch.quantity || 0), 0);
         }
-        return medicine.quantity || 0;
+        // Fallback to totalStock if batches don't exist
+        return medicine.totalStock || 0;
     };
 
     const calculateTotalValue = (medicine) => {
-        if (medicine.stock_batches && Array.isArray(medicine.stock_batches)) {
-            return medicine.stock_batches.reduce((sum, batch) => {
-                return sum + ((batch.selling_price || 0) * (batch.quantity || 0));
+        if (medicine.batches && Array.isArray(medicine.batches)) {
+            return medicine.batches.reduce((sum, batch) => {
+                return sum + (parseFloat(batch.selling_price || 0) * (batch.quantity || 0));
             }, 0);
         }
-        return (medicine.selling_price || 0) * (medicine.quantity || 0);
+        return (parseFloat(medicine.averagePrice || 0) * (medicine.totalStock || 0));
     };
 
     const calculateLowStock = (medicine) => {
@@ -72,29 +77,32 @@ function CashierInventoryPage() {
     };
 
     const getExpiringBatches = (medicine) => {
-        if (!medicine.stock_batches) return [];
+        if (!medicine.batches || !Array.isArray(medicine.batches)) return [];
+        
         const today = new Date();
         const threeMonthsFromNow = new Date();
         threeMonthsFromNow.setMonth(today.getMonth() + 3);
         
-        return medicine.stock_batches.filter(batch => {
-            if (!batch.expiry_date) return false;
-            const expiryDate = new Date(batch.expiry_date);
+        return medicine.batches.filter(batch => {
+            if (!batch.expiryDate) return false;
+            const expiryDate = new Date(batch.expiryDate);
             return expiryDate <= threeMonthsFromNow && expiryDate >= today;
         });
     };
 
     const getExpiredBatches = (medicine) => {
-        if (!medicine.stock_batches) return [];
+        if (!medicine.batches || !Array.isArray(medicine.batches)) return [];
+        
         const today = new Date();
         
-        return medicine.stock_batches.filter(batch => {
-            if (!batch.expiry_date) return false;
-            const expiryDate = new Date(batch.expiry_date);
+        return medicine.batches.filter(batch => {
+            if (!batch.expiryDate) return false;
+            const expiryDate = new Date(batch.expiryDate);
             return expiryDate < today;
         });
     };
 
+    // Safe calculations with fallbacks
     const lowStockCount = inventory.filter(calculateLowStock).length;
     const totalItems = inventory.reduce((sum, m) => sum + calculateTotalQuantity(m), 0);
     const totalValue = inventory.reduce((sum, m) => sum + calculateTotalValue(m), 0);
@@ -201,10 +209,10 @@ function CashierInventoryPage() {
                                 {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
                             </div>
                         ) : filteredInventory.length === 0 ? (
-                        <div className="text-center py-12">
-                  <FileText className="h-12 w-12 text-gray-400 mx-auto" />
-                  <p className="mt-4 text-gray-500">No inventory found</p>
-                </div>
+                            <div className="text-center py-12">
+                                <FileText className="h-12 w-12 text-gray-400 mx-auto" />
+                                <p className="mt-4 text-gray-500">No inventory found</p>
+                            </div>
                         ) : (
                             <div className="rounded-md border">
                                 <Table>
@@ -226,7 +234,9 @@ function CashierInventoryPage() {
                                             const isLowStock = calculateLowStock(medicine);
                                             const expiringBatches = getExpiringBatches(medicine);
                                             const expiredBatches = getExpiredBatches(medicine);
-                                            const sellingPrice = medicine.stock_batches?.[0]?.selling_price || medicine.selling_price;
+                                            
+                                            // Get the selling price from the first batch or use average price
+                                            const sellingPrice = medicine.batches?.[0]?.selling_price || medicine.averagePrice;
                                             
                                             let statusBadge = null;
                                             if (expiredBatches.length > 0) {
@@ -242,8 +252,8 @@ function CashierInventoryPage() {
                                             return (
                                                 <TableRow key={medicine.id}>
                                                     <TableCell>
-                                                        <div className="font-medium">{medicine.name}</div>
-                                                        <div className="text-sm text-muted-foreground">{medicine.generic_name}</div>
+                                                        <div className="font-medium">{medicine.brandName}</div>
+                                                        <div className="text-sm text-muted-foreground">{medicine.genericName}</div>
                                                     </TableCell>
                                                     <TableCell>{medicine.category}</TableCell>
                                                     <TableCell>{medicine.manufacturer}</TableCell>
@@ -256,15 +266,15 @@ function CashierInventoryPage() {
                                                             }>
                                                                 {totalQty}
                                                             </span>
-                                                            {medicine.stock_batches && medicine.stock_batches.length > 1 && (
+                                                            {medicine.batches && medicine.batches.length > 1 && (
                                                                 <span className="text-xs text-muted-foreground">
-                                                                    ({medicine.stock_batches.length} batches)
+                                                                    ({medicine.batches.length} batches)
                                                                 </span>
                                                             )}
                                                         </div>
                                                     </TableCell>
                                                     <TableCell>
-                                                        {sellingPrice ? formatCurrency(sellingPrice) : '-'}
+                                                        {sellingPrice ? formatCurrency(parseFloat(sellingPrice)) : '-'}
                                                     </TableCell>
                                                     <TableCell>
                                                         {statusBadge}
@@ -301,11 +311,11 @@ function CashierInventoryPage() {
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
                                         <Label className="text-muted-foreground">Brand Name</Label>
-                                        <p className="font-medium">{selectedMedicine.name}</p>
+                                        <p className="font-medium">{selectedMedicine.brandName}</p>
                                     </div>
                                     <div>
                                         <Label className="text-muted-foreground">Generic Name</Label>
-                                        <p className="font-medium">{selectedMedicine.generic_name || '-'}</p>
+                                        <p className="font-medium">{selectedMedicine.genericName || '-'}</p>
                                     </div>
                                     <div>
                                         <Label className="text-muted-foreground">Category</Label>
@@ -334,7 +344,7 @@ function CashierInventoryPage() {
                                 )}
 
                                 {/* Stock Batches */}
-                                {selectedMedicine.stock_batches && selectedMedicine.stock_batches.length > 0 && (
+                                {selectedMedicine.batches && selectedMedicine.batches.length > 0 && (
                                     <div>
                                         <h3 className="font-medium mb-3">Stock Batches</h3>
                                         <div className="border rounded-md">
@@ -351,9 +361,9 @@ function CashierInventoryPage() {
                                                     </TableRow>
                                                 </TableHeader>
                                                 <TableBody>
-                                                    {selectedMedicine.stock_batches.map((batch, index) => {
+                                                    {selectedMedicine.batches.map((batch, index) => {
                                                         const today = new Date();
-                                                        const expiryDate = batch.expiry_date ? new Date(batch.expiry_date) : null;
+                                                        const expiryDate = batch.expiryDate ? new Date(batch.expiryDate) : null;
                                                         const isExpired = expiryDate && expiryDate < today;
                                                         const threeMonthsFromNow = new Date();
                                                         threeMonthsFromNow.setMonth(today.getMonth() + 3);
@@ -368,13 +378,13 @@ function CashierInventoryPage() {
                                                                     </div>
                                                                 </TableCell>
                                                                 <TableCell>{batch.quantity}</TableCell>
-                                                                <TableCell>{formatCurrency(batch.purchase_price)}</TableCell>
-                                                                <TableCell>{formatCurrency(batch.selling_price)}</TableCell>
+                                                                <TableCell>{formatCurrency(parseFloat(batch.purchase_price))}</TableCell>
+                                                                <TableCell>{formatCurrency(parseFloat(batch.selling_price))}</TableCell>
                                                                 <TableCell>
-                                                                    {batch.manufacture_date ? format(new Date(batch.manufacture_date), 'PP') : '-'}
+                                                                    {batch.manufactureDate ? format(new Date(batch.manufactureDate), 'PP') : '-'}
                                                                 </TableCell>
                                                                 <TableCell>
-                                                                    {batch.expiry_date ? format(new Date(batch.expiry_date), 'PP') : '-'}
+                                                                    {batch.expiryDate ? format(new Date(batch.expiryDate), 'PP') : '-'}
                                                                 </TableCell>
                                                                 <TableCell>
                                                                     {isExpired ? (
@@ -401,11 +411,11 @@ function CashierInventoryPage() {
                                 )}
 
                                 {/* Supplier Information */}
-                                {selectedMedicine.stock_batches && selectedMedicine.stock_batches.some(b => b.supplier_name) && (
+                                {selectedMedicine.batches && selectedMedicine.batches.some(b => b.supplier_name) && (
                                     <div>
                                         <h3 className="font-medium mb-3">Supplier Information</h3>
                                         <div className="space-y-3">
-                                            {selectedMedicine.stock_batches
+                                            {selectedMedicine.batches
                                                 .filter(b => b.supplier_name)
                                                 .map((batch, index) => (
                                                     <div key={index} className="border rounded-md p-4">

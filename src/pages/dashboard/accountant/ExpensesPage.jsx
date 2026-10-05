@@ -45,7 +45,7 @@ import { cn } from '../../../utils/cn';
 import useAuthStore from '../../../store/auth.store';
 
 export const ExpensesPage = () => {
-  const { formatCurrency } = useCurrency();
+  const { currency, resolveCurrencyFromApi } = useCurrency();
   const [expenses, setExpenses] = useState([]);
   const tenantId = useAuthStore(state => state.tenantId);
   const [approvedInvoices, setApprovedInvoices] = useState([]);
@@ -90,7 +90,7 @@ export const ExpensesPage = () => {
       setLoading(true);
       await Promise.all([
         loadExpenses(),
-        loadApprovedInvoices() // Changed from loadRevenueData to loadApprovedInvoices
+        loadApprovedInvoices()
       ]);
     } catch (error) {
       console.error('Failed to load data:', error);
@@ -113,38 +113,48 @@ export const ExpensesPage = () => {
     }
   };
 
-  // Fixed: Load approved invoices from getInvoices() and filter by APPROVED status
-  const loadApprovedInvoices = async () => {
-    try {
-      setRevenueLoading(true);
-      const response = await accountantService.getInvoices();
-      // Handle paginated response structure {results: [], pagination: {}}
-      const invoicesData = response?.results || (Array.isArray(response) ? response : []);
-      
-      // Filter invoices with status APPROVED (from your API response)
-      const approved = Array.isArray(invoicesData) 
-        ? invoicesData.filter(invoice => invoice.status === 'APPROVED')
-        : [];
-      
-      setApprovedInvoices(approved);
-      
-      if (approved.length === 0) {
-        console.log('No approved invoices found');
-      }
-    } catch (error) {
-      console.error('Failed to load approved invoices:', error);
-      setApprovedInvoices([]);
-    } finally {
-      setRevenueLoading(false);
+  // Fixed: Load approved invoices from getInvoices() and properly parse the response
+// Fixed: Load invoices with APPROVED or PARTIAL status
+const loadApprovedInvoices = async () => {
+  try {
+    setRevenueLoading(true);
+    const response = await accountantService.getInvoices();
+    
+    // Handle the response structure from your data: { results: [...], currency: "RWF", pagination: {...} }
+    let invoicesData = [];
+    
+    if (response?.results && Array.isArray(response.results)) {
+      // If response has results array (paginated response)
+      invoicesData = response.results;
+      resolveCurrencyFromApi(response, 'RWF');
+    } else if (Array.isArray(response)) {
+      // If response is directly an array
+      invoicesData = response;
     }
-  };
+    
+    // Filter invoices with status APPROVED OR PARTIAL (or any status that represents completed/paid sales)
+    const revenueInvoices = invoicesData.filter(invoice => {
+      const status = invoice?.status?.toUpperCase();
+      // Include both APPROVED and PARTIAL statuses
+      return status === 'APPROVED' || status === 'PARTIAL';
+    });
+    
+    setApprovedInvoices(revenueInvoices);
+  } catch (error) {
+    console.error('Failed to load approved invoices:', error);
+    setApprovedInvoices([]);
+  } finally {
+    setRevenueLoading(false);
+  }
+};
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
       const expenseData = {
         ...formData,
-        tenantId
+        tenantId,
+        amount: parseFloat(formData.amount) // Ensure amount is number
       };
       await accountantService.createExpense(expenseData);
       toast.success('Expense recorded successfully');
@@ -157,6 +167,7 @@ export const ExpensesPage = () => {
       });
       await loadExpenses();
     } catch (error) {
+      console.error('Failed to record expense:', error);
       toast.error('Failed to record expense');
     }
   };
@@ -166,8 +177,6 @@ export const ExpensesPage = () => {
     // Safely ensure we're working with arrays
     const expensesArray = Array.isArray(expenses) ? expenses : [];
     const approvedInvoicesArray = Array.isArray(approvedInvoices) ? approvedInvoices : [];
-
-    console.log('Approved Invoices for calculation:', approvedInvoicesArray); // Debug log
 
     // Calculate total expenses from expenses data
     const totalExpenses = expensesArray.reduce((sum, expense) => {
@@ -291,7 +300,7 @@ export const ExpensesPage = () => {
         expense?.expenseDate ? formatDate(expense.expenseDate) : 'N/A',
         expense?.category || 'OTHER',
         expense?.description || '',
-        formatCurrency(expense?.amount || 0),
+       currency, expense?.amount || 0,
         expense?.createdAt ? formatDateTime(expense.createdAt) : 'N/A'
       ])
     ].map(row => row.join(',')).join('\n');
@@ -312,7 +321,7 @@ export const ExpensesPage = () => {
       setLoading(true);
       await Promise.all([
         loadExpenses(),
-        loadApprovedInvoices() // Changed from loadRevenueData to loadApprovedInvoices
+        loadApprovedInvoices()
       ]);
       toast.success('Data refreshed successfully');
     } catch (error) {
@@ -344,8 +353,8 @@ export const ExpensesPage = () => {
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Expense Management</h1>
             <p className="text-gray-600 mt-1">
-              Total Expenses: {formatCurrency(financialMetrics.totalExpenses)} • 
-              Total Revenue: {formatCurrency(financialMetrics.totalRevenue)}
+              Total Expenses:{currency} {financialMetrics.totalExpenses} • 
+              Total Revenue:{currency} {financialMetrics.totalRevenue}
               {approvedInvoices.length > 0 && ` • ${approvedInvoices.length} approved invoices`}
             </p>
           </div>
@@ -467,9 +476,9 @@ export const ExpensesPage = () => {
                 "text-2xl font-bold",
                 financialMetrics.isProfit ? "text-green-600" : "text-red-600"
               )}>
-                {formatCurrency(Math.abs(financialMetrics.netProfitLoss))}
+                {currency} {Math.abs(financialMetrics.netProfitLoss)}
                 <span className="text-sm font-normal ml-2">
-                  {financialMetrics.isProfit ? 'Profit' : 'Loss'}
+                 {currency} {financialMetrics.isProfit ? 'Profit' : 'Loss'}
                 </span>
               </div>
               <p className="text-xs text-muted-foreground mt-1">
@@ -488,12 +497,12 @@ export const ExpensesPage = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-green-600">
-                {formatCurrency(financialMetrics.totalRevenue)}
+                {currency} {financialMetrics.totalRevenue}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
                 {financialMetrics.totalSales} approved sales • 
-                Paid: {formatCurrency(financialMetrics.totalPaid)} • 
-                Due: {formatCurrency(financialMetrics.totalDue)}
+                Paid:{currency} {financialMetrics.totalPaid} • 
+                Due:{currency} {financialMetrics.totalDue}
               </p>
             </CardContent>
           </Card>
@@ -508,11 +517,11 @@ export const ExpensesPage = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-red-600">
-                {formatCurrency(financialMetrics.totalExpenses)}
+               {currency} {financialMetrics.totalExpenses}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
                 {Array.isArray(expenses) ? expenses.length : 0} expense{Array.isArray(expenses) && expenses.length !== 1 ? 's' : ''} • 
-                {formatCurrency(financialMetrics.monthlyExpenses)} this month
+               {currency} {financialMetrics.monthlyExpenses} this month
               </p>
             </CardContent>
           </Card>
@@ -532,7 +541,7 @@ export const ExpensesPage = () => {
               <p className="text-xs text-muted-foreground mt-1">
                 {financialMetrics.totalRevenue > 0 ? (
                   <span>
-                    {formatCurrency(financialMetrics.totalExpenses)} / {formatCurrency(financialMetrics.totalRevenue)}
+                    {currency} {financialMetrics.totalExpenses} / {currency} {financialMetrics.totalRevenue}
                   </span>
                 ) : (
                   <span className="text-yellow-600">No revenue data</span>
@@ -559,10 +568,10 @@ export const ExpensesPage = () => {
                     <span className="text-sm font-medium text-gray-700">Revenue vs Expenses</span>
                     <div className="flex gap-4">
                       <span className="text-sm text-green-600">
-                        Revenue: {formatCurrency(financialMetrics.totalRevenue)}
+                        Revenue: {currency} {financialMetrics.totalRevenue}
                       </span>
                       <span className="text-sm text-red-600">
-                        Expenses: {formatCurrency(financialMetrics.totalExpenses)}
+                        Expenses: {currency} {financialMetrics.totalExpenses}
                       </span>
                     </div>
                   </div>
@@ -678,7 +687,7 @@ export const ExpensesPage = () => {
                     <span className="text-sm text-gray-600">Avg. Expense</span>
                   </div>
                   <span className="font-bold">
-                    {formatCurrency(Array.isArray(expenses) && expenses.length > 0 ? financialMetrics.totalExpenses / expenses.length : 0)}
+                    {currency} {Array.isArray(expenses) && expenses.length > 0 ? financialMetrics.totalExpenses / expenses.length : 0}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
@@ -722,7 +731,7 @@ export const ExpensesPage = () => {
                             {percentage.toFixed(1)}%
                           </span>
                         </div>
-                        <div className="text-xl font-bold">{formatCurrency(amount)}</div>
+                        <div className="text-xl font-bold">{currency} {amount}</div>
                         <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
                           <div 
                             className="bg-red-600 h-2 rounded-full"
@@ -827,7 +836,7 @@ export const ExpensesPage = () => {
                           </div>
                         </TableCell>
                         <TableCell className="text-right font-bold text-red-600">
-                          {formatCurrency(expense?.amount || 0)}
+                          {currency} {expense?.amount || 0}
                         </TableCell>
                         <TableCell>
                           {expense?.createdAt ? formatDateTime(expense.createdAt) : 'N/A'}
@@ -858,16 +867,16 @@ export const ExpensesPage = () => {
                   <div className="text-center sm:text-right">
                     <div className="text-sm text-gray-600">Filtered Total</div>
                     <div className="text-xl font-bold text-red-600">
-                      {formatCurrency(filteredExpenses.reduce((sum, exp) => {
+                      {currency} {filteredExpenses.reduce((sum, exp) => {
                         const amount = exp?.amount ? parseFloat(exp.amount) : 0;
                         return sum + (isNaN(amount) ? 0 : amount);
-                      }, 0))}
+                      }, 0)}
                     </div>
                   </div>
                   <div className="text-center sm:text-right">
                     <div className="text-sm text-gray-600">All Expenses</div>
                     <div className="text-xl font-bold text-gray-900">
-                      {formatCurrency(financialMetrics.totalExpenses)}
+                     {currency} {financialMetrics.totalExpenses}
                     </div>
                   </div>
                   <div className="text-center sm:text-right">
@@ -876,7 +885,7 @@ export const ExpensesPage = () => {
                       "text-xl font-bold",
                       financialMetrics.isProfit ? "text-green-600" : "text-red-600"
                     )}>
-                      {formatCurrency(Math.abs(financialMetrics.netProfitLoss))}
+                      {currency} {Math.abs(financialMetrics.netProfitLoss)}
                       <span className="text-sm font-normal ml-2">
                         {financialMetrics.isProfit ? 'Profit' : 'Loss'}
                       </span>
