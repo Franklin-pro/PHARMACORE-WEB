@@ -1,3 +1,5 @@
+import api from './api';
+
 const PERMISSION_GROUPS = [
   {
     name: 'Medicine',
@@ -74,156 +76,73 @@ const PERMISSION_GROUPS = [
   },
 ];
 
-const ALL_PERMISSION_CODES = PERMISSION_GROUPS.flatMap((group) =>
-  group.permissions.map(({ code }) => code)
-);
+const unwrapList = (payload) => {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.results)) return payload.results;
+  if (Array.isArray(payload?.data)) return payload.data;
+  return [];
+};
 
-const PREDEFINED_ROLES = [
-  { id: 'owner', name: 'Owner', description: 'Full pharmacy ownership and administration.', isSystem: true, permissions: [...ALL_PERMISSION_CODES] },
-  {
-    id: 'pharmacist',
-    name: 'Pharmacist',
-    description: 'Manages medicines and patient orders.',
-    isSystem: true,
-    permissions: ['medicine.view', 'medicine.add', 'medicine.edit', 'medicine.import', 'inventory.view', 'inventory.view_batches', 'inventory.receive', 'orders.view', 'orders.approve', 'orders.prepare', 'sales.view', 'reports.inventory', 'reports.expiry'],
-  },
-  {
-    id: 'accountant',
-    name: 'Accountant',
-    description: 'Manages payments, sales, and financial reports.',
-    isSystem: true,
-    permissions: ['sales.view', 'payments.view', 'payments.confirm', 'reports.finance', 'reports.inventory'],
-  },
-  {
-    id: 'storekeeper',
-    name: 'Storekeeper',
-    description: 'Manages inventory and stock movements.',
-    isSystem: true,
-    permissions: ['medicine.view', 'inventory.view', 'inventory.view_batches', 'inventory.receive', 'inventory.adjust', 'inventory.transfer', 'reports.inventory', 'reports.expiry'],
-  },
-  {
-    id: 'cashier',
-    name: 'Cashier',
-    description: 'Processes sales and payments.',
-    isSystem: true,
-    permissions: ['medicine.view', 'inventory.view', 'sales.view', 'sales.create', 'payments.view'],
-  },
-  {
-    id: 'delivery-staff',
-    name: 'Delivery Staff',
-    description: 'Prepares and delivers orders.',
-    isSystem: true,
-    permissions: ['orders.view', 'orders.prepare', 'orders.deliver'],
-  },
-];
-
-const makePermissions = (...codes) => codes;
-
-let users = [
-  {
-    id: 'user-john-doe',
-    name: 'John Doe',
-    email: 'john.doe@pharmalinkr.test',
-    phone: '+250 788 000 101',
-    role: 'Pharmacist',
-    status: 'Active',
-    permissions: makePermissions(
-      'medicine.view', 'medicine.add', 'medicine.edit', 'medicine.import',
-      'inventory.view', 'inventory.view_batches', 'inventory.receive', 'inventory.adjust',
-      'orders.view', 'reports.inventory', 'reports.expiry'
-    ),
-  },
-  {
-    id: 'user-marie-kamanzi',
-    name: 'Marie Kamanzi',
-    email: 'marie.kamanzi@pharmalinkr.test',
-    phone: '+250 788 000 102',
-    role: 'Accountant',
-    status: 'Active',
-    permissions: makePermissions('sales.view', 'payments.view', 'payments.confirm', 'reports.finance'),
-  },
-  {
-    id: 'user-paul-nshimiyimana',
-    name: 'Paul Nshimiyimana',
-    email: '',
-    phone: '+250 788 000 103',
-    role: 'Storekeeper',
-    status: 'Inactive',
-    permissions: makePermissions('inventory.view', 'inventory.view_batches', 'inventory.receive'),
-  },
-];
-
-let roles = PREDEFINED_ROLES.map((role) => ({ ...role, permissions: [...role.permissions] }));
-
-const clone = (value) => JSON.parse(JSON.stringify(value));
-
-const normalizeRoleName = (name) => roles.find((role) => role.name === name)?.name || name;
+// Turn API errors into Error objects whose message is the backend's explanation.
+const request = async (call) => {
+  try {
+    const response = await call();
+    return response.data;
+  } catch (error) {
+    const data = error.response?.data;
+    const message = data?.detail || data?.message || data?.error || error.message;
+    throw new Error(message || 'Request failed.');
+  }
+};
 
 export const permissionsService = {
   async getUsers() {
-    return clone(users);
+    return unwrapList(await request(() => api.get('/access/users/')));
   },
 
   async getRoles() {
-    return clone(roles);
+    return unwrapList(await request(() => api.get('/access/roles/')));
   },
 
   async getPermissions() {
-    return clone(PERMISSION_GROUPS);
+    const groups = unwrapList(await request(() => api.get('/access/permissions/')));
+    return groups.length ? groups : PERMISSION_GROUPS;
   },
 
   async getUserPermissions(userId) {
-    const user = users.find((item) => item.id === userId);
-    if (!user) throw new Error('User not found.');
-    return clone(user.permissions);
+    const data = await request(() => api.get(`/access/users/${userId}/permissions/`));
+    return Array.isArray(data) ? data : data?.permissions || [];
   },
 
   async updateUser(userId, userData) {
-    const user = users.find((item) => item.id === userId);
-    if (!user) throw new Error('User not found.');
-    Object.assign(user, userData);
-    return clone(user);
+    return request(() => api.patch(`/access/users/${userId}/`, userData));
   },
 
   async updateUserPermissions(userId, permissionCodes) {
-    const user = users.find((item) => item.id === userId);
-    if (!user) throw new Error('User not found.');
-    user.permissions = [...new Set(permissionCodes)];
-    return clone(user);
+    return request(() => api.put(`/access/users/${userId}/permissions/`, {
+      permissions: [...new Set(permissionCodes)],
+    }));
   },
 
   async assignRole(userId, roleName) {
-    const user = users.find((item) => item.id === userId);
-    const role = roles.find((item) => item.name === roleName);
-    if (!user) throw new Error('User not found.');
-    if (!role) throw new Error('Role not found.');
-    user.role = normalizeRoleName(roleName);
-    user.permissions = [...role.permissions];
-    return clone(user);
+    return request(() => api.post(`/access/users/${userId}/role/`, { role: roleName }));
   },
 
   async createRole(roleData) {
-    const role = {
-      id: `custom-${Date.now()}`,
-      ...roleData,
-      isSystem: false,
+    return request(() => api.post('/access/roles/', {
+      name: roleData.name,
+      description: roleData.description,
       permissions: [...new Set(roleData.permissions || [])],
-    };
-    roles = [...roles, role];
-    return clone(role);
+      ...(roleData.baseRole ? { baseRole: roleData.baseRole } : {}),
+    }));
   },
 
   async updateRole(roleId, roleData) {
-    const role = roles.find((item) => item.id === roleId);
-    if (!role) throw new Error('Role not found.');
-    if (role.id === 'owner') throw new Error('The Owner role cannot be customized.');
-    Object.assign(role, roleData, {
-      permissions: [...new Set(roleData.permissions || role.permissions)],
-    });
-    users = users.map((user) =>
-      user.role === role.name ? { ...user, permissions: [...role.permissions] } : user
-    );
-    return clone(role);
+    return request(() => api.patch(`/access/roles/${roleId}/`, {
+      name: roleData.name,
+      description: roleData.description,
+      permissions: [...new Set(roleData.permissions || [])],
+    }));
   },
 };
 
