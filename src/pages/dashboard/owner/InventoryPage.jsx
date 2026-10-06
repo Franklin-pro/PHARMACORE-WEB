@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
 import { Label } from '../../../components/ui/label';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { Package, AlertCircle, Plus, Search, Edit, Trash2, AlertTriangle, Upload } from 'lucide-react';
@@ -14,7 +14,6 @@ import { useCurrency } from '../../../hooks/useCurrency';
 import { useTenantData } from '../../../hooks/useTenantData';
 import { useAuth } from '../../../hooks/useAuth';
 import { hasPermission } from '../../../utils/permissions';
-import { MedicineImportDialog } from '../../../components/forms/MedicineImportDialog';
 import useAuthStore from '../../../store/auth.store';
 
 export const InventoryPage = () => {
@@ -27,7 +26,6 @@ export const InventoryPage = () => {
   const [editingMedicine, setEditingMedicine] = useState(null);
   const [medicineToDelete, setMedicineToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
-  const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [formData, setFormData] = useState({
     name: '', 
     generic_name: '', 
@@ -46,6 +44,9 @@ export const InventoryPage = () => {
   const { formatCurrency } = useCurrency();
   const tenantId = useAuthStore((state) => state.tenantId);
   const { user } = useAuth();
+  const canAddMedicine = hasPermission(user, 'medicine.add');
+  const canEditMedicine = hasPermission(user, 'medicine.edit');
+  const canDeleteMedicine = hasPermission(user, 'medicine.delete');
   const canImportMedicine = hasPermission(user, 'medicine.import');
 
   const loadMedicines = async () => {
@@ -81,17 +82,20 @@ export const InventoryPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (editingMedicine ? !canEditMedicine : !canAddMedicine) return;
     toast.info('Medicine management is not available in owner view');
     setDialogOpen(false);
     resetForm();
   };
 
   const handleDeleteClick = (medicine) => {
+    if (!canDeleteMedicine) return;
     setMedicineToDelete(medicine);
     setDeleteDialogOpen(true);
   };
 
   const handleConfirmDelete = async () => {
+    if (!canDeleteMedicine) return;
     if (!medicineToDelete) return;
     
     setDeleting(true);
@@ -122,6 +126,7 @@ export const InventoryPage = () => {
   };
 
   const handleEdit = (medicine) => {
+    if (!canEditMedicine) return;
     setEditingMedicine(medicine);
     setFormData({
       name: medicine.name || '',
@@ -171,22 +176,12 @@ export const InventoryPage = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-3xl font-bold">Inventory Management</h1>
           <div className="flex flex-wrap gap-2">
-          {canImportMedicine && (
-            <Button variant="outline" onClick={() => setImportDialogOpen(true)}>
-              <Upload className="mr-2 h-4 w-4" />
-              Smart Import
-            </Button>
-          )}
-          <Dialog open={dialogOpen} onOpenChange={(open) => { 
+      
+          {(canAddMedicine || canEditMedicine) && <Dialog open={dialogOpen} onOpenChange={(open) => { 
             setDialogOpen(open); 
             if (!open) resetForm(); 
           }}>
-            <DialogTrigger asChild>
-              <Button>
-                <Plus className="mr-2 h-4 w-4" />
-                Add Medicine
-              </Button>
-            </DialogTrigger>
+      
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>{editingMedicine ? 'Edit Medicine' : 'Add New Medicine'}</DialogTitle>
@@ -258,16 +253,10 @@ export const InventoryPage = () => {
                 </Button>
               </form>
             </DialogContent>
-          </Dialog>
+          </Dialog>}
           </div>
         </div>
 
-        <MedicineImportDialog
-          open={importDialogOpen}
-          onOpenChange={setImportDialogOpen}
-          tenantId={tenantId}
-          onImported={loadMedicines}
-        />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <Card>
@@ -364,22 +353,26 @@ export const InventoryPage = () => {
                           </span>
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            onClick={() => handleEdit(medicine)}
-                            title="Edit medicine"
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            onClick={() => handleDeleteClick(medicine)}
-                            title="Delete medicine"
-                          >
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
+                          {canEditMedicine && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleEdit(medicine)}
+                              title="Edit medicine"
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {canDeleteMedicine && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDeleteClick(medicine)}
+                              title="Delete medicine"
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}

@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
 import { Label } from '../../../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { Skeleton } from '../../../components/ui/skeleton';
@@ -13,9 +13,13 @@ import { Users, UserPlus, Search, Edit, Trash2, Shield } from 'lucide-react';
 import { toast } from 'sonner';
 import { ownerService } from '../../../services/owner.service';
 import { useAuth } from '../../../hooks/useAuth';
+import { hasPermission } from '../../../utils/permissions';
 
 export const UsersPage = () => {
-  const { tenantId } = useAuth();
+  const { tenantId, user } = useAuth();
+  const canCreateUsers = hasPermission(user, 'users.create');
+  const canEditUsers = hasPermission(user, 'users.edit');
+  const canAssignRoles = hasPermission(user, 'users.assign_role');
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -45,6 +49,8 @@ export const UsersPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (editingUser ? !canEditUsers : !canCreateUsers) return;
+    if (formData.role !== (editingUser?.role || 'CASHIER') && !canAssignRoles) return;
     setSubmitting(true);
     try {
       if (editingUser) {
@@ -78,6 +84,7 @@ export const UsersPage = () => {
   };
 
   const handleDelete = async (id) => {
+    if (!canEditUsers) return;
     if (confirm('Are you sure you want to delete this user?')) {
       try {
         if (ownerService.deleteUser) {
@@ -95,6 +102,7 @@ export const UsersPage = () => {
   };
 
   const handleEdit = (user) => {
+    if (!canEditUsers) return;
     setEditingUser(user);
     setFormData({
       name: user.name,
@@ -130,13 +138,13 @@ export const UsersPage = () => {
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <h1 className="text-3xl font-bold">User Management</h1>
-          <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetForm(); }}>
-            <DialogTrigger asChild>
-              <Button>
+          {(canCreateUsers || canEditUsers) && <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetForm(); }}>
+            {canCreateUsers && (
+              <Button onClick={() => setDialogOpen(true)}>
                 <UserPlus className="mr-2 h-4 w-4" />
                 Add User
               </Button>
-            </DialogTrigger>
+            )}
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>{editingUser ? 'Edit User' : 'Add New User'}</DialogTitle>
@@ -161,7 +169,11 @@ export const UsersPage = () => {
                 </div>
                 <div>
                   <Label>Role</Label>
-                  <Select value={formData.role} onValueChange={(value) => setFormData({...formData, role: value})}>
+                  <Select
+                    value={formData.role}
+                    onValueChange={(value) => setFormData({...formData, role: value})}
+                    disabled={!canAssignRoles}
+                  >
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
@@ -191,7 +203,7 @@ export const UsersPage = () => {
                 </Button>
               </form>
             </DialogContent>
-          </Dialog>
+          </Dialog>}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
@@ -293,12 +305,16 @@ export const UsersPage = () => {
                         </span>
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" onClick={() => handleEdit(user)}>
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" onClick={() => handleDelete(user.id)}>
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
+                        {canEditUsers && (
+                          <>
+                            <Button variant="ghost" size="icon" onClick={() => handleEdit(user)}>
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="icon" onClick={() => handleDelete(user.id)}>
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}

@@ -98,8 +98,25 @@ const ROLE_STAGE_ACTIONS = {
   }
 };
 
+const ACTION_PERMISSIONS = {
+  OWNER_APPROVE: 'orders.approve',
+  OWNER_REJECT: 'orders.approve',
+  OWNER_COUNTER_OFFER: 'orders.approve',
+  OWNER_PREPARE_ORDER: 'orders.prepare',
+  STOREKEEPER_CONFIRM_STOCK: 'orders.prepare',
+  PHARMACIST_APPROVE: 'orders.approve',
+  PHARMACIST_REJECT: 'orders.approve',
+  ACCOUNTANT_CONFIRM_PAYMENT: 'payments.confirm',
+  RETAIL_ACCEPT_OFFER: 'orders.approve',
+  RETAIL_REJECT_OFFER: 'orders.approve',
+  RETAIL_PAY: 'payments.confirm',
+  RETAIL_CONFIRM_RECEIVED: 'orders.deliver',
+};
+
 export const normalizeRetailRequestStatus = (status) =>
   String(status || 'PENDING').toUpperCase();
+
+export const getRetailRequestActionPermission = (action) => ACTION_PERMISSIONS[action];
 
 export const getRetailRequestStatusMeta = (status) => {
   const normalized = normalizeRetailRequestStatus(status);

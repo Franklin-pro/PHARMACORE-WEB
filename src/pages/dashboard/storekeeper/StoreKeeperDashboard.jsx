@@ -9,7 +9,9 @@ import { Package, AlertCircle, Clock, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDate } from '../../../utils/dateFormat';
 import { useCurrency } from '../../../hooks/useCurrency';
+import { useAuth } from '../../../hooks/useAuth';
 import { ExpiryPage } from '../../../components/tables/ExpiryingTable';
+import { hasPermission } from '../../../utils/permissions';
 import {
   getRetailRequestActions,
   normalizeRetailRequestStatus
@@ -25,6 +27,11 @@ const toArray = (payload) => {
 
 export const StoreKeeperDashboard = () => {
   const { formatCurrency } = useCurrency();
+  const { user } = useAuth();
+  const canViewInventory = hasPermission(user, 'inventory.view');
+  const canViewExpiry = hasPermission(user, 'reports.expiry');
+  const canViewRetailRequests = hasPermission(user, 'orders.view');
+  const canPrepareOrders = hasPermission(user, 'orders.prepare');
   const [stats, setStats] = useState({
     totalStock: 0,
     lowStock: 0,
@@ -44,16 +51,16 @@ export const StoreKeeperDashboard = () => {
   const loadDashboardData = async () => {
     try {
       setLoading(true);
-      
+
       // Load data from APIs
       const [requestRes, expiringRes, medicinesRes] = await Promise.all([
-        stockService.getRetailRequests(),
-        storekeeperService.getExpiryAlertsSummary(),
-        storekeeperService.getInventory()
+        canViewRetailRequests ? stockService.getRetailRequests() : Promise.resolve(null),
+        canViewExpiry ? storekeeperService.getExpiryAlertsSummary() : Promise.resolve(null),
+        canViewInventory ? storekeeperService.getInventory() : Promise.resolve(null)
       ]);
 
-      const requestsData = toArray(requestRes);
-      
+      const requestsData = canViewRetailRequests ? toArray(requestRes) : [];
+
       const formattedRetailRequests = requestsData.map(request => {
         const items = Array.isArray(request.items) ? request.items : [];
         const totalQuantity = items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
@@ -77,7 +84,7 @@ export const StoreKeeperDashboard = () => {
           request.due_amount ||
           Math.max(0, totalValue - Math.max(paidAmount, declaredPaidAmount))
         );
-        
+
         return {
           id: request.id,
           requestNumber: request.id ? request.id.slice(0, 8).toUpperCase() : '-',
@@ -105,7 +112,7 @@ export const StoreKeeperDashboard = () => {
       setPendingRetailRequests(pending);
 
       // Process expiring items
-      const expiring = Array.isArray(expiringRes?.data) ? expiringRes.data : [];
+      const expiring = canViewExpiry && Array.isArray(expiringRes?.data) ? expiringRes.data : [];
       const formattedExpiring = expiring.map(item => ({
         id: item.id,
         name: item.Medicine?.name || item.medicine_name || 'Unknown',
@@ -116,7 +123,9 @@ export const StoreKeeperDashboard = () => {
       }));
 
       // Process medicines for stats
-      const medicinesData = medicinesRes?.results || (Array.isArray(medicinesRes) ? medicinesRes : []);
+      const medicinesData = canViewInventory
+        ? medicinesRes?.results || (Array.isArray(medicinesRes) ? medicinesRes : [])
+        : [];
 
       // Filter low stock medicines (quantity < 10)
       const lowStockMedicines = medicinesData.filter(m => {
@@ -143,6 +152,7 @@ export const StoreKeeperDashboard = () => {
   };
 
   const handleConfirmStock = async (request) => {
+    if (!canPrepareOrders) return;
     const actionConfig = getRetailRequestActions('STORE_KEEPER', normalizeRetailRequestStatus(request.status));
 
     if (!actionConfig?.approveAction) {
@@ -175,7 +185,7 @@ export const StoreKeeperDashboard = () => {
       COMPLETED: 'bg-blue-100 text-blue-800 border-blue-200',
       CANCELLED: 'bg-gray-100 text-gray-800 border-gray-200'
     };
-    
+
     return (
       <span className={`px-2 py-1 rounded-full text-xs font-medium ${variants[status] || variants.PENDING}`}>
         {status}
@@ -190,7 +200,7 @@ export const StoreKeeperDashboard = () => {
       PARTIAL: 'bg-amber-100 text-amber-800',
       CREDIT: 'bg-purple-100 text-purple-800'
     };
-    
+
     return (
       <span className={`px-2 py-1 rounded-full text-xs font-medium ${variants[option] || ''}`}>
         {option}
@@ -213,193 +223,207 @@ export const StoreKeeperDashboard = () => {
       <div className="space-y-6 p-6">
         <div className="flex justify-between items-center">
           <h1 className="text-3xl font-bold">Store Keeper Dashboard</h1>
-          <Button onClick={() => window.location.href = '/dashboard/storekeeper/inventory'}>
-            <Package className="h-4 w-4 mr-2" />
-            Manage Inventory
-          </Button>
+          {canViewInventory && (
+            <Button onClick={() => window.location.href = '/dashboard/storekeeper/inventory'}>
+              <Package className="h-4 w-4 mr-2" />
+              Manage Inventory
+            </Button>
+          )}
         </div>
 
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Total Stock Items</CardTitle>
-              <Package className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.totalStock}</div>
-              <p className="text-xs text-muted-foreground">Active inventory items</p>
-            </CardContent>
-          </Card>
+          {canViewInventory && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium">Total Stock Items</CardTitle>
+                <Package className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{stats.totalStock}</div>
+                <p className="text-xs text-muted-foreground">Active inventory items</p>
+              </CardContent>
+            </Card>
+          )}
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Retail Requests</CardTitle>
-              <Clock className="h-4 w-4 text-yellow-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-yellow-600">{stats.pendingRetailRequests}</div>
-              <p className="text-xs text-muted-foreground">Awaiting approval</p>
-            </CardContent>
-          </Card>
+          {canViewRetailRequests && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium">Retail Requests</CardTitle>
+                <Clock className="h-4 w-4 text-yellow-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-yellow-600">{stats.pendingRetailRequests}</div>
+                <p className="text-xs text-muted-foreground">Awaiting approval</p>
+              </CardContent>
+            </Card>
+          )}
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Low Stock Alerts</CardTitle>
-              <AlertCircle className="h-4 w-4 text-destructive" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-destructive">{stats.lowStock}</div>
-              <p className="text-xs text-muted-foreground">Need restocking</p>
-            </CardContent>
-          </Card>
+          {canViewInventory && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium">Low Stock Alerts</CardTitle>
+                <AlertCircle className="h-4 w-4 text-destructive" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-destructive">{stats.lowStock}</div>
+                <p className="text-xs text-muted-foreground">Need restocking</p>
+              </CardContent>
+            </Card>
+          )}
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Expiring Soon</CardTitle>
-              <AlertCircle className="h-4 w-4 text-orange-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-orange-600">{stats.expiring}</div>
-              <p className="text-xs text-muted-foreground">Within 30 days</p>
-            </CardContent>
-          </Card>
+          {canViewExpiry && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium">Expiring Soon</CardTitle>
+                <AlertCircle className="h-4 w-4 text-orange-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-orange-600">{stats.expiring}</div>
+                <p className="text-xs text-muted-foreground">Within 30 days</p>
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         {/* Retail Requests from Wholesale */}
-        <Card>
-          <CardHeader>
-            <div className="flex justify-between items-center">
-              <div>
-                <CardTitle>Retail Request from Wholesale</CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  {pendingRetailRequests.length} retail request(s) awaiting your review
-                </p>
+        {canViewRetailRequests && (
+          <Card>
+            <CardHeader>
+              <div className="flex justify-between items-center">
+                <div>
+                  <CardTitle>Retail Request from Wholesale</CardTitle>
+                  <p className="text-sm text-muted-foreground">
+                    {pendingRetailRequests.length} retail request(s) awaiting your review
+                  </p>
+                </div>
+                {pendingRetailRequests.length > 0 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={loadDashboardData}
+                  >
+                    <Clock className="h-4 w-4 mr-2" />
+                    Refresh
+                  </Button>
+                )}
               </div>
-              {pendingRetailRequests.length > 0 && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={loadDashboardData}
-                >
-                  <Clock className="h-4 w-4 mr-2" />
-                  Refresh
-                </Button>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent>
-            {pendingRetailRequests.length === 0 ? (
-              <div className="text-center py-12">
-                <CheckCircle className="h-12 w-12 mx-auto text-green-500 mb-4" />
-                <h3 className="text-lg font-medium mb-2">All Caught Up!</h3>
-                <p className="text-muted-foreground">
-                  No pending retail requests from wholesale at this time.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {pendingRetailRequests.slice(0,2).map((request) => {
-                  const actionConfig = getRetailRequestActions('STORE_KEEPER', normalizeRetailRequestStatus(request.status));
-                  const canConfirmStock = Boolean(actionConfig?.approveAction);
-                  const isConfirming = confirmingRequestId === request.id;
+            </CardHeader>
+            <CardContent>
+              {pendingRetailRequests.length === 0 ? (
+                <div className="text-center py-12">
+                  <CheckCircle className="h-12 w-12 mx-auto text-green-500 mb-4" />
+                  <h3 className="text-lg font-medium mb-2">All Caught Up!</h3>
+                  <p className="text-muted-foreground">
+                    No pending retail requests from wholesale at this time.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {pendingRetailRequests.slice(0, 2).map((request) => {
+                    const actionConfig = getRetailRequestActions('STORE_KEEPER', normalizeRetailRequestStatus(request.status));
+                    const canConfirmStock = Boolean(actionConfig?.approveAction);
+                    const isConfirming = confirmingRequestId === request.id;
 
-                  return (
-                    <Card key={request.id} className="border-l-4 border-l-yellow-400">
-                      <CardContent className="p-6">
-                        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-3 mb-2">
-                              <h3 className="text-lg font-semibold">
-                                Request #{request.requestNumber}
-                              </h3>
-                              <StatusBadge status={request.status} />
-                              <PaymentOptionBadge option={request.paymentOption} />
-                            </div>
-                          
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-3">
-                              <div>
-                                <p className="text-sm text-muted-foreground">Requested By</p>
-                                <p className="font-medium">{request.requestedByName}</p>
-                                <p className="text-sm text-muted-foreground">{request.tenantName}</p>
+                    return (
+                      <Card key={request.id} className="border-l-4 border-l-yellow-400">
+                        <CardContent className="p-6">
+                          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-3 mb-2">
+                                <h3 className="text-lg font-semibold">
+                                  Request #{request.requestNumber}
+                                </h3>
+                                <StatusBadge status={request.status} />
+                                <PaymentOptionBadge option={request.paymentOption} />
                               </div>
-                            
-                              <div>
-                                <p className="text-sm text-muted-foreground">Items</p>
-                                <p className="font-medium">{request.totalItems} item(s), {request.totalQuantity} unit(s)</p>
-                                <div className="text-sm space-y-1 mt-1">
-                                  {request.items?.map((item, idx) => (
-                                    <div key={idx} className="flex justify-between">
-                                      <span>{item.medicineName || item.medicine_name || 'Medicine'}</span>
-                                      <span>{item.quantity} x {formatCurrency(Number(item.unitPrice || item.unit_price || 0))}</span>
-                                    </div>
-                                  ))}
+
+                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-3">
+                                <div>
+                                  <p className="text-sm text-muted-foreground">Requested By</p>
+                                  <p className="font-medium">{request.requestedByName}</p>
+                                  <p className="text-sm text-muted-foreground">{request.tenantName}</p>
+                                </div>
+
+                                <div>
+                                  <p className="text-sm text-muted-foreground">Items</p>
+                                  <p className="font-medium">{request.totalItems} item(s), {request.totalQuantity} unit(s)</p>
+                                  <div className="text-sm space-y-1 mt-1">
+                                    {request.items?.map((item, idx) => (
+                                      <div key={idx} className="flex justify-between">
+                                        <span>{item.medicineName || item.medicine_name || 'Medicine'}</span>
+                                        <span>{item.quantity} x {formatCurrency(Number(item.unitPrice || item.unit_price || 0))}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+
+                                <div>
+                                  <p className="text-sm text-muted-foreground">Payment</p>
+                                  <p className="font-medium">{request.paymentMethod || '-'}</p>
+                                  <div className="text-sm mt-1">
+                                    <div>Option: {request.paymentOption || '-'}</div>
+                                    <div>Declared: {formatCurrency(request.declaredPaidAmount)}</div>
+                                    <div>Paid: {formatCurrency(request.paidAmount)}</div>
+                                    <div>Due: {formatCurrency(request.remainingAmount)}</div>
+                                  </div>
+                                </div>
+
+                                <div>
+                                  <p className="text-sm text-muted-foreground">Total Amount</p>
+                                  <p className="text-xl font-bold text-green-600">
+                                    {formatCurrency(request.totalValue)}
+                                  </p>
+                                  <p className="text-xs text-muted-foreground mt-1">
+                                    {formatDate(request.createdAt)}
+                                  </p>
                                 </div>
                               </div>
-                            
-                              <div>
-                                <p className="text-sm text-muted-foreground">Payment</p>
-                                <p className="font-medium">{request.paymentMethod || '-'}</p>
-                                <div className="text-sm mt-1">
-                                  <div>Option: {request.paymentOption || '-'}</div>
-                                  <div>Declared: {formatCurrency(request.declaredPaidAmount)}</div>
-                                  <div>Paid: {formatCurrency(request.paidAmount)}</div>
-                                  <div>Due: {formatCurrency(request.remainingAmount)}</div>
-                                </div>
-                              </div>
-                            
-                              <div>
-                                <p className="text-sm text-muted-foreground">Total Amount</p>
-                                <p className="text-xl font-bold text-green-600">
-                                  {formatCurrency(request.totalValue)}
-                                </p>
-                                <p className="text-xs text-muted-foreground mt-1">
-                                  {formatDate(request.createdAt)}
-                                </p>
-                              </div>
-                            </div>
 
-                            <div className="mt-3 p-2 bg-gray-50 rounded text-sm">
-                              <span className="font-medium">Wholesale Tenant:</span> {request.wholesaleTenantName}
-                            </div>
-
-                            {request.note && (
                               <div className="mt-3 p-2 bg-gray-50 rounded text-sm">
-                                <span className="font-medium">Note:</span> {request.note}
+                                <span className="font-medium">Wholesale Tenant:</span> {request.wholesaleTenantName}
                               </div>
-                            )}
-                          </div>
 
-                          <div className="flex flex-col gap-2 min-w-[140px]">
-                            <Button
-                              onClick={() => handleConfirmStock(request)}
-                              className="w-full"
-                              disabled={!canConfirmStock || isConfirming}
-                            >
-                              {isConfirming ? 'Confirming...' : 'Confirm Stock'}
-                            </Button>
-                            {!canConfirmStock && (
-                              <p className="text-xs text-muted-foreground text-center">
-                                Waiting for owner approval
-                              </p>
-                            )}
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setSelectedRequest(request)}
-                            >
-                              View Details
-                            </Button>
+                              {request.note && (
+                                <div className="mt-3 p-2 bg-gray-50 rounded text-sm">
+                                  <span className="font-medium">Note:</span> {request.note}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex flex-col gap-2 min-w-[140px]">
+                              {canPrepareOrders && (
+                                <Button
+                                  onClick={() => handleConfirmStock(request)}
+                                  className="w-full"
+                                  disabled={!canConfirmStock || isConfirming}
+                                >
+                                  {isConfirming ? 'Confirming...' : 'Confirm Stock'}
+                                </Button>
+                              )}
+                              {canPrepareOrders && !canConfirmStock && (
+                                <p className="text-xs text-muted-foreground text-center">
+                                  Waiting for owner approval
+                                </p>
+                              )}
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setSelectedRequest(request)}
+                              >
+                                View Details
+                              </Button>
+                            </div>
                           </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         <Dialog open={Boolean(selectedRequest)} onOpenChange={(open) => !open && setSelectedRequest(null)}>
           <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
@@ -539,7 +563,7 @@ export const StoreKeeperDashboard = () => {
           </DialogContent>
         </Dialog>
 
-        <ExpiryPage/>
+        <ExpiryPage />
       </div>
     </DashboardLayout>
   );

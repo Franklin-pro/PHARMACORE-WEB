@@ -15,10 +15,12 @@ import { useAuth } from '../../../hooks/useAuth';
 import {
   RETAIL_REQUEST_STATUSES,
   getRetailRequestActions,
+  getRetailRequestActionPermission,
   getRetailRequestStatusMeta,
   normalizeRetailRequestStatus
 } from '../../../utils/retailRequestWorkflow';
 import { formatCurrency } from '../../../utils/currency';
+import { hasPermission } from '../../../utils/permissions';
 
 const toArray = (payload) => {
   if (Array.isArray(payload)) return payload;
@@ -201,7 +203,7 @@ const formatRequestDateTime = (value) => {
 };
 
 const WholesaleStockRequestsPage = () => {
-  const { role } = useAuth();
+  const { role, user } = useAuth();
   const [requests, setRequests] = useState([]);
   const [wholesaleInventory, setWholesaleInventory] = useState([]);
   const [inventoryError, setInventoryError] = useState('');
@@ -285,6 +287,7 @@ const WholesaleStockRequestsPage = () => {
         toast.error('No approval action is available for this request status.');
         return;
       }
+      if (!hasPermission(user, getRetailRequestActionPermission(actionConfig.approveAction))) return;
 
       const enteredNote = (decisionComment[requestId] || '').trim();
       let action = actionConfig.approveAction;
@@ -387,6 +390,7 @@ const WholesaleStockRequestsPage = () => {
         toast.error('No rejection action is available for this request status.');
         return;
       }
+      if (!hasPermission(user, getRetailRequestActionPermission(actionConfig.rejectAction))) return;
 
       const note = (decisionComment[requestId] || '').trim() || actionConfig.rejectDefaultNote;
       if (!note.trim()) {
@@ -406,6 +410,9 @@ const WholesaleStockRequestsPage = () => {
   };
 
   const openApproveDialog = async (request) => {
+    const actionConfig = getRetailRequestActions(role, normalizeRetailRequestStatus(request.status));
+    if (!hasPermission(user, getRetailRequestActionPermission(actionConfig?.approveAction))) return;
+
     setApproveDialogRequest(request);
     setOfferItems(getRequestItems(request).map((item) => ({
       quantity: Number(item?.quantity || item?.requested_quantity || 0),
@@ -528,6 +535,8 @@ const WholesaleStockRequestsPage = () => {
                       const requestStatus = normalizeRetailRequestStatus(request.status);
                       const statusMeta = getRetailRequestStatusMeta(requestStatus);
                       const actionConfig = getRetailRequestActions(role, requestStatus);
+                      const canApprove = hasPermission(user, getRetailRequestActionPermission(actionConfig?.approveAction));
+                      const canReject = hasPermission(user, getRetailRequestActionPermission(actionConfig?.rejectAction));
                       const items = getRequestItems(request);
                       return (
                         <TableRow key={request.id}>
@@ -569,12 +578,14 @@ const WholesaleStockRequestsPage = () => {
                           </TableCell>
                    
                           <TableCell className="text-right">
-                            {actionConfig ? (
+                            {actionConfig && (canApprove || canReject) ? (
                               <div className="flex justify-end gap-2">
-                                <Button size="sm" onClick={() => openApproveDialog(request)}>
-                                  {actionConfig.approveLabel}
-                                </Button>
-                                {actionConfig.rejectLabel && (
+                                {canApprove && (
+                                  <Button size="sm" onClick={() => openApproveDialog(request)}>
+                                    {actionConfig.approveLabel}
+                                  </Button>
+                                )}
+                                {canReject && actionConfig.rejectLabel && (
                                   <Button
                                     size="sm"
                                     variant="destructive"
@@ -618,7 +629,7 @@ const WholesaleStockRequestsPage = () => {
     </DialogHeader>
     
     <div className="flex-1 overflow-y-auto px-6 py-4">
-      {approveDialogRequest && (
+      {approveDialogRequest && ownerAction && hasPermission(user, getRetailRequestActionPermission(ownerAction.approveAction)) && (
         <div className="space-y-4">
           <div className="rounded-lg border bg-muted/30 p-4 space-y-2">
             <div className="flex justify-between gap-4 text-sm flex-wrap">
@@ -677,6 +688,15 @@ const WholesaleStockRequestsPage = () => {
                   approveDialogRequest.decidedBy,
                   approveDialogRequest.decided_by
                 )}
+              </span>
+            </div>
+                  <div className="flex justify-between gap-4 text-sm flex-wrap">
+              <span className="text-muted-foreground">Total Stock </span>
+              <span className="font-bold text-right text-green-600">
+                {getRequestItems(approveDialogRequest).reduce((sum, item) => {
+                  const availableStock = getAvailableStock(item);
+                  return sum + (availableStock !== null ? availableStock : 0);
+                }, 0)}
               </span>
             </div>
                  <div className="flex justify-between gap-4 text-sm flex-wrap">

@@ -1,0 +1,40 @@
+export const MEDICINE_CATEGORIES = [
+  'Analgesics (Pain Relievers)',
+  'Antibiotics',
+  'Antimalarials',
+  'Antivirals',
+  'Antifungals',
+  'Antihistamines',
+  'Anti-inflammatory',
+  'Antipyretics (Fever)',
+  'Antidiabetics',
+  'Antihypertensives',
+  'Cardiovascular',
+  'Respiratory',
+  'Gastrointestinal',
+  'Neurological',
+  'Psychiatric',
+  'Endocrine',
+  'Dermatological',
+  'Ophthalmic (Eye)',
+  'Otic (Ear)',
+  'Urological',
+  'Gynecological',
+  'Pediatric',
+  'Geriatric',
+  'Oncology',
+  'Immunological',
+  'Vaccines'
+];
+
+export const MEDICINE_UNITS = [
+  'tablet',
+  'capsule',
+  'bottle',
+  'vial',
+  'sachet',
+  'ml',
+  'tube',
+  'strip',
+  'box'
+];

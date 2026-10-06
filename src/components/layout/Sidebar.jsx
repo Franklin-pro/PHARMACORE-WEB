@@ -37,21 +37,22 @@ import {
 import { Button } from '../ui/button';
 import { cn } from '../../utils/cn';
 import { ownerService } from '../../services/owner.service';
-import { hasAnyPermission } from '../../utils/permissions';
+import { getRoutePermissions, hasAnyPermission } from '../../utils/permissions';
 
 const roleNavigation = {
   OWNER: [
     { name: 'Dashboard', path: '/dashboard/owner', icon: LayoutDashboard },
     { name: 'Sales', path: '/dashboard/owner/sales', icon: ShoppingCart },
-    { name: 'Inventory', path: '/dashboard/owner/inventory', icon: Package },
+    { name: 'Inventory', path: '/dashboard/owner/inventory', icon: Package, permission: ['inventory.view', 'medicine.add', 'medicine.import'] },
+    { name: 'Stock Management', path: '/dashboard/owner/stock-management', icon: PackageCheck, permission: ['inventory.receive', 'inventory.adjust', 'inventory.transfer', 'inventory.view_movements'] },
     { name: 'Expenses', path: '/dashboard/owner/expenses', icon: Receipt },
     { name: 'Invoices', path: '/dashboard/owner/invoices', icon: TrendingUp },
     { name: 'Reports', path: '/dashboard/owner/reports', icon: FileText },
     { name: 'Expiry Alerts', path: '/dashboard/owner/expiry', icon: AlertCircle },
-    { name: 'Users', path: '/dashboard/owner/users', icon: Users },
+    // { name: 'Users', path: '/dashboard/owner/users', icon: Users },
     { name: 'Subscription', path: '/dashboard/owner/subscriptions', icon: WalletCards },
     { name: 'Retail Requests', path: '/dashboard/owner/retail-requests', icon: User2 },
-    { name: 'Notifications', path: '/dashboard/owner/notifications', icon: Bell },
+    // { name: 'Notifications', path: '/dashboard/owner/notifications', icon: Bell },
     { name: 'Support Center', path: '/dashboard/owner/support', icon: LifeBuoy },
      { name: 'Internal Request', path: '/dashboard/owner/request', icon: History },
     {
@@ -95,12 +96,12 @@ const roleNavigation = {
     { name: 'Inventory', path: '/dashboard/cashier/inventory', icon: Package },
   ],
   STORE_KEEPER: [
-    { name: 'Dashboard', path: '/dashboard/storekeeper', icon: LayoutDashboard },
-    { name: 'Inventory', path: '/dashboard/storekeeper/inventory', icon: Package },
-    { name: 'Stock Management', path: '/dashboard/storekeeper/stock-management', icon: PackageCheck },
-    { name: 'Retail Requests', path: '/dashboard/storekeeper/retail-requests', icon: User2 },
-    { name: 'Internal Request', path: '/dashboard/storekeeper/request', icon: History },
-    { name: 'Expiry Alerts', path: '/dashboard/storekeeper/expiry', icon: AlertCircle },
+    { name: 'Dashboard', path: '/dashboard/storekeeper', icon: LayoutDashboard, permission: ['inventory.view', 'reports.expiry', 'orders.view', 'sales.view'] },
+    { name: 'Inventory', path: '/dashboard/storekeeper/inventory', icon: Package, permission: ['inventory.view', 'medicine.add', 'medicine.import'] },
+    { name: 'Stock Management', path: '/dashboard/storekeeper/stock-management', icon: PackageCheck, permission: ['inventory.receive', 'inventory.adjust', 'inventory.transfer', 'inventory.view_movements'] },
+    { name: 'Retail Requests', path: '/dashboard/storekeeper/retail-requests', icon: User2, permission: ['orders.view'] },
+    { name: 'Internal Request', path: '/dashboard/storekeeper/request', icon: History, permission: ['sales.view'] },
+    { name: 'Expiry Alerts', path: '/dashboard/storekeeper/expiry', icon: AlertCircle, permission: ['reports.expiry'] },
   ],
   PHARMACIST: [
     { name: 'Dashboard', path: '/dashboard/pharmacist', icon: LayoutDashboard },
@@ -113,11 +114,11 @@ const roleNavigation = {
     { name: 'Retail Requests', path: '/dashboard/pharmacist/retail-requests', icon: User2 },
   ],
   RETAIL: [
-    { name: 'Dashboard', path: '/retail', icon: LayoutDashboard },
-    { name: 'Medicines', path: '/retail/medicines', icon: Package },
-    { name: 'Sales', path: '/retail/sales', icon: ShoppingCart },
-    { name: 'Expenses', path: '/retail/expenses', icon: Receipt },
-    { name: 'Stock', path: '/retail/stock', icon: PackageCheck },
+    { name: 'Dashboard', path: '/dashboard/retail', icon: LayoutDashboard },
+    { name: 'Medicines', path: '/dashboard/retail/medicines', icon: Package },
+    { name: 'Sales', path: '/dashboard/retail/sales', icon: ShoppingCart },
+    { name: 'Expenses', path: '/dashboard/retail/expenses', icon: Receipt },
+    { name: 'Stock', path: '/dashboard/retail/expiring', icon: PackageCheck },
   ],
   SUPER_ADMIN:[
     { name: 'Dashboard', path: '/dashboard/admin', icon: LayoutDashboard },
@@ -141,15 +142,21 @@ export const Sidebar = () => {
 
   // Determine navigation based on business type for PHARMACIST role
   const getNavigationForRole = () => {
-    if (role === 'PHARMACIST' && user?.pharmacyType === 'RETAIL') {
-      return roleNavigation['RETAIL'] || [];
-    }
-    return (roleNavigation[role] || []).map((item) => {
-      if (!item.submenu) return item;
+    const baseNavigation = role === 'PHARMACIST' && user?.pharmacyType === 'RETAIL'
+      ? roleNavigation.RETAIL || []
+      : roleNavigation[role] || [];
+
+    return baseNavigation.flatMap((item) => {
+      const permissions = item.permission || getRoutePermissions(item.path);
+      const canAccessItem = !permissions || hasAnyPermission(user, permissions);
+      if (!item.submenu) return canAccessItem ? [item] : [];
       const submenu = item.submenu.filter(
-        (subItem) => !subItem.permission || hasAnyPermission(user, subItem.permission)
+        (subItem) => {
+          const subPermissions = subItem.permission || getRoutePermissions(subItem.path);
+          return !subPermissions || hasAnyPermission(user, subPermissions);
+        }
       );
-      return { ...item, submenu };
+      return canAccessItem || submenu.length ? [{ ...item, submenu }] : [];
     });
   };
 
