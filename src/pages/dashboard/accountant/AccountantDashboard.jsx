@@ -15,6 +15,8 @@ import { Input } from '../../../components/ui/input';
 import { Separator } from '../../../components/ui/separator';
 import { Checkbox } from '../../../components/ui/checkbox';
 import { accountantService } from '../../../services/accountant.service';
+import { useAuth } from '../../../hooks/useAuth';
+import { hasPermission } from '../../../utils/permissions';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,6 +27,9 @@ import {
 } from '../../../components/ui/dropdown-menu';
 
 export const AccountantDashboard = () => {
+  const { user } = useAuth();
+  const canViewPayments = hasPermission(user, 'payments.view');
+  const canConfirmPayments = hasPermission(user, 'payments.confirm');
   const { formatCurrency, currency, resolveCurrencyFromApi } = useCurrency();
   const toNumber = (value) => parseFloat(value ?? 0) || 0;
   const getDueAmount = (payment) => toNumber(payment?.dueAmount ?? payment?.due_amount);
@@ -140,6 +145,12 @@ export const AccountantDashboard = () => {
   }, [selectedPayments, payments]);
 
   const loadPayments = async () => {
+    if (!canViewPayments) {
+      setPayments([]);
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       const response = await accountantService.getInvoices();
@@ -234,6 +245,7 @@ export const AccountantDashboard = () => {
   };
 
   const handlePaymentSelection = (paymentId, checked) => {
+    if (!canConfirmPayments) return;
     const payment = payments.find(p => p.id === paymentId);
     // Only allow selection of PARTIAL payments that are not yet approved
     if (payment && getPaymentOption(payment) === 'PARTIAL' && !isAccountantApproved(payment)) {
@@ -246,6 +258,7 @@ export const AccountantDashboard = () => {
   };
 
   const handleSelectAll = (checked) => {
+    if (!canConfirmPayments) return;
     const partialPayments = payments.filter(
       (p) => getPaymentOption(p) === 'PARTIAL' && !isAccountantApproved(p)
     );
@@ -264,7 +277,7 @@ export const AccountantDashboard = () => {
   };
 
   const handleApprovePayment = async () => {
-    if (!selectedPayment) return;
+    if (!canConfirmPayments || !selectedPayment) return;
     
     try {
       setActionLoading(true);
@@ -305,6 +318,7 @@ export const AccountantDashboard = () => {
   };
 
   const handleRejectPayment = async () => {
+    if (!canConfirmPayments) return;
     if (!selectedPayment || !rejectionReason.trim()) {
       toast.error('Please provide a rejection reason');
       return;
@@ -331,6 +345,7 @@ export const AccountantDashboard = () => {
   };
 
   const handleSendReminder = async () => {
+    if (!canConfirmPayments) return;
     if (!selectedPayment || !reminderMessage.trim()) {
       toast.error('Please provide a reminder message');
       return;
@@ -363,7 +378,7 @@ export const AccountantDashboard = () => {
   };
 
   const canSelectPayment = (payment) => {
-    return getPaymentOption(payment) === 'PARTIAL' && !isAccountantApproved(payment);
+    return canConfirmPayments && getPaymentOption(payment) === 'PARTIAL' && !isAccountantApproved(payment);
   };
 
   if (loading) {
@@ -456,7 +471,7 @@ export const AccountantDashboard = () => {
                 </CardDescription>
               </div>
               <div className="flex items-center space-x-2">
-                {partialPayments.length > 0 && (
+                {canConfirmPayments && partialPayments.length > 0 && (
                   <div className="flex items-center space-x-2 mr-4">
                     <Checkbox
                       checked={selectAll}
@@ -581,7 +596,7 @@ export const AccountantDashboard = () => {
                                   View Details
                                 </DropdownMenuItem>
                                 
-                                {!isAccountantApproved(payment) && (
+                                {canConfirmPayments && !isAccountantApproved(payment) && (
   <>
     <DropdownMenuSeparator />
     {(() => {
@@ -825,7 +840,7 @@ export const AccountantDashboard = () => {
             >
               Cancel
             </Button>
-            <Button
+            {canConfirmPayments && <Button
               onClick={handleApprovePayment}
               disabled={actionLoading || 
                 (paymentType === 'PARTIAL' && (!actualAmountPaid || !scheduleDueDate))}
@@ -842,7 +857,7 @@ export const AccountantDashboard = () => {
                   Approve Payment
                 </>
               )}
-            </Button>
+            </Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -899,7 +914,7 @@ export const AccountantDashboard = () => {
             >
               Cancel
             </Button>
-            <Button
+            {canConfirmPayments && <Button
               variant="destructive"
               onClick={handleRejectPayment}
               disabled={actionLoading || !rejectionReason.trim()}
@@ -915,7 +930,7 @@ export const AccountantDashboard = () => {
                   Reject Payment
                 </>
               )}
-            </Button>
+            </Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -991,14 +1006,14 @@ export const AccountantDashboard = () => {
             >
               Cancel
             </Button>
-            <Button
+            {canConfirmPayments && <Button
               onClick={handleSendReminder}
               disabled={actionLoading || !reminderMessage.trim()}
               className="bg-blue-600 hover:bg-blue-700"
             >
               <Bell className="h-4 w-4 mr-2" />
               {actionLoading ? 'Sending...' : 'Send Reminder'}
-            </Button>
+            </Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -11,8 +11,11 @@ import {
   SelectValue,
 } from '../../../components/ui/select';
 import { retailsService } from '../../../services/retails.service';
+import { useAuth } from '../../../hooks/useAuth';
+import { hasPermission } from '../../../utils/permissions';
 
 const MedicineForm = ({ medicine, onClose, onSuccess }) => {
+  const { user } = useAuth();
   const [formData, setFormData] = useState({
     name: '',
     wholesale_name: '',
@@ -30,6 +33,9 @@ const MedicineForm = ({ medicine, onClose, onSuccess }) => {
   });
   const [loading, setLoading] = useState(false);
   const isEditing = Boolean(medicine?.id);
+  const canSubmit = isEditing
+    ? hasPermission(user, 'medicine.edit')
+    : hasPermission(user, 'medicine.add') && hasPermission(user, 'inventory.receive');
 
   const MEDICINE_CATEGORIES = [
   'Analgesics (Pain Relievers)',
@@ -104,6 +110,7 @@ const MEDICINE_UNITS = [
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!canSubmit) return;
 
     if (
       formData.expiry_date &&

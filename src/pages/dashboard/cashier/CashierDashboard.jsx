@@ -44,10 +44,12 @@ import { useCurrency } from '../../../hooks/useCurrency';
 import { Skeleton } from '../../../components/ui/skeleton';
 import useAuthStore from '../../../store/auth.store';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { hasPermission } from '../../../utils/permissions';
 
 export const CashierDashboard = () => {
   const { currency, resolveCurrencyFromApi } = useCurrency();
   const { user, getCurrentUser } = useAuthStore();
+  const canCreateSales = hasPermission(user, 'sales.create');
   const [stats, setStats] = useState({
     todaySales: 0,
     todayTransactions: 0,
@@ -383,7 +385,8 @@ const loadDashboardData = async () => {
               <h1 className="text-xl font-bold">Cashier Dashboard</h1>
             </div>
             <Button 
-              onClick={() => navigate('/cashier/new-sale')}
+              onClick={() => navigate('/dashboard/cashier/new-sale')}
+              disabled={!canCreateSales}
               size="sm"
               className="gap-1 bg-gradient-to-r from-green-600 to-green-700"
             >
@@ -465,7 +468,8 @@ const loadDashboardData = async () => {
               <span className="hidden sm:inline">Refresh</span>
             </Button>
             <Button 
-              onClick={() => navigate('/cashier/new-sale')}
+              onClick={() => navigate('/dashboard/cashier/new-sale')}
+              disabled={!canCreateSales}
               className="gap-2 bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-sm sm:text-base"
             >
               <ShoppingCart className="h-4 w-4" />
@@ -728,6 +732,7 @@ const loadDashboardData = async () => {
                                     <TableCell className="text-right">
                                       <Button
                                         size="sm"
+                                        disabled={!canCreateSales}
                                         onClick={() => {
                                           navigate('/dashboard/cashier/new-sale')
                                         }}
@@ -875,7 +880,7 @@ const loadDashboardData = async () => {
                         <Button 
                           variant="outline" 
                           className="h-20 flex-col gap-2 hover:bg-green-50 hover:border-green-200 p-3"
-                          onClick={() => navigate('/cashier/sales')}
+                          onClick={() => navigate('/dashboard/cashier/sales')}
                         >
                           <div className="h-8 w-8 rounded-full bg-green-100 flex items-center justify-center">
                             <ShoppingCart className="h-4 w-4 text-green-600" />
@@ -995,7 +1000,8 @@ const loadDashboardData = async () => {
                                 <div className="font-semibold text-sm">{currency} {medicine.selling_price}</div>
                                 <Button
                                   size="sm"
-                                  onClick={() => navigate(`/cashier/new-sale`)}
+                                  disabled={!canCreateSales}
+                                  onClick={() => navigate('/dashboard/cashier/new-sale')}
                                   className="mt-2 text-xs h-7"
                                 >
                                   Sell

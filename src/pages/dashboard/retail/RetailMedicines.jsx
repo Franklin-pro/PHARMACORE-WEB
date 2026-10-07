@@ -52,8 +52,15 @@ import {
   DropdownMenuTrigger,
 } from '../../../components/ui/dropdown-menu';
 import { toast } from 'sonner';
+import { useAuth } from '../../../hooks/useAuth';
+import { hasPermission } from '../../../utils/permissions';
 
 const RetailMedicines = () => {
+  const { user } = useAuth();
+  const canAddMedicine = hasPermission(user, 'medicine.add') &&
+    hasPermission(user, 'inventory.receive');
+  const canEditMedicine = hasPermission(user, 'medicine.edit');
+  const canDeleteMedicine = hasPermission(user, 'medicine.delete');
   const { currency, resolveCurrencyFromApi } = useCurrency();
   const [medicines, setMedicines] = useState([]);
   const [filteredMedicines, setFilteredMedicines] = useState([]);
@@ -145,6 +152,7 @@ const RetailMedicines = () => {
   };
 
   const handleDelete = async () => {
+    if (!canDeleteMedicine) return;
     if (!selectedMedicine) return;
     
     setDeleting(true);
@@ -163,6 +171,7 @@ const RetailMedicines = () => {
   };
 
   const handleEdit = (medicine) => {
+    if (!canEditMedicine) return;
     setEditingMedicine(medicine);
     setShowForm(true);
   };
@@ -254,13 +263,15 @@ const RetailMedicines = () => {
               <RefreshCw className="h-4 w-4" />
               Refresh
             </Button>
-            <Button 
-              onClick={() => setShowForm(true)}
-              className="flex items-center gap-2 shadow-md shadow-primary/20"
-            >
-              <Plus className="h-4 w-4" />
-              Add New Medicine
-            </Button>
+            {canAddMedicine && (
+              <Button
+                onClick={() => setShowForm(true)}
+                className="flex items-center gap-2 shadow-md shadow-primary/20"
+              >
+                <Plus className="h-4 w-4" />
+                Add New Medicine
+              </Button>
+            )}
           </div>
         </div>
 
@@ -464,32 +475,36 @@ const RetailMedicines = () => {
                               </Badge>
                             </TableCell>
                             <TableCell className="text-right">
-                              <DropdownMenu>
+                              {(canEditMedicine || canDeleteMedicine) && <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                   <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
                                     <MoreVertical className="h-4 w-4" />
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end" className="w-48">
-                                  <DropdownMenuItem 
-                                    onClick={() => handleEdit(medicine)}
-                                    className="flex items-center gap-2 cursor-pointer"
-                                  >
-                                    <Edit className="h-4 w-4" />
-                                    Edit Medicine
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem 
-                                    onClick={() => {
-                                      setSelectedMedicine(medicine);
-                                      setShowDeleteDialog(true);
-                                    }}
-                                    className="flex items-center gap-2 text-red-600 cursor-pointer hover:text-red-700"
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                    Delete Medicine
-                                  </DropdownMenuItem>
+                                  {canEditMedicine && (
+                                    <DropdownMenuItem
+                                      onClick={() => handleEdit(medicine)}
+                                      className="flex items-center gap-2 cursor-pointer"
+                                    >
+                                      <Edit className="h-4 w-4" />
+                                      Edit Medicine
+                                    </DropdownMenuItem>
+                                  )}
+                                  {canDeleteMedicine && (
+                                    <DropdownMenuItem
+                                      onClick={() => {
+                                        setSelectedMedicine(medicine);
+                                        setShowDeleteDialog(true);
+                                      }}
+                                      className="flex items-center gap-2 text-red-600 cursor-pointer hover:text-red-700"
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                      Delete Medicine
+                                    </DropdownMenuItem>
+                                  )}
                                 </DropdownMenuContent>
-                              </DropdownMenu>
+                              </DropdownMenu>}
                             </TableCell>
                           </TableRow>
                         );
@@ -507,7 +522,7 @@ const RetailMedicines = () => {
                                 ? 'Try adjusting your search or filters' 
                                 : 'Start by adding your first medicine'}
                             </p>
-                            {!searchTerm && statusFilter === 'all' && (
+                            {!searchTerm && statusFilter === 'all' && canAddMedicine && (
                               <Button 
                                 onClick={() => setShowForm(true)}
                                 className="mt-2"
@@ -528,7 +543,7 @@ const RetailMedicines = () => {
         </Card>
 
         {/* Delete Confirmation Dialog */}
-        <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        {canDeleteMedicine && <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
           <DialogContent className="sm:max-w-[425px] rounded-xl">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-red-600">
@@ -568,10 +583,10 @@ const RetailMedicines = () => {
               </Button>
             </DialogFooter>
           </DialogContent>
-        </Dialog>
+        </Dialog>}
 
         {/* Medicine Form Modal */}
-        {showForm && (
+        {showForm && (canAddMedicine || canEditMedicine) && (
           <MedicineForm
             medicine={editingMedicine}
             onClose={handleFormClose}

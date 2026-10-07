@@ -84,7 +84,6 @@ export const UsersRolesPage = () => {
   const canAssignRoles = hasPermission(user, 'users.assign_role');
   const canManageUserPermissions = hasPermission(user, 'users.manage_permissions');
   const canManageRoles = hasPermission(user, 'roles.manage');
-  const isPreview = isOwnerPermissionPreview(user);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -253,11 +252,7 @@ export const UsersRolesPage = () => {
           </Button>
         </div>
 
-        {isPreview && (
-          <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
-            Development preview: OWNER UI permissions are enabled for testing. This does not grant backend authorization and is disabled in production.
-          </div>
-        )}
+
 
         {loadError && (
           <Card className="border-destructive/50">
