@@ -304,9 +304,9 @@ const RetailStockRequestsPage = () => {
         saleData?.totalAmount ??
         requestItems.reduce((sum, item) => sum + toNumber(item.subtotal || item.quantity * item.unitPrice), 0)
       );
-      const paymentOption = 'CREDIT';
-      const paidAmount = 0;
-      const dueAmount = totalAmount;
+      const paymentOption = 'FULL'; // Default to full payment for retail requests
+      const paidAmount = paymentOption === 'FULL' ? totalAmount : 0;
+      const dueAmount = Math.max(0, totalAmount - paidAmount);
 
       const requestPayload = {
         tenantId,
@@ -318,8 +318,8 @@ const RetailStockRequestsPage = () => {
         notes: saleData?.notes?.trim() || `Invoice: ${saleData?.invoice_number || ''}`.trim(),
         totalAmount,
         // total_amount: totalAmount,
-        declaredPaidAmount: 0,
-        declared_paid_amount: 0,
+        declaredPaidAmount: paidAmount,
+        declared_paid_amount: paidAmount,
         paidAmount,
         paid_amount: paidAmount,
         dueAmount,

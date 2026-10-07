@@ -71,7 +71,7 @@ import InsuranceRetail from './pages/dashboard/retail/InsuranceRetail';
 import LowStockRetail from './pages/dashboard/retail/LowStockRetail';
 import StockManagementPage from './pages/dashboard/storekeeper/StockManagementPage';
 import { UsersRolesPage } from './pages/dashboard/owner/UsersRolesPage';
-import { hasAnyPermission } from './utils/permissions';
+import { getRoutePermissions, hasAnyPermission } from './utils/permissions';
 
 const APP_TITLE = 'PHARMALINKR-SYSTEM';
 const ROUTE_TITLES = {
@@ -123,6 +123,7 @@ const ROUTE_TITLES = {
   '/dashboard/storekeeper/inventory': 'Inventory',
   '/dashboard/storekeeper/add-stock': 'Stock Management',
   '/dashboard/storekeeper/stock-management': 'Stock Management',
+  '/dashboard/owner/stock-management': 'Stock Management',
   '/dashboard/storekeeper/request': 'Pending Request',
   '/dashboard/storekeeper/stock-requests': 'Stock Requests',
   '/dashboard/storekeeper/retail-requests': 'Retail Requests',
@@ -200,12 +201,14 @@ const ProtectedRoute = ({ children, requiredRole }) => {
 
 const PermissionRoute = ({ children, permissions }) => {
   const user = useAuthStore((state) => state.user);
+  const location = useLocation();
+  const requiredPermissions = permissions || getRoutePermissions(location.pathname);
 
-  if (!hasAnyPermission(user, permissions)) {
+  if (requiredPermissions && !hasAnyPermission(user, requiredPermissions)) {
     return <Navigate to="/unauthorized" replace />;
   }
 
-  return children;
+  return children || <Outlet />;
 };
 
 // Unauthorized page
@@ -319,10 +322,18 @@ function App() {
           <Route path="support" element={<AdminSupport />} />
         </Route>
         
-        <Route path="/dashboard/owner" element={<ProtectedRoute requiredRole="OWNER" />}>
+        <Route path="/dashboard/owner" element={<ProtectedRoute requiredRole="OWNER"><PermissionRoute /></ProtectedRoute>}>
           <Route index element={<OwnerDashboard />} />
           <Route path="sales" element={<SalesPage />} />
           <Route path="inventory" element={<InventoryPage />} />
+          <Route
+            path="stock-management"
+            element={(
+              <PermissionRoute permissions={['inventory.receive', 'inventory.adjust', 'inventory.transfer', 'inventory.view_movements']}>
+                <StockManagementPage />
+              </PermissionRoute>
+            )}
+          />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="invoices" element={<Invoices />} />
           <Route path="retail-requests" element={<WholesaleStockRequestsPage />} />
@@ -344,7 +355,7 @@ function App() {
           <Route path="request" element={<OwnerPendingRequest />} />
         </Route>
         
-        <Route path="/dashboard/accountant" element={<ProtectedRoute requiredRole="ACCOUNTANT" />}>
+        <Route path="/dashboard/accountant" element={<ProtectedRoute requiredRole="ACCOUNTANT"><PermissionRoute /></ProtectedRoute>}>
           <Route index element={<AccountantDashboard />} />
           <Route path="sales" element={<AccountantSalesPage />} />
           <Route path="reports" element={<AccountantReportsPage />} />
@@ -357,7 +368,7 @@ function App() {
           <Route path="accountant-request" element={<Navigate to="/dashboard/accountant/request" replace />} />
         </Route>
         
-        <Route path="/dashboard/cashier" element={<ProtectedRoute requiredRole="CASHIER" />}>
+        <Route path="/dashboard/cashier" element={<ProtectedRoute requiredRole="CASHIER"><PermissionRoute /></ProtectedRoute>}>
           <Route index element={<CashierDashboard />} />
           <Route path="new-sale" element={<NewSalePage />} />
           <Route path="sales" element={<SalesListPage />} />
@@ -365,18 +376,67 @@ function App() {
           <Route path="inventory" element={<CashierInventoryPage />} />
         </Route>
         
-        <Route path="/dashboard/storekeeper" element={<ProtectedRoute requiredRole="STORE_KEEPER" />}>
-          <Route index element={<StoreKeeperDashboard />} />
-          <Route path="inventory" element={<StoreKeeperInventoryPage />} />
-          <Route path="stock-management" element={<StockManagementPage />} />
+        <Route path="/dashboard/storekeeper" element={<ProtectedRoute requiredRole="STORE_KEEPER"><PermissionRoute /></ProtectedRoute>}>
+          <Route
+            index
+            element={(
+              <PermissionRoute permissions={['inventory.view', 'reports.expiry', 'orders.view', 'sales.view']}>
+                <StoreKeeperDashboard />
+              </PermissionRoute>
+            )}
+          />
+          <Route
+            path="inventory"
+            element={(
+              <PermissionRoute permissions={['inventory.view', 'medicine.add', 'medicine.import']}>
+                <StoreKeeperInventoryPage />
+              </PermissionRoute>
+            )}
+          />
+          <Route
+            path="stock-management"
+            element={(
+              <PermissionRoute permissions={['inventory.receive', 'inventory.adjust', 'inventory.transfer', 'inventory.view_movements']}>
+                <StockManagementPage />
+              </PermissionRoute>
+            )}
+          />
           <Route path="add-stock" element={<Navigate to="/dashboard/storekeeper/stock-management" replace />} />
-          <Route path="request" element={<PendingRequest />} />
-          <Route path="stock-requests" element={<WholesaleStockRequestsPage />} />
-          <Route path="retail-requests" element={<WholesaleStockRequestsPage />} />
-          <Route path="expiry" element={<ExpiryAlertsPage />} />
+          <Route
+            path="request"
+            element={(
+              <PermissionRoute permissions={['sales.view']}>
+                <PendingRequest />
+              </PermissionRoute>
+            )}
+          />
+          <Route
+            path="stock-requests"
+            element={(
+              <PermissionRoute permissions={['orders.view']}>
+                <WholesaleStockRequestsPage />
+              </PermissionRoute>
+            )}
+          />
+          <Route
+            path="retail-requests"
+            element={(
+              <PermissionRoute permissions={['orders.view']}>
+                <WholesaleStockRequestsPage />
+              </PermissionRoute>
+            )}
+          />
+          <Route
+            path="expiry"
+            element={(
+              <PermissionRoute permissions={['reports.expiry']}>
+                <ExpiryAlertsPage />
+              </PermissionRoute>
+            )}
+          />
         </Route>
         
-        <Route path="/dashboard/pharmacist" element={<ProtectedRoute requiredRole="PHARMACIST" />}>
+        <Route path="/dashboard/pharmacist" element={<ProtectedRoute requiredRole="PHARMACIST"><PermissionRoute /></ProtectedRoute>}>
           <Route index element={<PharmacistDashboard />} />
           <Route path="history" element={<HistoryPage />} />
           <Route path="partial" element={<PartialPayments />} />
@@ -387,7 +447,7 @@ function App() {
           <Route path="approvals" element={<Navigate to="/dashboard/pharmacist" replace />} />
         </Route>
 
-        <Route path="/dashboard/retail" element={<ProtectedRoute requiredRole="PHARMACIST" />}>
+        <Route path="/dashboard/retail" element={<ProtectedRoute requiredRole="PHARMACIST"><PermissionRoute /></ProtectedRoute>}>
           <Route index element={<RetailDashboard />} />
           <Route path="medicines" element={<RetailMedicines />} />
           <Route path="sales" element={<RetailSales />} />
