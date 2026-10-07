@@ -194,10 +194,10 @@ const HeroImage = () => {
 /* ─── About Section ──────────────────────────────────────────────── */
 const AboutSection = () => {
   const stats = [
-    { label: 'Active Pharmacies', value: '500+', icon: Users, color: 'text-blue-600', bg: 'bg-blue-50' },
-    { label: 'Countries Served', value: '8', icon: Globe, color: 'text-green-600', bg: 'bg-green-50' },
+    { label: 'Active Pharmacies', value: '2+', icon: Users, color: 'text-blue-600', bg: 'bg-blue-50' },
+    { label: 'Countries Served', value: '1', icon: Globe, color: 'text-green-600', bg: 'bg-green-50' },
     { label: 'Customer Satisfaction', value: '98%', icon: Heart, color: 'text-red-600', bg: 'bg-red-50' },
-    { label: 'Years of Excellence', value: '5+', icon: Award, color: 'text-yellow-600', bg: 'bg-yellow-50' },
+    { label: 'Years of Excellence', value: '1+', icon: Award, color: 'text-yellow-600', bg: 'bg-yellow-50' },
   ];
 
   const values = [
@@ -534,52 +534,53 @@ const TestimonialsSection = () => {
   ];
 
   return (
-    <section className="py-20 bg-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <FadeUp className="text-center max-w-3xl mx-auto mb-12">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#2ba044]/10 border border-[#2ba044]/20 mb-4">
-            <Star className="w-4 h-4 text-[#2ba044]" />
-            <span className="text-sm font-medium text-[#2ba044]">Testimonials</span>
-          </div>
-          <h2 className="text-3xl lg:text-4xl font-bold text-gray-900 mb-4">
-            Trusted by Pharmacy Professionals
-          </h2>
-          <p className="text-lg text-gray-600">
-            See what our customers have to say about their experience with PharmaLinkr
-          </p>
-        </FadeUp>
+    <></>
+    // <section className="py-20 bg-white">
+    //   <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    //     <FadeUp className="text-center max-w-3xl mx-auto mb-12">
+    //       <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#2ba044]/10 border border-[#2ba044]/20 mb-4">
+    //         <Star className="w-4 h-4 text-[#2ba044]" />
+    //         <span className="text-sm font-medium text-[#2ba044]">Testimonials</span>
+    //       </div>
+    //       <h2 className="text-3xl lg:text-4xl font-bold text-gray-900 mb-4">
+    //         Trusted by Pharmacy Professionals
+    //       </h2>
+    //       <p className="text-lg text-gray-600">
+    //         See what our customers have to say about their experience with PharmaLinkr
+    //       </p>
+    //     </FadeUp>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {testimonials.map((testimonial, index) => (
-            <FadeUp key={index} delay={index * 120}>
-              <div className="bg-gradient-to-br from-gray-50 to-white rounded-xl p-6 shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group h-full flex flex-col">
-                <div className="flex gap-1 mb-4">
-                  {[...Array(testimonial.rating)].map((_, i) => (
-                    <Star
-                      key={i}
-                      className="w-4 h-4 fill-yellow-400 text-yellow-400 group-hover:scale-110 transition-transform duration-200"
-                      style={{ transitionDelay: `${i * 30}ms` }}
-                    />
-                  ))}
-                </div>
-                <p className="text-gray-700 leading-relaxed mb-6 italic flex-1">"{testimonial.content}"</p>
-                <div className="flex items-center gap-3">
-                  <img
-                    src={testimonial.image}
-                    alt={testimonial.name}
-                    className="w-12 h-12 rounded-full object-cover ring-2 ring-transparent group-hover:ring-[#2ba044]/30 transition-all duration-300"
-                  />
-                  <div>
-                    <p className="font-semibold text-gray-900">{testimonial.name}</p>
-                    <p className="text-sm text-gray-500">{testimonial.role}</p>
-                  </div>
-                </div>
-              </div>
-            </FadeUp>
-          ))}
-        </div>
-      </div>
-    </section>
+    //     <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+    //       {testimonials.map((testimonial, index) => (
+    //         <FadeUp key={index} delay={index * 120}>
+    //           <div className="bg-gradient-to-br from-gray-50 to-white rounded-xl p-6 shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group h-full flex flex-col">
+    //             <div className="flex gap-1 mb-4">
+    //               {[...Array(testimonial.rating)].map((_, i) => (
+    //                 <Star
+    //                   key={i}
+    //                   className="w-4 h-4 fill-yellow-400 text-yellow-400 group-hover:scale-110 transition-transform duration-200"
+    //                   style={{ transitionDelay: `${i * 30}ms` }}
+    //                 />
+    //               ))}
+    //             </div>
+    //             <p className="text-gray-700 leading-relaxed mb-6 italic flex-1">"{testimonial.content}"</p>
+    //             <div className="flex items-center gap-3">
+    //               <img
+    //                 src={testimonial.image}
+    //                 alt={testimonial.name}
+    //                 className="w-12 h-12 rounded-full object-cover ring-2 ring-transparent group-hover:ring-[#2ba044]/30 transition-all duration-300"
+    //               />
+    //               <div>
+    //                 <p className="font-semibold text-gray-900">{testimonial.name}</p>
+    //                 <p className="text-sm text-gray-500">{testimonial.role}</p>
+    //               </div>
+    //             </div>
+    //           </div>
+    //         </FadeUp>
+    //       ))}
+    //     </div>
+    //   </div>
+    // </section>
   );
 };
 
@@ -651,13 +652,13 @@ function Homepage() {
                   Start Free Trial
                   <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </button>
-                <button
+                {/* <button
                   onClick={() => navigate('/demo')}
                   className="group px-6 py-3 bg-white border-2 border-gray-200 text-gray-700 rounded-xl font-semibold hover:border-[#2ba044] hover:text-[#2ba044] transition-all duration-200 flex items-center justify-center gap-2"
                 >
                   <Play className="w-4 h-4 group-hover:scale-110 transition-transform" />
                   Watch Demo
-                </button>
+                </button> */}
               </div>
             </div>
 
