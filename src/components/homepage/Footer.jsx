@@ -21,7 +21,7 @@ function Footer() {
               <ul className="space-y-2 text-sm text-gray-400">
                 <li><a href="/features" className="hover:text-white transition-colors duration-200">Features</a></li>
                 {/* <li><a href="/pricing" className="hover:text-white transition-colors duration-200">Pricing</a></li> */}
-                <li><a href="/demo" className="hover:text-white transition-colors duration-200">Demo</a></li>
+                {/* <li><a href="/demo" className="hover:text-white transition-colors duration-200">Demo</a></li> */}
               </ul>
             </div>
             <div>

@@ -166,7 +166,7 @@ export default function Solutions() {
 
           {/* Hero stat strip */}
           <div style={{ ...fadeIn(340), display: 'flex', justifyContent: 'center', gap: 40, marginTop: 48, flexWrap: 'wrap' }}>
-            {[['500+', 'Pharmacies'], ['85%', 'Less expired stock'], ['60hrs', 'Saved monthly']].map(([v, l]) => (
+            {[['2+', 'Pharmacies'], ['98%', 'Less expired stock'], ['60hrs', 'Saved monthly']].map(([v, l]) => (
               <div key={l} style={{ textAlign: 'center' }}>
                 <div style={{ fontSize: 28, fontWeight: 700, color: '#2ba044' }}>{v}</div>
                 <div style={{ fontSize: 13, color: '#6b7280' }}>{l}</div>
