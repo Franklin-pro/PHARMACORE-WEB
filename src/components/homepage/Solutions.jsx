@@ -147,7 +147,7 @@ export default function Solutions() {
         </div>
 
         <div className="max-w-4xl mx-auto px-6 text-center relative">
-          <div style={fadeIn(0), { background: 'rgba(43,160,68,0.08)', borderColor: 'rgba(43,160,68,0.25)', color: '#2ba044' }} className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border mb-6 text-sm font-medium">
+          <div style={{ ...fadeIn(0), background: 'rgba(43,160,68,0.08)', borderColor: 'rgba(43,160,68,0.25)', color: '#2ba044' }} className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border mb-6 text-sm font-medium">
             <Building2 className="w-4 h-4" />
             Solutions that work
           </div>

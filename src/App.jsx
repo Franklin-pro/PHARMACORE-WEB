@@ -1,77 +1,82 @@
 // src/App.jsx
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import useAuthStore from './store/auth.store';
-import { Login } from './pages/Login';
-import { Register } from './pages/Register';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { Button } from './components/ui/button';
-
-import { OwnerDashboard } from './pages/dashboard/owner/OwnerDashboard';
-import { SalesPage } from './pages/dashboard/owner/SalesPage';
-import { InventoryPage } from './pages/dashboard/owner/InventoryPage';
-import { ReportsPage } from './pages/dashboard/owner/ReportsPage';
-import { UsersPage } from './pages/dashboard/owner/UsersPage';
-
-import { SettingsPage } from './pages/dashboard/owner/SettingsPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { AdminDashboard } from './pages/dashboard/admin/AdminDashboard';
-import TenantsPage from './pages/dashboard/admin/TenantsPage';
-import SubscriptionsPage from './pages/dashboard/admin/SubscriptionsPage';
-import PlansPage from './pages/dashboard/admin/PlansPage';
-import AuditLogsPage from './pages/dashboard/admin/AuditLogsPage';
-import { AccountantDashboard, SalesPage as AccountantSalesPage, ReportsPage as AccountantReportsPage, AnalyticsPage, ExpensesPage } from './pages/dashboard/accountant';
-import { CashierDashboard } from './pages/dashboard/cashier/CashierDashboard';
-import { NewSalePage } from './pages/dashboard/cashier/NewSalePage';
-import { SalesListPage } from './pages/dashboard/cashier/SalesListPage';
-import { StoreKeeperDashboard } from './pages/dashboard/storekeeper/StoreKeeperDashboard';
-import { StoreKeeperInventoryPage } from './pages/dashboard/storekeeper/StoreKeeperInventoryPage';
-import { ExpiryAlertsPage } from './pages/dashboard/storekeeper/ExpiryAlertsPage';
-import { PharmacistDashboard, HistoryPage, InvoicesPage } from './pages/dashboard/pharmacist';
-import { ChangePassword } from './pages/ChangePassword';
 import { Toaster } from './components/ui/sonner';
-import PricingPage from './pages/PricingPage';
 import { useSubscriptionInitialization } from './hooks/useSubscriptionInit';
 import { SubscriptionStatusGuard } from './components/ui/SubscriptionStatusGuard';
 import { UpgradeModal } from './components/ui/UpgradeModal';
-import Invoices from './pages/dashboard/owner/Invoices';
-import AccountantInvoices from './pages/dashboard/accountant/Invoices';
-import History from './pages/dashboard/accountant/History';
-import HistoryCashier from './pages/dashboard/cashier/History';
-import ForgotPassword from './pages/ForgotPassword';
-import RetailDashboard from './pages/dashboard/retail/RetailDashboard';
-import RetailMedicines from './pages/dashboard/retail/RetailMedicines';
-import RetailSales from './pages/dashboard/retail/RetailSales';
-import RetailStock from './pages/dashboard/retail/RetailStock';
-import RetailExpenses from './pages/dashboard/retail/RetailExpenses';
-import RetailReports from './pages/dashboard/retail/RetailReports';
-import RetailStockRequestsPage from './pages/dashboard/retail/RetailStockRequestsPage';
-import Users from './pages/dashboard/admin/Users';
-import CashierInventoryPage from './pages/dashboard/cashier/Inventory';
-import PendingRequest from './pages/dashboard/storekeeper/PendingRequest';
-import WholesaleStockRequestsPage from './pages/dashboard/storekeeper/WholesaleStockRequestsPage';
-import NotificationsPage from './pages/NotificationsPage';
-import { OwnerSubscriptionPage } from './pages/dashboard/owner/SubscriptionPage';
-import { PartialPayments } from './pages/dashboard/pharmacist/PartialPayments';
 import useSubscriptionStore from './store/subscription.store';
-import SupportCenter from './pages/dashboard/owner/SupportCenter';
-import AdminSupport from './pages/dashboard/admin/AdminSupport';
-import UserPageAdmin from './pages/dashboard/admin/Users';
-import OwnerPendingRequest from './pages/dashboard/owner/InternalRequest';
-import AccountantPendingRequest from './pages/dashboard/accountant/InternalRequest';
-import PharmacistPendingRequest from './pages/dashboard/pharmacist/InternalRequest';
-import Support from './pages/Support';
-import Home from './pages/Home';
-import Solutions from './components/homepage/Solutions';
-import Demo from './components/homepage/Demo';
-import About from './components/homepage/About';
-import Contacts from './components/homepage/Contacts';
-import Features from './components/homepage/Features';
-import InsuranceRetail from './pages/dashboard/retail/InsuranceRetail';
-import LowStockRetail from './pages/dashboard/retail/LowStockRetail';
-import StockManagementPage from './pages/dashboard/storekeeper/StockManagementPage';
-import { UsersRolesPage } from './pages/dashboard/owner/UsersRolesPage';
 import { getRoutePermissions, hasAnyPermission } from './utils/permissions';
+
+const lazyNamed = (loadPage, exportName) => lazy(() => loadPage().then((page) => ({ default: page[exportName] })));
+
+const Login = lazyNamed(() => import('./pages/Login'), 'Login');
+const Register = lazyNamed(() => import('./pages/Register'), 'Register');
+const OwnerDashboard = lazyNamed(() => import('./pages/dashboard/owner/OwnerDashboard'), 'OwnerDashboard');
+const SalesPage = lazyNamed(() => import('./pages/dashboard/owner/SalesPage'), 'SalesPage');
+const InventoryPage = lazyNamed(() => import('./pages/dashboard/owner/InventoryPage'), 'InventoryPage');
+const ReportsPage = lazyNamed(() => import('./pages/dashboard/owner/ReportsPage'), 'ReportsPage');
+const UsersPage = lazyNamed(() => import('./pages/dashboard/owner/UsersPage'), 'UsersPage');
+const SettingsPage = lazyNamed(() => import('./pages/dashboard/owner/SettingsPage'), 'SettingsPage');
+const ProfilePage = lazyNamed(() => import('./pages/ProfilePage'), 'ProfilePage');
+const AdminDashboard = lazyNamed(() => import('./pages/dashboard/admin/AdminDashboard'), 'AdminDashboard');
+const TenantsPage = lazy(() => import('./pages/dashboard/admin/TenantsPage'));
+const SubscriptionsPage = lazy(() => import('./pages/dashboard/admin/SubscriptionsPage'));
+const PlansPage = lazy(() => import('./pages/dashboard/admin/PlansPage'));
+const AuditLogsPage = lazy(() => import('./pages/dashboard/admin/AuditLogsPage'));
+const AccountantDashboard = lazyNamed(() => import('./pages/dashboard/accountant'), 'AccountantDashboard');
+const AccountantSalesPage = lazyNamed(() => import('./pages/dashboard/accountant'), 'SalesPage');
+const AccountantReportsPage = lazyNamed(() => import('./pages/dashboard/accountant'), 'ReportsPage');
+const AnalyticsPage = lazyNamed(() => import('./pages/dashboard/accountant'), 'AnalyticsPage');
+const ExpensesPage = lazyNamed(() => import('./pages/dashboard/accountant'), 'ExpensesPage');
+const CashierDashboard = lazyNamed(() => import('./pages/dashboard/cashier/CashierDashboard'), 'CashierDashboard');
+const NewSalePage = lazyNamed(() => import('./pages/dashboard/cashier/NewSalePage'), 'NewSalePage');
+const SalesListPage = lazyNamed(() => import('./pages/dashboard/cashier/SalesListPage'), 'SalesListPage');
+const StoreKeeperDashboard = lazyNamed(() => import('./pages/dashboard/storekeeper/StoreKeeperDashboard'), 'StoreKeeperDashboard');
+const StoreKeeperInventoryPage = lazyNamed(() => import('./pages/dashboard/storekeeper/StoreKeeperInventoryPage'), 'StoreKeeperInventoryPage');
+const ExpiryAlertsPage = lazyNamed(() => import('./pages/dashboard/storekeeper/ExpiryAlertsPage'), 'ExpiryAlertsPage');
+const PharmacistDashboard = lazyNamed(() => import('./pages/dashboard/pharmacist'), 'PharmacistDashboard');
+const HistoryPage = lazyNamed(() => import('./pages/dashboard/pharmacist'), 'HistoryPage');
+const InvoicesPage = lazyNamed(() => import('./pages/dashboard/pharmacist'), 'InvoicesPage');
+const ChangePassword = lazyNamed(() => import('./pages/ChangePassword'), 'ChangePassword');
+const Invoices = lazy(() => import('./pages/dashboard/owner/Invoices'));
+const AccountantInvoices = lazy(() => import('./pages/dashboard/accountant/Invoices'));
+const History = lazy(() => import('./pages/dashboard/accountant/History'));
+const HistoryCashier = lazy(() => import('./pages/dashboard/cashier/History'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const RetailDashboard = lazy(() => import('./pages/dashboard/retail/RetailDashboard'));
+const RetailMedicines = lazy(() => import('./pages/dashboard/retail/RetailMedicines'));
+const RetailSales = lazy(() => import('./pages/dashboard/retail/RetailSales'));
+const RetailStock = lazy(() => import('./pages/dashboard/retail/RetailStock'));
+const RetailExpenses = lazy(() => import('./pages/dashboard/retail/RetailExpenses'));
+const RetailReports = lazy(() => import('./pages/dashboard/retail/RetailReports'));
+const RetailStockRequestsPage = lazy(() => import('./pages/dashboard/retail/RetailStockRequestsPage'));
+const UserPageAdmin = lazy(() => import('./pages/dashboard/admin/Users'));
+const CashierInventoryPage = lazy(() => import('./pages/dashboard/cashier/Inventory'));
+const PendingRequest = lazy(() => import('./pages/dashboard/storekeeper/PendingRequest'));
+const WholesaleStockRequestsPage = lazy(() => import('./pages/dashboard/storekeeper/WholesaleStockRequestsPage'));
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
+const OwnerSubscriptionPage = lazyNamed(() => import('./pages/dashboard/owner/SubscriptionPage'), 'OwnerSubscriptionPage');
+const PartialPayments = lazyNamed(() => import('./pages/dashboard/pharmacist/PartialPayments'), 'PartialPayments');
+const SupportCenter = lazy(() => import('./pages/dashboard/owner/SupportCenter'));
+const AdminSupport = lazy(() => import('./pages/dashboard/admin/AdminSupport'));
+const OwnerPendingRequest = lazy(() => import('./pages/dashboard/owner/InternalRequest'));
+const AccountantPendingRequest = lazy(() => import('./pages/dashboard/accountant/InternalRequest'));
+const PharmacistPendingRequest = lazy(() => import('./pages/dashboard/pharmacist/InternalRequest'));
+const Support = lazy(() => import('./pages/Support'));
+const Home = lazy(() => import('./pages/Home'));
+const Solutions = lazy(() => import('./components/homepage/Solutions'));
+const Demo = lazy(() => import('./components/homepage/Demo'));
+const About = lazy(() => import('./components/homepage/About'));
+const Contacts = lazy(() => import('./components/homepage/Contacts'));
+const Features = lazy(() => import('./components/homepage/Features'));
+const InsuranceRetail = lazy(() => import('./pages/dashboard/retail/InsuranceRetail'));
+const LowStockRetail = lazy(() => import('./pages/dashboard/retail/LowStockRetail'));
+const StockManagementPage = lazy(() => import('./pages/dashboard/storekeeper/StockManagementPage'));
+const UsersRolesPage = lazyNamed(() => import('./pages/dashboard/owner/UsersRolesPage'), 'UsersRolesPage');
 
 const APP_TITLE = 'PHARMALINKR-SYSTEM';
 const ROUTE_TITLES = {
@@ -288,6 +293,7 @@ function App() {
         ctaText="Upgrade Plan"
         closeText="Go to Dashboard"
       />
+      <Suspense fallback={<LoadingSpinner />}>
       <Routes>
         {/* Public routes */}
 
@@ -464,6 +470,7 @@ function App() {
         {/* 404 route */}
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
+      </Suspense>
     </Router>
   );
 }
