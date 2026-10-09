@@ -6,10 +6,11 @@ import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { Checkbox } from '../../../components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '../../../components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '../../../components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table';
 import { Badge } from '../../../components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../components/ui/tabs';
+import { Switch } from '../../../components/ui/switch';
 import {
   Settings,
   Bell,
@@ -23,6 +24,8 @@ import {
   Eye,
   EyeOff,
   UserPlus,
+  Pencil,
+  Trash2,
   Shield,
   AlertTriangle,
   Phone,
@@ -50,6 +53,11 @@ export const SettingsPage = () => {
   const [tenantUsers, setTenantUsers] = useState([]);
   const [showCreateTenant, setShowCreateTenant] = useState(false);
   const [showCreateUser, setShowCreateUser] = useState(false);
+  const [editingTenantUser, setEditingTenantUser] = useState(null);
+  const [userToDelete, setUserToDelete] = useState(null);
+  const [savingTenantUser, setSavingTenantUser] = useState(false);
+  const [deletingTenantUser, setDeletingTenantUser] = useState(false);
+  const [updatingTenantUserStatus, setUpdatingTenantUserStatus] = useState({});
   const [showPassword, setShowPassword] = useState({});
   const [newUserCredentials, setNewUserCredentials] = useState(null);
   
@@ -74,6 +82,14 @@ export const SettingsPage = () => {
   });
 
   const [newUser, setNewUser] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    role: 'CASHIER',
+    department: 'RETAIL'
+  });
+
+  const [editedUser, setEditedUser] = useState({
     name: '',
     email: '',
     phone: '',
@@ -176,16 +192,17 @@ export const SettingsPage = () => {
         id: user.id,
         name: user.name,
         email: user.email,
+        phone: user.phone || user.phone_number || '',
         role: user.role,
         department:
           user.department ||
           user.department_type ||
           user.departmentType ||
           user.pharmacyType ||
-          '-',
-        isActive: user.isActive,
-        mustChangePassword: user.mustChangePassword,
-        createdAt: user.createdAt
+          'RETAIL',
+        isActive: user.isActive ?? user.is_active ?? false,
+        mustChangePassword: user.mustChangePassword ?? user.must_change_password,
+        createdAt: user.createdAt || user.created_at
       }));
       setTenantUsers(users);
     }
@@ -371,7 +388,7 @@ useEffect(() => {
           email: response.data?.email || response.email,
           temporaryPassword: response.temporaryPassword || response.data?.temporaryPassword
         };
-        
+
         setNewUserCredentials(credentials);
         toast.success('User created successfully');
         setNewUser({ name: '', email: '', phone: '', role: 'CASHIER', department: 'RETAIL' });
@@ -383,6 +400,74 @@ useEffect(() => {
       toast.error(error.response?.data?.error || 'Failed to create user');
     } finally {
       setLoading(prev => ({ ...prev, createUser: false }));
+    }
+  };
+
+  const handleEditTenantUser = (tenantUser) => {
+    setEditingTenantUser(tenantUser);
+    setEditedUser({
+      name: tenantUser.name || '',
+      email: tenantUser.email || '',
+      phone: tenantUser.phone || '',
+      role: tenantUser.role || 'CASHIER',
+      department: tenantUser.department === 'WHOLESALE' ? 'WHOLESALE' : 'RETAIL'
+    });
+  };
+
+  const handleUpdateTenantUser = async (e) => {
+    e.preventDefault();
+    if (!editingTenantUser || !selectedTenant?.id) return;
+
+    setSavingTenantUser(true);
+    try {
+      await ownerService.updateUser(editingTenantUser.id, {
+        ...editedUser,
+        department_type: editedUser.department,
+        pharmacyType: editedUser.department,
+        tenantId: selectedTenant.id
+      });
+      toast.success('User updated successfully');
+      setEditingTenantUser(null);
+      await loadSettingsOverview();
+    } catch (error) {
+      console.error('Failed to update user:', error);
+      toast.error(error.response?.data?.error || error.response?.data?.detail || 'Failed to update user');
+    } finally {
+      setSavingTenantUser(false);
+    }
+  };
+
+  const handleDeleteTenantUser = async () => {
+    if (!userToDelete) return;
+
+    setDeletingTenantUser(true);
+    try {
+      await ownerService.deleteUser(userToDelete.id);
+      toast.success('User deleted successfully');
+      setUserToDelete(null);
+      await loadSettingsOverview();
+    } catch (error) {
+      console.error('Failed to delete user:', error);
+      toast.error(error.response?.data?.error || error.response?.data?.detail || 'Failed to delete user');
+    } finally {
+      setDeletingTenantUser(false);
+    }
+  };
+
+  const handleTenantUserStatusChange = async (tenantUser, isActive) => {
+    setUpdatingTenantUserStatus((current) => ({ ...current, [tenantUser.id]: true }));
+    try {
+      await ownerService.updateUser(tenantUser.id, { is_active: isActive });
+      setTenantUsers((currentUsers) => currentUsers.map((user) => (
+        user.id === tenantUser.id ? { ...user, isActive } : user
+      )));
+      toast.success(`User ${isActive ? 'activated' : 'deactivated'} successfully`);
+      await loadSettingsOverview();
+    } catch (error) {
+      console.error('Failed to update user status:', error);
+      toast.error(error.response?.data?.error || error.response?.data?.detail || 'Failed to update user status');
+    } finally {
+      setUpdatingTenantUserStatus((current) => ({ ...current, [tenantUser.id]: false }));
     }
   };
 
@@ -1085,6 +1170,7 @@ useEffect(() => {
                               <TableHead>Role</TableHead>
                               <TableHead>Status</TableHead>
                               <TableHead>Joined</TableHead>
+                              <TableHead className="text-right">Actions</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
@@ -1105,20 +1191,54 @@ useEffect(() => {
                                 </TableCell>
                               
                                 <TableCell>
-                                  {user.mustChangePassword ? (
-                                    <Badge variant="destructive">Reset Required</Badge>
-                                  ) : user.isActive ? (
-                                    <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
-                                      Active
-                                    </Badge>
-                                  ) : (
-                                    <Badge variant="outline" className="bg-gray-50 text-gray-700 border-gray-200">
-                                      Inactive
-                                    </Badge>
-                                  )}
+                                  <div className="flex items-center gap-3">
+                                    <Switch
+                                      checked={Boolean(user.isActive)}
+                                      onCheckedChange={(checked) => handleTenantUserStatusChange(user, checked)}
+                                      disabled={Boolean(updatingTenantUserStatus[user.id])}
+                                      aria-label={`${user.isActive ? 'Deactivate' : 'Activate'} ${user.name}`}
+                                    />
+                                    <div className="flex flex-wrap items-center gap-1">
+                                      <Badge
+                                        variant="outline"
+                                        className={user.isActive
+                                          ? 'bg-green-50 text-green-700 border-green-200'
+                                          : 'bg-gray-50 text-gray-700 border-gray-200'}
+                                      >
+                                        {user.isActive ? 'Active' : 'Inactive'}
+                                      </Badge>
+                                      {user.mustChangePassword && (
+                                        <Badge variant="destructive">Reset Required</Badge>
+                                      )}
+                                    </div>
+                                  </div>
                                 </TableCell>
                                 <TableCell>
                                   {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : 'N/A'}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                  <div className="flex justify-end gap-1">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      aria-label={`Edit ${user.name}`}
+                                      title="Edit user"
+                                      onClick={() => handleEditTenantUser(user)}
+                                    >
+                                      <Pencil className="h-4 w-4" />
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      aria-label={`Delete ${user.name}`}
+                                      title="Delete user"
+                                      onClick={() => setUserToDelete(user)}
+                                    >
+                                      <Trash2 className="h-4 w-4 text-destructive" />
+                                    </Button>
+                                  </div>
                                 </TableCell>
                               </TableRow>
                             ))}
@@ -1128,6 +1248,131 @@ useEffect(() => {
                     )}
                   </CardContent>
                 </Card>
+
+                <Dialog
+                  open={Boolean(editingTenantUser)}
+                  onOpenChange={(open) => {
+                    if (!open && !savingTenantUser) setEditingTenantUser(null);
+                  }}
+                >
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Edit User</DialogTitle>
+                    </DialogHeader>
+                    <form onSubmit={handleUpdateTenantUser} className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-user-name">Full Name *</Label>
+                        <Input
+                          id="edit-user-name"
+                          value={editedUser.name}
+                          onChange={(e) => setEditedUser({ ...editedUser, name: e.target.value })}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-user-email">Email Address *</Label>
+                        <Input
+                          id="edit-user-email"
+                          type="email"
+                          value={editedUser.email}
+                          onChange={(e) => setEditedUser({ ...editedUser, email: e.target.value })}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-user-phone">Phone Number</Label>
+                        <Input
+                          id="edit-user-phone"
+                          type="tel"
+                          value={editedUser.phone}
+                          onChange={(e) => setEditedUser({ ...editedUser, phone: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-user-role">Role *</Label>
+                        <Select
+                          value={editedUser.role}
+                          onValueChange={(value) => setEditedUser({ ...editedUser, role: value })}
+                        >
+                          <SelectTrigger id="edit-user-role">
+                            <SelectValue placeholder="Select role" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="OWNER">Owner</SelectItem>
+                            <SelectItem value="PHARMACIST">Pharmacist</SelectItem>
+                            <SelectItem value="CASHIER">Cashier</SelectItem>
+                            <SelectItem value="ACCOUNTANT">Accountant</SelectItem>
+                            <SelectItem value="STORE_KEEPER">Store Keeper</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="edit-user-department">Department *</Label>
+                        <Select
+                          value={editedUser.department}
+                          onValueChange={(value) => setEditedUser({ ...editedUser, department: value })}
+                        >
+                          <SelectTrigger id="edit-user-department">
+                            <SelectValue placeholder="Select department" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="WHOLESALE">Wholesale (Main Warehouse)</SelectItem>
+                            <SelectItem value="RETAIL">Retail (Branch Store)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <DialogFooter>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setEditingTenantUser(null)}
+                          disabled={savingTenantUser}
+                        >
+                          Cancel
+                        </Button>
+                        <Button type="submit" disabled={savingTenantUser}>
+                          {savingTenantUser && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                          {savingTenantUser ? 'Saving...' : 'Save Changes'}
+                        </Button>
+                      </DialogFooter>
+                    </form>
+                  </DialogContent>
+                </Dialog>
+
+                <Dialog
+                  open={Boolean(userToDelete)}
+                  onOpenChange={(open) => {
+                    if (!open && !deletingTenantUser) setUserToDelete(null);
+                  }}
+                >
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Delete User</DialogTitle>
+                      <DialogDescription>
+                        Are you sure you want to delete {userToDelete?.name}? This action cannot be undone.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setUserToDelete(null)}
+                        disabled={deletingTenantUser}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        onClick={handleDeleteTenantUser}
+                        disabled={deletingTenantUser}
+                      >
+                        {deletingTenantUser && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {deletingTenantUser ? 'Deleting...' : 'Delete User'}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
 
                 {/* New User Credentials Display */}
                 {newUserCredentials && (

@@ -23,6 +23,11 @@ export const ownerService = {
     return response.data;
   },
 
+  deleteUser: async (userId) => {
+    const response = await api.delete(`/owner/users/${userId}/`);
+    return response.data;
+  },
+
   updateUserStatus: async (userId, statusData) => {
     const response = await api.put(`/owner/users/${userId}/status/`, statusData);
     return response.data;
@@ -260,4 +265,3 @@ updateNotificationSettings: async (settingsData) => {
   },
 
 };
-
