@@ -71,6 +71,7 @@ import {
   getBatchExpiryStatus,
   getBatchQuantity,
   getMedicineBatches,
+  getMedicineTotalQuantity,
   sortBatchesByFefo,
 } from '../../../utils/inventoryBatches';
 import { hasPermission } from '../../../utils/permissions';
@@ -280,7 +281,7 @@ export const StockManagementPanel = ({ inventory, onInventoryRefresh }) => {
       medicines.map((medicine) => {
         const medBatches = getMedicineBatches(medicine);
         const ordered = sortBatchesByFefo(medBatches);
-        const totalQty = medBatches.reduce((sum, b) => sum + getBatchQuantity(b), 0);
+        const totalQty = getMedicineTotalQuantity(medicine);
         const stockValue = medBatches.reduce(
           (sum, b) => sum + getBatchQuantity(b) * costOf(b),
           0
@@ -795,7 +796,7 @@ export const StockManagementPanel = ({ inventory, onInventoryRefresh }) => {
                   <TableHead className="text-right">Batches</TableHead>
                   <TableHead className="text-right">Units</TableHead>
                   <TableHead>Next to expire</TableHead>
-                  <TableHead className="text-right">Stock value</TableHead>
+                  {/* <TableHead className="text-right">Stock value</TableHead> */}
                   <TableHead className="text-right">&nbsp;</TableHead>
                 </TableRow>
               </TableHeader>
@@ -874,9 +875,9 @@ export const StockManagementPanel = ({ inventory, onInventoryRefresh }) => {
                             <span className="text-muted-foreground">—</span>
                           )}
                         </TableCell>
-                        <TableCell className="text-right">
+                        {/* <TableCell className="text-right">
                           {formatCurrency(row.stockValue)}
-                        </TableCell>
+                        </TableCell> */}
                         <TableCell className="text-right">
                           <Button
                             size="sm"

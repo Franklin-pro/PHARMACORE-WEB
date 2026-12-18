@@ -113,7 +113,7 @@ export const StoreKeeperMedicineActions = ({ medicines, onImported }) => {
             <Upload className="mr-2 h-4 w-4" />
             Smart Import
           </Button>
-          <Button variant="outline">
+          <Button variant="outline" onClick={() => window.location.href = '/barcode-scanner'}>
             <ScanBarcode className="mr-2 h-4 w-4" />
             Barcode Scanner
           </Button>

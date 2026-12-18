@@ -160,7 +160,9 @@ export const Sidebar = () => {
       return canAccessItem || submenu.length ? [{ ...item, submenu }] : [];
     });
 
-    return [...roleItems, { name: 'Barcode Scanner', path: '/barcode-scanner', icon: ScanBarcode }];
+    return [...roleItems, 
+      // { name: 'Barcode Scanner', path: '/barcode-scanner', icon: ScanBarcode }
+    ];
   };
 
   // Memoize navigation with real-time badges - ONLY for notifications
