@@ -1,41 +1,31 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Navbar from './Navbar';
-import { 
-  Package, 
-  BarChart3, 
-  Bell, 
-  Shield, 
-  TrendingUp, 
-  Users, 
+import {
+  Package,
+  BarChart3,
+  Bell,
+  Shield,
+  TrendingUp,
+  Users,
   Clock,
   FileText,
   Smartphone,
   Cloud,
   Zap,
-  Gift,
   CheckCircle,
-  ArrowRight,
-  Download,
-  Eye,
   ShoppingCart,
   Calendar,
   AlertTriangle,
   DollarSign,
   Heart,
   Target,
-  Award,
-  Globe,
   ChevronRight,
-  Play,
   Star,
-  Quote,
-  Mail,
-  Phone,
-  MapPin,
   Activity
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Footer from './Footer';
+import dashboardImage from '../../assets/dashboard.png';
 
 /* ─── Utility: Intersection observer hook ─────────────────────────── */
 function useInView(options = {}) {
@@ -54,36 +44,6 @@ function useInView(options = {}) {
     return () => observer.disconnect();
   }, []);
   return [ref, inView];
-}
-
-/* ─── Utility: Animated counter ─────────────────────────────────── */
-function AnimatedCounter({ target, suffix = '', duration = 1600 }) {
-  const [count, setCount] = useState(0);
-  const [ref, inView] = useInView();
-  const numericTarget = parseFloat(target.replace(/[^0-9.]/g, ''));
-
-  useEffect(() => {
-    if (!inView) return;
-    let start = 0;
-    const step = numericTarget / (duration / 16);
-    const timer = setInterval(() => {
-      start += step;
-      if (start >= numericTarget) { setCount(numericTarget); clearInterval(timer); }
-      else setCount(Math.floor(start * 10) / 10);
-    }, 16);
-    return () => clearInterval(timer);
-  }, [inView, numericTarget, duration]);
-
-  const display = Number.isInteger(numericTarget) ? Math.floor(count) : count.toFixed(1);
-  const prefix = target.startsWith('+') ? '' : '';
-  const hasPlusSign = target.includes('+');
-  const hasPercent = target.includes('%');
-
-  return (
-    <span ref={ref}>
-      {prefix}{display}{hasPlusSign ? '+' : ''}{hasPercent ? '%' : ''}{suffix}
-    </span>
-  );
 }
 
 /* ─── Utility: Fade-up reveal wrapper ───────────────────────────── */
@@ -130,14 +90,14 @@ const HeroImage = () => {
         }}
       >
         <img
-          src="https://images.openai.com/static-rsc-4/4khPsats_bPkKxdghsrNy41IvhDA6l9MsMCsn1Ck035fyasiCGlkoYFzymgg9riq4Lohjhcwj9jZKlS5aWYcR7AACQlpoYmO6VCi7uT7Vw-mP4Yie2PIUM2wxw_ZwK3Cql6gZJYeElpxjdEmKG6Qhy6ErAmnECE3buhzCkQTfp7eSoSmX7sRDkPsFPGKznHu?purpose=fullsize"
-          alt="Pharmacy Management Dashboard"
-          className="rounded-2xl shadow-2xl border border-gray-200 w-full h-96 object-cover"
+          src={dashboardImage}
+          alt="Illustrative PharmaLinkr dashboard preview showing stock, sales, and expiry summaries"
+          className="rounded-2xl shadow-2xl border border-gray-200 w-full h-72 sm:h-96 object-cover object-center"
         />
 
         {/* Floating pill: Low Stock */}
         <div
-          className="absolute -top-6 -left-6 bg-white rounded-xl shadow-xl p-3"
+          className="relative mt-3 bg-white rounded-xl shadow-xl p-4 lg:absolute lg:-top-5 lg:-left-6 lg:mt-0"
           style={{ animation: 'heroFloat 3.2s ease-in-out infinite' }}
         >
           <div className="flex items-center gap-3">
@@ -145,15 +105,15 @@ const HeroImage = () => {
               <AlertTriangle className="w-5 h-5 text-red-600" />
             </div>
             <div>
-              <p className="text-xs text-gray-500">Low Stock Alert</p>
-              <p className="text-lg font-bold text-gray-900">12 items</p>
+              <p className="text-sm text-gray-600">Low Stock Alert</p>
+              <p className="text-xl font-bold text-gray-900">12 items</p>
             </div>
           </div>
         </div>
 
         {/* Floating pill: Expiring Soon */}
         <div
-          className="absolute -top-4 -right-6 bg-white rounded-xl shadow-xl p-3"
+          className="relative mt-3 bg-white rounded-xl shadow-xl p-4 lg:absolute lg:-top-5 lg:-right-6 lg:mt-0"
           style={{ animation: 'heroFloat 4s ease-in-out infinite 0.8s' }}
         >
           <div className="flex items-center gap-3">
@@ -161,15 +121,15 @@ const HeroImage = () => {
               <Calendar className="w-5 h-5 text-orange-600" />
             </div>
             <div>
-              <p className="text-xs text-gray-500">Expiring Soon</p>
-              <p className="text-lg font-bold text-gray-900">8 medicines</p>
+              <p className="text-sm text-gray-600">Expiring Soon</p>
+              <p className="text-xl font-bold text-gray-900">8 medicines</p>
             </div>
           </div>
         </div>
 
         {/* Floating pill: Revenue */}
         <div
-          className="absolute -bottom-6 -left-4 bg-white rounded-xl shadow-xl p-3"
+          className="relative mt-3 bg-white rounded-xl shadow-xl p-4 lg:absolute lg:-bottom-5 lg:left-4 lg:mt-0"
           style={{ animation: 'heroFloat 3.6s ease-in-out infinite 1.4s' }}
         >
           <div className="flex items-center gap-3">
@@ -177,8 +137,8 @@ const HeroImage = () => {
               <DollarSign className="w-5 h-5 text-green-600" />
             </div>
             <div>
-              <p className="text-xs text-gray-500">Revenue This Month</p>
-              <p className="text-lg font-bold text-gray-900">RWF 5.2M</p>
+              <p className="text-sm text-gray-600">Revenue This Month</p>
+              <p className="text-xl font-bold text-gray-900">RWF 5.2M</p>
             </div>
           </div>
         </div>
@@ -193,112 +153,48 @@ const HeroImage = () => {
 
 /* ─── About Section ──────────────────────────────────────────────── */
 const AboutSection = () => {
-  const stats = [
-    { label: 'Active Pharmacies', value: '2+', icon: Users, color: 'text-blue-600', bg: 'bg-blue-50' },
-    { label: 'Countries Served', value: '1', icon: Globe, color: 'text-green-600', bg: 'bg-green-50' },
-    { label: 'Customer Satisfaction', value: '98%', icon: Heart, color: 'text-red-600', bg: 'bg-red-50' },
-    { label: 'Years of Excellence', value: '1+', icon: Award, color: 'text-yellow-600', bg: 'bg-yellow-50' },
-  ];
-
   const values = [
-    { title: 'Innovation First', description: 'Continuously evolving with cutting-edge technology', icon: TrendingUp },
-    { title: 'Trust & Security', description: 'Enterprise-grade security for your data', icon: Shield },
-    { title: 'Customer Success', description: 'Dedicated support for your pharmacy growth', icon: Users },
-    { title: 'Healthcare Excellence', description: 'Driving better patient outcomes', icon: Target },
+    { title: 'Innovation', description: 'Real-time stock and expiry alerts help teams act sooner.', icon: TrendingUp },
+    { title: 'Trust', description: 'Role-based access helps keep pharmacy work organized.', icon: Shield },
+    { title: 'Customer Success', description: 'RWF-ready billing supports local pharmacy workflows.', icon: Users },
+    { title: 'Healthcare Excellence', description: 'Built for Rwanda, with one country served today.', icon: Target },
   ];
 
   return (
-    <section id="about" className="py-20 bg-white">
+    <section id="about" className="py-14 sm:py-16 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <FadeUp className="text-center max-w-3xl mx-auto mb-16">
+        <FadeUp className="text-center max-w-3xl mx-auto mb-10">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#2ba044]/10 border border-[#2ba044]/20 mb-4">
             <Heart className="w-4 h-4 text-[#2ba044]" />
-            <span className="text-sm font-medium text-[#2ba044]">About Us</span>
+            <span className="text-base font-medium text-[#2ba044]">About PharmaLinkr</span>
           </div>
-          <h2 className="text-3xl lg:text-4xl font-bold text-gray-900 mb-4">
-            Revolutionizing Pharmacy Management
+          <h2 className="text-3xl sm:text-[40px] font-bold text-gray-900 mb-4">
+            Pharmacy operations, made clearer
           </h2>
-          <p className="text-lg text-gray-600">
-            We're on a mission to transform how pharmacies operate across Africa, making healthcare management
-            more efficient, transparent, and accessible.
+          <p className="text-base sm:text-lg text-gray-600">
+            PharmaLinkr brings stock, sales, and expiry workflows together for Rwanda’s pharmacy teams.
           </p>
         </FadeUp>
 
-        <FadeUp delay={100} className="bg-gradient-to-r from-gray-50 to-blue-50/30 rounded-2xl p-8 mb-16">
-          <div className="grid lg:grid-cols-2 gap-8 items-center">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-100 mb-4">
-                <Target className="w-4 h-4 text-blue-600" />
-                <span className="text-sm font-medium text-blue-600">Our Mission</span>
-              </div>
-              <h3 className="text-2xl font-bold text-gray-900 mb-4">Empowering Pharmacies to Deliver Better Healthcare</h3>
-              <p className="text-gray-600 leading-relaxed mb-6">
-                We believe that technology should simplify, not complicate. That's why we built PharmaLinkr —
-                to give pharmacy owners and healthcare providers the tools they need to focus on what really matters: patient care.
-              </p>
-              <div className="space-y-3">
-                {[
-                  'Streamline inventory management and reduce waste',
-                  'Improve patient outcomes with real-time insights',
-                  'Scale pharmacy operations efficiently',
-                ].map((text, i) => (
-                  <FadeUp key={i} delay={i * 80}>
-                    <div className="flex items-center gap-3">
-                      <CheckCircle className="w-5 h-5 text-[#2ba044] flex-shrink-0" />
-                      <span className="text-gray-700">{text}</span>
-                    </div>
-                  </FadeUp>
-                ))}
-              </div>
-            </div>
-            <div className="relative">
-              <img
-                src="https://images.openai.com/static-rsc-4/s3uAboYr6GgXwfAI54z5tBSQ9LrdavcgwqylBedVYhERxod9lwIoy-1kp2n2AluSvtzIixXtolJ_Ysn1VoWO9qjEuer5Rf4PObsqIcuaK_DGpb-IWggiYL_Rz0RsL6NFcW0Qx5Hifn_Rh73TWRaERrhij7TCRAb3n6LnXFULDLIv7hW1EHENTyzcCMmadP_-?purpose=fullsize"
-                alt="Pharmacy professional"
-                className="rounded-2xl shadow-xl w-full h-96 object-cover"
-              />
-              <div className="absolute -bottom-4 -right-4 bg-white rounded-xl p-4 shadow-xl" style={{ animation: 'heroFloat 4s ease-in-out infinite' }}>
-                <Quote className="w-6 h-6 text-[#2ba044] mb-2" />
-                <p className="text-sm text-gray-700 max-w-xs">
-                  "PharmaLinkr has transformed how we manage our pharmacy chain."
-                </p>
-                <p className="text-xs font-semibold text-gray-900 mt-2">Dr. Kipchoge Kigen</p>
-              </div>
-            </div>
-          </div>
+        <FadeUp delay={60} className="mb-8 flex flex-wrap justify-center gap-2">
+          {['1 Country', 'Real-time stock alerts', 'RWF-ready billing', 'Built for Rwanda'].map((item) => (
+            <span key={item} className="rounded-full border border-green-200 bg-green-50 px-4 py-2 text-base font-medium text-green-900">
+              {item}
+            </span>
+          ))}
         </FadeUp>
 
-        {/* Animated stat counters */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-16">
-          {stats.map((stat, index) => {
-            const Icon = stat.icon;
-            return (
-              <FadeUp key={index} delay={index * 100}>
-                <div className="text-center p-6 bg-gradient-to-br from-gray-50 to-white rounded-xl shadow-sm hover:shadow-lg transition-shadow duration-300 group">
-                  <div className={`inline-flex p-3 rounded-full ${stat.bg} mb-4 group-hover:scale-110 transition-transform duration-300`}>
-                    <Icon className={`w-6 h-6 ${stat.color}`} />
-                  </div>
-                  <div className="text-2xl lg:text-3xl font-bold text-gray-900 mb-1">
-                    <AnimatedCounter target={stat.value} />
-                  </div>
-                  <div className="text-sm text-gray-600">{stat.label}</div>
-                </div>
-              </FadeUp>
-            );
-          })}
-        </div>
-
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {values.map((value, index) => {
             const Icon = value.icon;
             return (
               <FadeUp key={index} delay={index * 80}>
-                <div className="text-center p-6 hover:shadow-lg transition-all duration-300 rounded-xl group cursor-default">
-                  <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-[#2ba044]/10 to-[#2B7A78]/10 flex items-center justify-center mx-auto mb-4 group-hover:scale-110 group-hover:from-[#2ba044]/20 group-hover:to-[#2B7A78]/20 transition-all duration-300">
-                    <Icon className="w-6 h-6 text-[#2ba044] group-hover:rotate-6 transition-transform duration-300" />
+                <div className="h-full rounded-2xl border border-gray-200 bg-white p-6 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-[#2ba044]/40 hover:shadow-lg">
+                  <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-green-50">
+                    <Icon className="h-5 w-5 text-[#2ba044]" aria-hidden="true" />
                   </div>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-2">{value.title}</h3>
-                  <p className="text-sm text-gray-600">{value.description}</p>
+                  <h3 className="mb-2 text-xl font-semibold text-gray-900">{value.title}</h3>
+                  <p className="text-base leading-relaxed text-gray-600">{value.description}</p>
                 </div>
               </FadeUp>
             );
@@ -312,131 +208,129 @@ const AboutSection = () => {
 /* ─── Features Section ───────────────────────────────────────────── */
 const FeaturesSection = () => {
   const [selectedFeature, setSelectedFeature] = useState(0);
-  const [prevFeature, setPrevFeature] = useState(null);
-  const [transitioning, setTransitioning] = useState(false);
 
   const mainFeatures = [
     {
-      title: 'Smart Inventory Management',
-      description: 'Real-time tracking, automated reordering, and expiry monitoring.',
+      title: 'Smart Inventory',
+      description: 'Keep stock levels, batches, and expiry dates visible in one place.',
       icon: Package,
-      color: 'from-blue-500 to-blue-600',
+      color: 'from-[#2ba044] to-[#23863a]',
+      metricTitle: 'Stock overview',
+      stats: [['Items tracked', '1,284'], ['Low stock', '12'], ['Expiring soon', '08']],
+      chart: [48, 65, 53, 78, 60, 88, 72],
+      rows: [['Amoxicillin 500mg', '12 units', 'Restock soon'], ['Paracetamol 500mg', '84 units', 'In stock']],
       details: [
-        'Automatic low stock alerts',
-        'Batch & serial number tracking',
-        'Expiry date management',
-        'Barcode scanning integration',
-        'Multi-location inventory sync',
+        'Live stock counts as sales are recorded',
+        'Batch and expiry tracking',
+        'Low-stock reminders',
       ],
-      image: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?ixlib=rb-4.0.3&auto=format&fit=crop&w=1170&q=80',
     },
     {
       title: 'Advanced Analytics',
-      description: 'Data-driven insights to optimize pharmacy performance.',
+      description: 'Review sales and inventory activity to make informed decisions.',
       icon: BarChart3,
       color: 'from-green-500 to-[#2ba044]',
+      metricTitle: 'Business performance',
+      stats: [['Sales this month', 'RWF 5.2M'], ['Transactions', '1,248'], ['Top category', 'Analgesics']],
+      chart: [42, 58, 46, 70, 63, 84, 76],
+      rows: [['Daily sales', 'RWF 185K', 'Today'], ['Stock value', 'RWF 2.8M', 'Current']],
       details: [
-        'Real-time sales dashboards',
-        'Inventory turnover analysis',
-        'Profit margin tracking',
-        'Demand forecasting',
-        'Custom report generation',
+        'Sales and stock summaries',
+        'Inventory movement reports',
+        'Exportable reporting views',
       ],
-      image: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?ixlib=rb-4.0.3&auto=format&fit=crop&w=1170&q=80',
     },
     {
-      title: 'Alert & Notification System',
-      description: 'Never miss critical updates with intelligent alerts.',
+      title: 'Alerts',
+      description: 'Spot low stock and approaching expiry dates before they become urgent.',
       icon: Bell,
       color: 'from-orange-500 to-red-500',
+      metricTitle: 'Needs attention',
+      stats: [['Low-stock items', '12'], ['Expiry alerts', '08'], ['Open reminders', '05']],
+      chart: [75, 58, 88, 46, 67, 54, 80],
+      rows: [['Ibuprofen 200mg', 'Low stock', 'Review'], ['Batch #B-2408', 'Expires soon', 'Review']],
       details: [
-        'Low stock notifications',
-        'Expiry date reminders',
+        'Low-stock reminders',
+        'Upcoming expiry visibility',
         'Order status updates',
-        'Price change alerts',
-        'Custom notification rules',
       ],
-      image: 'https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?ixlib=rb-4.0.3&auto=format&fit=crop&w=1074&q=80',
     },
     {
-      title: 'Enterprise Security',
-      description: 'Bank-grade security for your pharmacy data.',
+      title: 'Security',
+      description: 'Manage team access with clear roles and account-level permissions.',
       icon: Shield,
       color: 'from-purple-500 to-indigo-500',
+      metricTitle: 'Access overview',
+      stats: [['Team members', '06'], ['Access roles', '04'], ['Recent activity', '12']],
+      chart: [52, 74, 60, 86, 66, 78, 58],
+      rows: [['Pharmacy owner', 'Full access', 'Active'], ['Cashier', 'Sales access', 'Active']],
       details: [
-        '256-bit encryption',
-        'Role-based access control',
-        'Audit trails & logs',
-        'Two-factor authentication',
-        'GDPR compliant',
+        'Role-based access controls',
+        'Separate staff accounts',
+        'Visible account activity',
       ],
-      image: 'https://images.unsplash.com/photo-1563986768609-322da13575f3?ixlib=rb-4.0.3&auto=format&fit=crop&w=1170&q=80',
     },
   ];
 
   const additionalFeatures = [
-    { icon: TrendingUp, title: 'Revenue Optimization', description: 'Maximize profits with smart pricing analytics' },
-    { icon: Users, title: 'Customer Management', description: 'Patient profiles and loyalty programs' },
-    { icon: Clock, title: '24/7 Support', description: 'Round-the-clock customer assistance' },
-    { icon: FileText, title: 'Digital Prescriptions', description: 'E-prescription management' },
-    { icon: Smartphone, title: 'Mobile App', description: 'Manage from anywhere' },
-    { icon: Cloud, title: 'Cloud-Based', description: 'Access data anytime, anywhere' },
+    { icon: TrendingUp, title: 'Sales Insights', description: 'Review sales activity and trends in one place.' },
+    { icon: Users, title: 'Customer Management', description: 'Keep customer and sales information organized.' },
+    { icon: Clock, title: 'Support Team', description: 'Get help from the PharmaLinkr team when you need it.' },
+    { icon: FileText, title: 'Prescription Workflows', description: 'Keep prescription-related work organized.' },
+    { icon: Smartphone, title: 'Mobile Friendly', description: 'Use the web app on compatible mobile devices.' },
+    { icon: Cloud, title: 'Centralized Workspace', description: 'Access your pharmacy workspace online.' },
   ];
 
-  const handleFeatureSelect = (index) => {
-    if (index === selectedFeature || transitioning) return;
-    setTransitioning(true);
-    setPrevFeature(selectedFeature);
-    setTimeout(() => {
-      setSelectedFeature(index);
-      setTransitioning(false);
-    }, 220);
-  };
+  const activeFeature = mainFeatures[selectedFeature];
+  const ActiveFeatureIcon = activeFeature.icon;
 
   return (
-    <section id="features" className="py-20 bg-gray-50">
+    <section id="features" className="py-14 sm:py-16 bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <FadeUp className="text-center max-w-3xl mx-auto mb-16">
+        <FadeUp className="text-center max-w-3xl mx-auto mb-10">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#2ba044]/10 border border-[#2ba044]/20 mb-4">
             <Zap className="w-4 h-4 text-[#2ba044]" />
             <span className="text-sm font-medium text-[#2ba044]">Powerful Features</span>
           </div>
-          <h2 className="text-3xl lg:text-4xl font-bold text-gray-900 mb-4">
+          <h2 className="text-3xl sm:text-[40px] font-bold text-gray-900 mb-4">
             Everything You Need to Run Your Pharmacy
           </h2>
-          <p className="text-lg text-gray-600">
+          <p className="text-base sm:text-lg text-gray-600">
             All the tools you need to streamline operations, reduce waste, and grow your pharmacy business.
           </p>
         </FadeUp>
 
-        <div className="grid lg:grid-cols-2 gap-12 items-start mb-20">
-          <div className="space-y-4">
+        <div className="grid lg:grid-cols-2 gap-8 lg:gap-10 items-start mb-14">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-1 gap-4">
             {mainFeatures.map((feature, index) => {
               const Icon = feature.icon;
               const isActive = selectedFeature === index;
               return (
                 <button
                   key={index}
-                  onClick={() => handleFeatureSelect(index)}
-                  className={`w-full text-left p-6 rounded-xl transition-all duration-300 ${
+                  id={index === 3 ? 'security' : undefined}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => setSelectedFeature(index)}
+                  className={`w-full text-left rounded-2xl border p-5 shadow-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2ba044] focus-visible:ring-offset-2 ${
                     isActive
-                      ? 'bg-white shadow-xl border-l-4 border-[#2ba044] scale-[1.01]'
-                      : 'hover:bg-white hover:shadow-lg border-l-4 border-transparent hover:scale-[1.005]'
+                      ? 'border-[#2ba044] bg-white shadow-lg ring-1 ring-[#2ba044]/20'
+                      : 'border-gray-200 bg-white hover:border-[#2ba044]/50 hover:shadow-md'
                   }`}
-                  style={{ transformOrigin: 'left center' }}
                 >
                   <div className="flex items-start gap-4">
                     <div
-                      className={`p-3 rounded-lg bg-gradient-to-r ${feature.color} flex-shrink-0 transition-transform duration-300 ${isActive ? 'scale-110' : ''}`}
+                      className={`p-3 rounded-xl bg-gradient-to-r ${feature.color} flex-shrink-0`}
                     >
-                      <Icon className="w-5 h-5 text-white" />
+                      <Icon className="w-5 h-5 text-white" aria-hidden="true" />
                     </div>
-                    <div>
-                      <h3 className="text-lg font-semibold text-gray-900 mb-1">{feature.title}</h3>
-                      <p className="text-gray-600 text-sm">{feature.description}</p>
+                    <div className="min-w-0">
+                      <h3 className="text-xl font-semibold text-gray-900 mb-1">{feature.title}</h3>
+                      <p className="text-base leading-relaxed text-gray-600">{feature.description}</p>
                     </div>
                     <ChevronRight
-                      className={`w-5 h-5 text-gray-400 ml-auto flex-shrink-0 mt-1 transition-all duration-300 ${isActive ? 'text-[#2ba044] translate-x-1' : ''}`}
+                      className={`w-5 h-5 ml-auto flex-shrink-0 mt-1 ${isActive ? 'text-[#2ba044]' : 'text-gray-400'}`}
+                      aria-hidden="true"
                     />
                   </div>
                 </button>
@@ -444,41 +338,71 @@ const FeaturesSection = () => {
             })}
           </div>
 
-          {/* Detail panel with cross-fade transition */}
-          <div className="bg-white rounded-2xl shadow-xl p-8 sticky top-24 overflow-hidden">
-            <div
-              style={{
-                opacity: transitioning ? 0 : 1,
-                transform: transitioning ? 'translateY(10px)' : 'translateY(0)',
-                transition: 'opacity 0.22s ease, transform 0.22s ease',
-              }}
-            >
-              <img
-                src={mainFeatures[selectedFeature].image}
-                alt={mainFeatures[selectedFeature].title}
-                className="w-full h-48 object-cover rounded-xl mb-6"
-              />
-              <div className="text-center mb-6">
-                <div className={`inline-flex p-4 rounded-xl bg-gradient-to-r ${mainFeatures[selectedFeature].color} text-white mb-4`}>
-                  {React.createElement(mainFeatures[selectedFeature].icon, { className: 'w-8 h-8' })}
+          <div className="lg:sticky lg:top-24 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl" aria-live="polite">
+            <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50">
+                  <ActiveFeatureIcon className="h-5 w-5 text-[#2ba044]" aria-hidden="true" />
                 </div>
-                <h3 className="text-2xl font-bold text-gray-900 mb-4">
-                  {mainFeatures[selectedFeature].title}
-                </h3>
+                <div>
+                  <p className="text-base font-semibold text-gray-900">PharmaLinkr Dashboard</p>
+                  <p className="text-sm text-gray-600">{activeFeature.metricTitle}</p>
+                </div>
               </div>
-              <div className="space-y-3">
-                {mainFeatures[selectedFeature].details.map((detail, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center gap-3"
-                    style={{
-                      opacity: transitioning ? 0 : 1,
-                      transform: transitioning ? 'translateX(-8px)' : 'translateX(0)',
-                      transition: `opacity 0.3s ease ${idx * 60 + 100}ms, transform 0.3s ease ${idx * 60 + 100}ms`,
-                    }}
-                  >
-                    <CheckCircle className="w-5 h-5 text-[#2ba044] flex-shrink-0" />
-                    <span className="text-gray-700">{detail}</span>
+              <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-800">Preview data</span>
+            </div>
+
+            <div className="space-y-5 p-5 sm:p-6">
+              <div className="grid grid-cols-3 gap-3">
+                {activeFeature.stats.map(([label, value]) => (
+                  <div key={label} className="min-w-0 rounded-xl border border-gray-100 bg-gray-50 p-3">
+                    <p className="truncate text-xs text-gray-600">{label}</p>
+                    <p className="mt-1 truncate text-base font-bold text-gray-900 sm:text-lg">{value}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-[1.2fr_1fr]">
+                <div className="rounded-xl border border-gray-100 p-4">
+                  <div className="mb-4 flex items-center justify-between">
+                    <h3 className="text-base font-semibold text-gray-900">{activeFeature.metricTitle}</h3>
+                    <span className="text-xs text-gray-600">This week</span>
+                  </div>
+                  <div className="flex h-28 items-end gap-2" role="img" aria-label={`${activeFeature.title} activity chart`}>
+                    {activeFeature.chart.map((height, index) => (
+                      <span
+                        key={`${height}-${index}`}
+                        className="flex-1 rounded-t-md bg-[#2ba044]/70"
+                        style={{ height: `${height}%` }}
+                      />
+                    ))}
+                  </div>
+                  <div className="mt-2 flex justify-between text-xs text-gray-600">
+                    <span>Mon</span><span>Wed</span><span>Fri</span><span>Sun</span>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-gray-100 p-4">
+                  <h3 className="mb-3 text-base font-semibold text-gray-900">Quick view</h3>
+                  <div className="space-y-3">
+                    {activeFeature.rows.map(([name, value, status]) => (
+                      <div key={name} className="border-b border-gray-100 pb-3 last:border-0 last:pb-0">
+                        <p className="truncate text-sm font-medium text-gray-800">{name}</p>
+                        <div className="mt-1 flex items-center justify-between gap-2">
+                          <span className="text-xs text-gray-600">{value}</span>
+                          <span className="text-xs font-medium text-[#2ba044]">{status}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-2 sm:grid-cols-3">
+                {activeFeature.details.map((detail) => (
+                  <div key={detail} className="flex items-start gap-2 text-sm text-gray-700">
+                    <CheckCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-[#2ba044]" aria-hidden="true" />
+                    <span>{detail}</span>
                   </div>
                 ))}
               </div>
@@ -491,12 +415,12 @@ const FeaturesSection = () => {
             const Icon = feature.icon;
             return (
               <FadeUp key={index} delay={index * 70}>
-                <div className="bg-white rounded-xl p-6 shadow-sm hover:shadow-xl transition-all duration-300 group hover:-translate-y-1">
+                <div className="h-full min-h-52 bg-white rounded-2xl p-7 shadow-sm border border-gray-100 hover:shadow-xl hover:border-[#2ba044]/30 transition-all duration-300 group hover:-translate-y-1">
                   <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-[#2ba044]/10 to-[#2B7A78]/10 flex items-center justify-center mb-4 group-hover:scale-110 group-hover:from-[#2ba044]/20 group-hover:to-[#2B7A78]/20 transition-all duration-300">
-                    <Icon className="w-6 h-6 text-[#2ba044] group-hover:rotate-6 transition-transform duration-300" />
+                    <Icon className="w-6 h-6 text-[#2ba044] group-hover:rotate-6 transition-transform duration-300" aria-hidden="true" />
                   </div>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-2">{feature.title}</h3>
-                  <p className="text-gray-600 text-sm">{feature.description}</p>
+                  <h3 className="text-xl font-semibold text-gray-900 mb-2">{feature.title}</h3>
+                  <p className="text-base leading-relaxed text-gray-600">{feature.description}</p>
                 </div>
               </FadeUp>
             );
@@ -507,82 +431,201 @@ const FeaturesSection = () => {
   );
 };
 
-/* ─── Testimonials Section ───────────────────────────────────────── */
-const TestimonialsSection = () => {
-  const testimonials = [
+const HowItWorksSection = () => {
+  const steps = [
+    { title: 'Sign up', description: 'Create your pharmacy account and set up your team.', icon: Users },
+    { title: 'Add inventory', description: 'Enter your medicines, batches, and opening stock.', icon: Package },
+    { title: 'Start selling', description: 'Record sales and keep stock activity up to date.', icon: ShoppingCart },
+  ];
+
+  return (
+    <section id="how-it-works" className="bg-white py-14 sm:py-16">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <FadeUp className="mx-auto mb-10 max-w-3xl text-center">
+          <p className="mb-3 text-base font-semibold text-[#2ba044]">How it works</p>
+          <h2 className="text-3xl font-bold text-gray-900 sm:text-[40px]">Get started in three steps</h2>
+        </FadeUp>
+        <div className="grid gap-5 md:grid-cols-3">
+          {steps.map(({ title, description, icon: Icon }, index) => (
+            <FadeUp key={title} delay={index * 90}>
+              <article className="h-full rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+                <div className="mb-5 flex items-center justify-between">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-green-50 text-lg font-bold text-[#237d36]">
+                    {index + 1}
+                  </span>
+                  <Icon className="h-6 w-6 text-[#2ba044]" aria-hidden="true" />
+                </div>
+                <h3 className="mb-2 text-xl font-semibold text-gray-900">{title}</h3>
+                <p className="text-base leading-relaxed text-gray-600">{description}</p>
+              </article>
+            </FadeUp>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
+
+const PricingSection = () => {
+  const plans = [
     {
-      name: 'Dr. Sarah Johnson',
-      role: 'CEO, City Pharmacy',
-      content: 'PharmaLinkr has revolutionized our operations. The inventory management system alone saved us 30% in waste reduction.',
-      rating: 5,
-      image: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?ixlib=rb-4.0.3&auto=format&fit=crop&w=1170&q=80',
+      name: 'Free Trial',
+      description: 'Explore the core pharmacy workflows.',
+      action: 'Start free trial',
+      href: '/register',
+      features: ['Inventory and expiry tracking', 'Sales workflow preview', 'No credit card required'],
     },
     {
-      name: 'John Mbeki',
-      role: 'Pharmacy Manager, HealthPlus',
-      content: 'The analytics dashboard gives us real-time insights we never had before. Game-changer for our business.',
-      rating: 5,
-      image: 'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?ixlib=rb-4.0.3&auto=format&fit=crop&w=1170&q=80',
+      name: 'Pro',
+      description: 'For pharmacies ready to bring daily operations together.',
+      action: 'Ask about Pro',
+      href: 'mailto:hello@pharmalinkr.com?subject=PharmaLinkr%20Pro',
+      featured: true,
+      features: ['Pharmacy management tools', 'RWF-ready billing', 'Team access and reports'],
     },
     {
-      name: 'Dr. Amina Diallo',
-      role: 'Owner, MedCare Pharmacy',
-      content: 'Excellent support team and the platform just works. Our efficiency has improved dramatically.',
-      rating: 5,
-      image: 'https://images.unsplash.com/photo-1594824476967-48c8b964273f?ixlib=rb-4.0.3&auto=format&fit=crop&w=1170&q=80',
+      name: 'Contact Us',
+      description: 'Discuss a setup that fits your pharmacy.',
+      action: 'Talk to our team',
+      href: '/contacts',
+      features: ['Plan and setup guidance', 'Questions about integrations', 'Support for your team'],
     },
   ];
 
   return (
-    <></>
-    // <section className="py-20 bg-white">
-    //   <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    //     <FadeUp className="text-center max-w-3xl mx-auto mb-12">
-    //       <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#2ba044]/10 border border-[#2ba044]/20 mb-4">
-    //         <Star className="w-4 h-4 text-[#2ba044]" />
-    //         <span className="text-sm font-medium text-[#2ba044]">Testimonials</span>
-    //       </div>
-    //       <h2 className="text-3xl lg:text-4xl font-bold text-gray-900 mb-4">
-    //         Trusted by Pharmacy Professionals
-    //       </h2>
-    //       <p className="text-lg text-gray-600">
-    //         See what our customers have to say about their experience with PharmaLinkr
-    //       </p>
-    //     </FadeUp>
-
-    //     <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-    //       {testimonials.map((testimonial, index) => (
-    //         <FadeUp key={index} delay={index * 120}>
-    //           <div className="bg-gradient-to-br from-gray-50 to-white rounded-xl p-6 shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group h-full flex flex-col">
-    //             <div className="flex gap-1 mb-4">
-    //               {[...Array(testimonial.rating)].map((_, i) => (
-    //                 <Star
-    //                   key={i}
-    //                   className="w-4 h-4 fill-yellow-400 text-yellow-400 group-hover:scale-110 transition-transform duration-200"
-    //                   style={{ transitionDelay: `${i * 30}ms` }}
-    //                 />
-    //               ))}
-    //             </div>
-    //             <p className="text-gray-700 leading-relaxed mb-6 italic flex-1">"{testimonial.content}"</p>
-    //             <div className="flex items-center gap-3">
-    //               <img
-    //                 src={testimonial.image}
-    //                 alt={testimonial.name}
-    //                 className="w-12 h-12 rounded-full object-cover ring-2 ring-transparent group-hover:ring-[#2ba044]/30 transition-all duration-300"
-    //               />
-    //               <div>
-    //                 <p className="font-semibold text-gray-900">{testimonial.name}</p>
-    //                 <p className="text-sm text-gray-500">{testimonial.role}</p>
-    //               </div>
-    //             </div>
-    //           </div>
-    //         </FadeUp>
-    //       ))}
-    //     </div>
-    //   </div>
-    // </section>
+    <section id="pricing" className="bg-gray-50 py-14 sm:py-16">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <FadeUp className="mx-auto mb-10 max-w-3xl text-center">
+          <p className="mb-3 text-base font-semibold text-[#2ba044]">Straightforward options</p>
+          <h2 className="text-3xl font-bold text-gray-900 sm:text-[40px]">Choose how to get started</h2>
+          <p className="mt-4 text-base text-gray-600">Talk with us for current plan details and pricing.</p>
+        </FadeUp>
+        <div className="grid items-stretch gap-5 md:grid-cols-3">
+          {plans.map((plan, index) => (
+            <FadeUp key={plan.name} delay={index * 90}>
+              <article className={`relative flex h-full flex-col rounded-2xl border p-6 shadow-sm ${
+                plan.featured
+                  ? 'border-[#2ba044] bg-white shadow-xl ring-2 ring-[#2ba044]/20'
+                  : 'border-gray-200 bg-white'
+              }`}>
+                {plan.featured && (
+                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#237d36] px-4 py-1 text-sm font-semibold text-white">
+                    Recommended
+                  </span>
+                )}
+                <h3 className="mb-2 text-xl font-semibold text-gray-900">{plan.name}</h3>
+                <p className="mb-6 min-h-12 text-base leading-relaxed text-gray-600">{plan.description}</p>
+                <ul className="mb-7 flex-1 space-y-3">
+                  {plan.features.map((feature) => (
+                    <li key={feature} className="flex items-start gap-2 text-base text-gray-700">
+                      <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-[#237d36]" aria-hidden="true" />
+                      <span>{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+                <a
+                  href={plan.href}
+                  className={`inline-flex min-h-12 items-center justify-center rounded-xl px-5 py-3 text-base font-semibold shadow-sm transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2ba044] focus-visible:ring-offset-2 ${
+                    plan.featured
+                      ? 'bg-[#237d36] text-white hover:bg-[#1b672c]'
+                      : 'border border-gray-300 bg-white text-gray-800 hover:border-[#2ba044] hover:text-[#237d36]'
+                  }`}
+                >
+                  {plan.action}
+                </a>
+              </article>
+            </FadeUp>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 };
+
+const FAQSection = () => {
+  const questions = [
+    {
+      question: 'Can I use PharmaLinkr when my internet connection is offline?',
+      answer: 'PharmaLinkr syncs pharmacy activity through the internet. Offline availability depends on the workflow and current setup, so contact us to confirm what is supported for your pharmacy.',
+    },
+    {
+      question: 'How is pharmacy data access managed?',
+      answer: 'Team members can use separate accounts with role-based access. Ask our team for details about data handling and security practices before onboarding.',
+    },
+    {
+      question: 'Does billing support RWF and mobile money?',
+      answer: 'Billing is designed for RWF. Mobile-money payment availability depends on the payment provider enabled for your account.',
+    },
+    {
+      question: 'How long does setup take?',
+      answer: 'Most teams can begin setup in minutes. The time to add inventory depends on the amount of stock information you are importing.',
+    },
+    {
+      question: 'How do I get support?',
+      answer: 'Reach the PharmaLinkr team through the contact page or email hello@pharmalinkr.com.',
+    },
+  ];
+
+  return (
+    <section id="faq" className="bg-white py-14 sm:py-16">
+      <div className="mx-auto max-w-4xl px-4 sm:px-6">
+        <FadeUp className="mb-8 text-center">
+          <p className="mb-3 text-base font-semibold text-[#2ba044]">Frequently asked questions</p>
+          <h2 className="text-3xl font-bold text-gray-900 sm:text-[40px]">Good to know before you start</h2>
+        </FadeUp>
+        <div className="space-y-3">
+          {questions.map(({ question, answer }, index) => (
+            <FadeUp key={question} delay={index * 45}>
+              <details className="group rounded-xl border border-gray-200 bg-white p-5 open:border-[#2ba044]/50 open:shadow-sm">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-semibold text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2ba044]">
+                  {question}
+                  <ChevronRight className="h-5 w-5 flex-shrink-0 text-[#237d36] transition-transform group-open:rotate-90" aria-hidden="true" />
+                </summary>
+                <p className="mt-4 pr-8 text-base leading-relaxed text-gray-600">{answer}</p>
+              </details>
+            </FadeUp>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
+
+const TestimonialsSection = () => (
+  <section className="bg-green-50/60 py-12">
+    <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
+      <FadeUp>
+        <Star className="mx-auto mb-4 h-6 w-6 fill-amber-400 text-amber-500" aria-hidden="true" />
+        <h2 className="mb-4 text-3xl font-bold text-gray-900 sm:text-[40px]">Stories from pharmacy teams</h2>
+        <blockquote className="text-lg leading-relaxed text-gray-700">
+          Customer stories will appear here once we have approval to publish them.
+        </blockquote>
+        <p className="mt-4 text-base font-semibold text-gray-900">[Pharmacy name]</p>
+        <p className="text-base text-gray-600">Pharmacy owner · Kigali, Rwanda</p>
+      </FadeUp>
+    </div>
+  </section>
+);
+
+const FinalCTASection = () => (
+  <section id="final-cta" className="bg-[#1f7935] py-12 sm:py-14">
+    <div className="mx-auto max-w-5xl px-4 text-center sm:px-6">
+      <FadeUp>
+        <h2 className="text-3xl font-bold text-white sm:text-[40px]">Ready to modernize your pharmacy?</h2>
+        <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-green-50">
+          Bring stock, sales, and expiry tracking into one place with PharmaLinkr.
+        </p>
+        <a
+          href="/register"
+          className="mt-7 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-6 py-3 text-base font-semibold text-[#1f7935] shadow-lg transition hover:-translate-y-0.5 hover:bg-green-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#1f7935]"
+        >
+          Start Free Trial
+          <ChevronRight className="h-5 w-5" aria-hidden="true" />
+        </a>
+      </FadeUp>
+    </div>
+  </section>
+);
 
 /* ─── Main Homepage ──────────────────────────────────────────────── */
 function Homepage() {
@@ -608,11 +651,12 @@ function Homepage() {
   };
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="homepage-landing min-h-screen bg-white">
       <Navbar />
 
+      <main>
       {/* ── Hero ── */}
-      <section id="hero" className="relative overflow-hidden bg-gradient-to-br from-white via-gray-50 to-blue-50/30 pt-20 pb-20">
+      <section id="hero" className="relative scroll-mt-20 overflow-hidden bg-gradient-to-br from-white via-gray-50 to-blue-50/30 py-12 sm:py-16">
         <div className="absolute inset-0 pointer-events-none">
           <div className="absolute top-20 right-20 w-96 h-96 bg-[#2ba044]/10 rounded-full blur-3xl" style={{ animation: 'glowPulse 6s ease-in-out infinite' }}></div>
           <div className="absolute bottom-20 left-20 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl" style={{ animation: 'glowPulse 6s ease-in-out infinite 3s' }}></div>
@@ -621,16 +665,16 @@ function Homepage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
           <div className="grid lg:grid-cols-2 gap-12 items-center">
             {/* Left: staggered text entrance */}
-            <div className="space-y-8">
+            <div className="space-y-7">
               <div style={heroTextStyle(0)}>
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#2ba044]/10 border border-[#2ba044]/20 w-fit">
                   <Activity className="w-4 h-4 text-[#2ba044]" />
-                  <span className="text-sm font-medium text-[#2ba044]">Healthcare Software Solution</span>
+                  <span className="text-base font-medium text-[#237d36]">Healthcare Software Solution</span>
                 </div>
               </div>
 
               <div style={heroTextStyle(120)} className="space-y-4">
-                <h1 className="text-4xl lg:text-6xl font-bold leading-tight tracking-tight">
+                <h1 className="text-[40px] sm:text-[48px] lg:text-[56px] font-bold leading-tight tracking-tight">
                   <span className="bg-gradient-to-r from-slate-900 to-slate-700 bg-clip-text text-transparent">
                     Smart Pharmacy
                   </span>
@@ -639,26 +683,29 @@ function Homepage() {
                     Management Platform
                   </span>
                 </h1>
-                <p className="text-lg lg:text-xl text-gray-600 leading-relaxed">
+                <p className="text-base lg:text-lg text-gray-600 leading-relaxed">
                   Manage inventory, track expiries, monitor sales, and streamline pharmacy operations in one intelligent system.
                 </p>
               </div>
 
-              <div style={heroTextStyle(240)} className="flex flex-col sm:flex-row gap-4">
+              <div style={heroTextStyle(240)} className="space-y-4">
+                <div className="flex flex-col sm:flex-row gap-3">
                 <button
                   onClick={() => navigate('/register')}
-                  className="group px-6 py-3 bg-gradient-to-r from-[#2ba044] to-[#2B7A78] text-white rounded-xl font-semibold shadow-lg hover:shadow-xl hover:shadow-[#2ba044]/25 transform hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-center gap-2"
+                  className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#237d36] px-6 py-3 font-semibold text-white shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#1b672c] hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#237d36] focus-visible:ring-offset-2"
                 >
                   Start Free Trial
                   <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </button>
-                {/* <button
-                  onClick={() => navigate('/demo')}
-                  className="group px-6 py-3 bg-white border-2 border-gray-200 text-gray-700 rounded-xl font-semibold hover:border-[#2ba044] hover:text-[#2ba044] transition-all duration-200 flex items-center justify-center gap-2"
+                <button
+                  type="button"
+                  onClick={() => navigate('/contacts')}
+                  className="inline-flex min-h-12 items-center justify-center rounded-xl border-2 border-[#237d36] bg-white px-6 py-3 font-semibold text-[#1b672c] shadow-sm transition-all hover:-translate-y-0.5 hover:bg-green-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#237d36] focus-visible:ring-offset-2"
                 >
-                  <Play className="w-4 h-4 group-hover:scale-110 transition-transform" />
-                  Watch Demo
-                </button> */}
+                  Book a Demo
+                </button>
+                </div>
+                <p className="text-base text-gray-700">No credit card required · Free trial · Set up in minutes</p>
               </div>
             </div>
 
@@ -672,11 +719,13 @@ function Homepage() {
 
       <AboutSection />
       <FeaturesSection />
-      <TestimonialsSection />
-      <Footer/>
-
-      {/* Footer */}
-
+      <HowItWorksSection />
+      {/* <PricingSection /> */}
+      {/* <TestimonialsSection /> */}
+      <FAQSection />
+      <FinalCTASection />
+      </main>
+      <Footer />
 
       {/* ── Global keyframes ── */}
       <style>{`
@@ -697,7 +746,7 @@ function Homepage() {
         }
 
         @media (prefers-reduced-motion: reduce) {
-          *, *::before, *::after {
+          .homepage-landing *, .homepage-landing *::before, .homepage-landing *::after {
             animation-duration: 0.01ms !important;
             transition-duration: 0.01ms !important;
           }

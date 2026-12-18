@@ -32,7 +32,8 @@ import {
   Users2,
   WalletCards,
   Watch,
-  User2
+  User2,
+  ScanBarcode,
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { cn } from '../../utils/cn';
@@ -146,7 +147,7 @@ export const Sidebar = () => {
       ? roleNavigation.RETAIL || []
       : roleNavigation[role] || [];
 
-    return baseNavigation.flatMap((item) => {
+    const roleItems = baseNavigation.flatMap((item) => {
       const permissions = item.permission || getRoutePermissions(item.path);
       const canAccessItem = !permissions || hasAnyPermission(user, permissions);
       if (!item.submenu) return canAccessItem ? [item] : [];
@@ -158,6 +159,8 @@ export const Sidebar = () => {
       );
       return canAccessItem || submenu.length ? [{ ...item, submenu }] : [];
     });
+
+    return [...roleItems, { name: 'Barcode Scanner', path: '/barcode-scanner', icon: ScanBarcode }];
   };
 
   // Memoize navigation with real-time badges - ONLY for notifications

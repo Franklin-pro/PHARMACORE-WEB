@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Building, Calendar, DollarSign, Hash, Mail, MapPin, Phone, Plus, Upload } from 'lucide-react';
+import { Building, Calendar, DollarSign, Hash, Mail, MapPin, Phone, Plus, ScanBarcode, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { MedicineImportDialog } from '../../../components/forms/MedicineImportDialog';
 import { Button } from '../../../components/ui/button';
@@ -108,10 +108,16 @@ export const StoreKeeperMedicineActions = ({ medicines, onImported }) => {
   return (
     <>
       {canImportMedicine && (
-        <Button variant="outline" onClick={() => setImportDialogOpen(true)}>
-          <Upload className="mr-2 h-4 w-4" />
-          Smart Import
-        </Button>
+        <>
+          <Button variant="outline" onClick={() => setImportDialogOpen(true)}>
+            <Upload className="mr-2 h-4 w-4" />
+            Smart Import
+          </Button>
+          <Button variant="outline">
+            <ScanBarcode className="mr-2 h-4 w-4" />
+            Barcode Scanner
+          </Button>
+        </>
       )}
       {canAddMedicine && canReceiveStock && (
         <Dialog
