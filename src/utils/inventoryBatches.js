@@ -9,7 +9,13 @@ export const getMedicineBatches = (medicine) =>
 export const getMedicineTotalQuantity = (medicine) => {
   const batches = getMedicineBatches(medicine);
   if (batches.length > 0) return batches.reduce((sum, batch) => sum + getBatchQuantity(batch), 0);
-  return Number(medicine?.totalStock ?? medicine?.total_stock ?? medicine?.quantity ?? 0) || 0;
+  return Number(
+    medicine?.totalStock ??
+    medicine?.total_stock ??
+    medicine?.stock ??
+    medicine?.quantity ??
+    0
+  ) || 0;
 };
 
 export const getBatchExpiryStatus = (batch, now = new Date()) => {
