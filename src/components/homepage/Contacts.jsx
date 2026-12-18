@@ -12,7 +12,7 @@ const SUPPORT_CHANNELS = [
     icon: HeadphonesIcon,
     label: 'Technical Support',
     desc: 'Issues with the platform, bugs, or data errors.',
-    email: 'franklinprogrammer@gmail.com',
+    email: 'contact@pharmalinkr.com',
     response: 'Within 4 hours',
     color: 'text-[#2ba044]',
     bg: 'bg-green-50',
@@ -22,7 +22,7 @@ const SUPPORT_CHANNELS = [
     icon: ShieldCheck,
     label: 'Request a Free Demo',
     desc: 'Schedule a personalized walkthrough of the platform.',
-    email: 'muganzasidolphe@gmail.com',
+    email: 'hello@pharmalinkr.com',
     response: 'Within 1 business day',
     color: 'text-blue-600',
     bg: 'bg-blue-50',
@@ -32,7 +32,7 @@ const SUPPORT_CHANNELS = [
     icon: Zap,
     label: 'Approval Accounts & Sales',
     desc: 'New accounts, pricing, or partnership inquiries.',
-    email: 'muganzasidolphe@gmail.com',
+    email: 'hello@pharmalinkr.com',
     response: 'Within 2 hours',
     color: 'text-violet-600',
     bg: 'bg-violet-50',
@@ -44,20 +44,12 @@ const OFFICES = [
   {
     city: 'Kigali',
     country: 'Rwanda',
-    address: 'KK 616 Ave, Gatenga,Kicukiro',
+    address: '1st floor, KN 8 Ave Eden garden house, Kigali',
     phone: '+250 790 019 543',
     hours: 'Mon–Fri · 8 AM – 6 PM CAT',
     flag: '🇷🇼',
     primary: true,
-  },
-  {
-    city: 'Kigali',
-    country: 'Rwanda',
-    address: 'KN 8 Ave, Eden garden house, 1th Floor',
-    phone: '+250 783 569 136',
-    hours: 'Mon–Fri · 8 AM – 6 PM CAT',
-    flag: '🇷🇼',
-  },
+  }
 ];
 
 const TOPICS = [
@@ -305,15 +297,15 @@ export default function Contacts() {
                       <p className="text-[12px] text-gray-400">{country}</p>
                       <div className="mt-2 space-y-1">
                         <div className="flex items-start gap-1.5">
-                          <MapPin className="w-3 h-3 text-gray-300 mt-0.5 flex-shrink-0" />
+                          <MapPin className="w-3 h-3 text-red-600 mt-0.5 flex-shrink-0" />
                           <span className="text-[12px] text-gray-500">{address}</span>
                         </div>
                         <div className="flex items-center gap-1.5">
-                          <Phone className="w-3 h-3 text-gray-300 flex-shrink-0" />
+                          <Phone className="w-3 h-3 text-green-500 flex-shrink-0" />
                           <a href={`tel:${phone}`} className="text-[12px] text-gray-500 no-underline hover:text-[#2ba044] transition-colors">{phone}</a>
                         </div>
                         <div className="flex items-center gap-1.5">
-                          <Clock className="w-3 h-3 text-gray-300 flex-shrink-0" />
+                          <Clock className="w-3 h-3 text-green-500 flex-shrink-0" />
                           <span className="text-[12px] text-gray-500">{hours}</span>
                         </div>
                       </div>

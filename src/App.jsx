@@ -22,6 +22,7 @@ const ReportsPage = lazyNamed(() => import('./pages/dashboard/owner/ReportsPage'
 const UsersPage = lazyNamed(() => import('./pages/dashboard/owner/UsersPage'), 'UsersPage');
 const SettingsPage = lazyNamed(() => import('./pages/dashboard/owner/SettingsPage'), 'SettingsPage');
 const ProfilePage = lazyNamed(() => import('./pages/ProfilePage'), 'ProfilePage');
+const BarcodeScannerPage = lazyNamed(() => import('./pages/dashboard/BarcodeScannerPage'), 'BarcodeScannerPage');
 const AdminDashboard = lazyNamed(() => import('./pages/dashboard/admin/AdminDashboard'), 'AdminDashboard');
 const TenantsPage = lazy(() => import('./pages/dashboard/admin/TenantsPage'));
 const SubscriptionsPage = lazy(() => import('./pages/dashboard/admin/SubscriptionsPage'));
@@ -88,6 +89,7 @@ const ROUTE_TITLES = {
   '/unauthorized': 'Unauthorized',
   '/profile': 'Profile',
   '/notifications': 'Notifications',
+  '/barcode-scanner': 'Barcode Scanner',
   '/dashboard/admin': 'Admin Dashboard',
   '/dashboard/admin/tenants': 'Tenants',
   '/dashboard/admin/users': 'Users',
@@ -317,6 +319,8 @@ function App() {
         
         {/* Notifications route - accessible to all authenticated users except SUPER_ADMIN */}
         <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
+
+        <Route path="/barcode-scanner" element={<ProtectedRoute><BarcodeScannerPage /></ProtectedRoute>} />
         
         <Route path="/dashboard/admin" element={<ProtectedRoute requiredRole="SUPER_ADMIN" />}>
           <Route index element={<AdminDashboard />} />
