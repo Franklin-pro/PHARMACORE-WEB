@@ -675,42 +675,53 @@ export const Register = () => {
                           </div>
                         </div>
 
-                        {/* Country + Phone row */}
-                        <div className="grid grid-cols-2 gap-3">
-                          <div ref={countryRef} className="relative">
-                            <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
-                              <Globe className="w-3 h-3 text-[#2ba044]" />
-                              Country <span className="text-[#2ba044]">*</span>
-                            </label>
+                        {/* Country and phone input group */}
+                        <div>
+                          <label
+                            htmlFor="tenant-phone"
+                            className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500"
+                          >
+                            <Phone className="h-3 w-3 text-[#2ba044]" />
+                            Country &amp; phone number{" "}
+                            <span className="text-[#2ba044]">*</span>
+                          </label>
+                          <div
+                            ref={countryRef}
+                            className="relative flex h-12 w-full rounded-xl border border-slate-200 bg-white transition-all focus-within:border-[#2ba044] focus-within:ring-2 focus-within:ring-[#2ba044]/10"
+                          >
                             <button
                               type="button"
                               onClick={() => setCountryOpen((o) => !o)}
-                              className="w-full h-12 px-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 hover:border-[#2ba044]/50 focus:outline-none focus:border-[#2ba044] focus:ring-2 focus:ring-[#2ba044]/10 transition-all"
+                              aria-label={
+                                activeCountry
+                                  ? `Select country and calling code. Current: ${activeCountry.name} ${activeCountry.code}`
+                                  : "Select country and calling code"
+                              }
+                              aria-expanded={countryOpen}
+                              aria-controls={countryOpen ? "country-options" : undefined}
+                              className="flex h-full w-28 shrink-0 items-center gap-2 rounded-l-xl border-r border-slate-200 px-3 text-sm text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2ba044]"
                             >
                               {loadingCountries ? (
-                                <span className="flex items-center gap-2 text-slate-400 text-xs">
-                                  <Loader2 className="w-3 h-3 animate-spin" />{" "}
-                                  Loading...
+                                <span className="flex items-center gap-2 text-xs text-slate-400">
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                  Loading
                                 </span>
                               ) : activeCountry ? (
                                 <>
-                                  <span className="text-base">
-                                    {activeCountry.flag}
-                                  </span>
-                                  <span className="flex-1 text-left truncate text-xs">
+                                  <span className="text-base">{activeCountry.flag}</span>
+                                  <span className="flex-1 truncate text-left">
                                     {activeCountry.code}
                                   </span>
                                 </>
                               ) : (
-                                <span className="text-slate-400 text-xs">
-                                  Select
-                                </span>
+                                <span className="text-slate-400">Select</span>
                               )}
                               <svg
-                                className={`w-3 h-3 text-slate-400 ml-auto transition-transform ${countryOpen ? "rotate-180" : ""}`}
+                                className={`ml-auto h-3 w-3 shrink-0 text-slate-400 transition-transform ${countryOpen ? "rotate-180" : ""}`}
                                 fill="none"
                                 viewBox="0 0 24 24"
                                 stroke="currentColor"
+                                aria-hidden="true"
                               >
                                 <path
                                   strokeLinecap="round"
@@ -720,17 +731,30 @@ export const Register = () => {
                                 />
                               </svg>
                             </button>
+                            <input
+                              id="tenant-phone"
+                              type="tel"
+                              name="tenantPhone"
+                              value={formData.tenantPhone}
+                              onChange={handleChange}
+                              autoComplete="tel-national"
+                              inputMode="tel"
+                              placeholder="788 123 456"
+                              className="h-full min-w-0 flex-1 rounded-r-xl border-0 bg-transparent px-3 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:ring-0"
+                            />
                             {countryOpen && (
-                              <div className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden">
-                                <div className="p-2 border-b border-slate-100">
+                              <div
+                                id="country-options"
+                                className="absolute left-0 top-full z-50 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
+                              >
+                                <div className="border-b border-slate-100 p-2">
                                   <input
                                     autoFocus
                                     value={countrySearch}
-                                    onChange={(e) =>
-                                      setCountrySearch(e.target.value)
-                                    }
+                                    onChange={(e) => setCountrySearch(e.target.value)}
                                     placeholder="Search countries..."
-                                    className="w-full h-9 px-3 text-xs rounded-lg border border-slate-200 bg-slate-50 outline-none focus:border-[#2ba044]"
+                                    aria-label="Search countries"
+                                    className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-[#2ba044]"
                                   />
                                 </div>
                                 <div className="max-h-48 overflow-y-auto">
@@ -739,41 +763,20 @@ export const Register = () => {
                                       key={c.isoCode}
                                       type="button"
                                       onClick={() => selectCountry(c)}
-                                      className={`w-full flex items-center gap-2 px-3 py-2 text-xs hover:bg-[#2ba044]/[0.06] transition-colors text-left ${
+                                      className={`flex w-full items-center gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-[#2ba044]/[0.06] ${
                                         formData.countryCode === c.isoCode
-                                          ? "bg-[#2ba044]/[0.06] text-[#2ba044] font-medium"
+                                          ? "bg-[#2ba044]/[0.06] font-medium text-[#2ba044]"
                                           : "text-slate-700"
                                       }`}
                                     >
                                       <span>{c.flag}</span>
-                                      <span className="flex-1 truncate">
-                                        {c.name}
-                                      </span>
-                                      <span className="text-[10px] text-slate-400">
-                                        {c.code}
-                                      </span>
+                                      <span className="flex-1 truncate">{c.name}</span>
+                                      <span className="text-[10px] text-slate-400">{c.code}</span>
                                     </button>
                                   ))}
                                 </div>
                               </div>
                             )}
-                          </div>
-
-                          <div>
-                            <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
-                              <Phone className="w-3 h-3 text-[#2ba044]" />
-                              Phone <span className="text-[#2ba044]">*</span>
-                            </label>
-                            <div className="relative">
-                              <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                              <input
-                                name="tenantPhone"
-                                value={formData.tenantPhone}
-                                onChange={handleChange}
-                                placeholder="788 123 456"
-                                className="w-full h-12 pl-11 pr-4 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm placeholder:text-slate-400 outline-none transition-all focus:border-[#2ba044] focus:ring-2 focus:ring-[#2ba044]/10"
-                              />
-                            </div>
                           </div>
                         </div>
 
